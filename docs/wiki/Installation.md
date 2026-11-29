@@ -6,7 +6,55 @@ For a complete guide covering Docker run, Compose, Headroom, Caveman, Tunnel, an
 
 ---
 
+## Quick start
+
+[Português (Brasil)](https://github.com/pathbit/LiteLlmRTKSync/blob/main/README.md#início-rápido) · [Español](#inicio-rápido)
+
+- For Docker deployment, install [Docker with Compose](https://docs.docker.com/compose/install/). The official images support `linux/amd64` and `linux/arm64`.
+- When connecting to an existing gateway, have [LiteLLM Proxy](https://docs.litellm.ai/docs/proxy/quick_start) running and accessible to the synchronizer.
+- For local development, install [Python 3.10 or later](https://www.python.org/downloads/) and use a virtual environment. Install [Git](https://git-scm.com/downloads) to clone the repository.
+- For the optional agent tools, install [Node.js 24 LTS or later](https://nodejs.org/en/download) and follow the [agent tools quick start](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.en.md).
+
+1. Clone the repository with `git clone https://github.com/pathbit/LiteLlmRTKSync.git`.
+2. From the repository root, copy [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) to `.env` and fill in `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` and `DASHBOARD_PASSWORD`. Sign in to the dashboard with the username and password set in `.env`.
+3. Check the shared network with `docker network inspect rtk-inference-net`. If it is missing, create it once with `docker network create rtk-inference-net`.
+4. Validate the configuration and start the services with the [versioned Compose file](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml).
+
+```bash
+docker compose --env-file .env -f docker-compose.example.yml config --quiet
+docker compose --env-file .env -f docker-compose.example.yml up -d
+```
+
+The first command should exit successfully. After startup, open the dashboard at `http://127.0.0.1:9093`. The `/healthz` endpoint should return HTTP 200 once LiteLLM Proxy is ready and reachable by the synchronizer.
+
+**Agent tools guides.** [English](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.en.md) · [Português (Brasil)](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.md) · [Español](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.es.md)
+
+## Inicio rápido
+
+[Português (Brasil)](https://github.com/pathbit/LiteLlmRTKSync/blob/main/README.md#início-rápido) · [English](#quick-start)
+
+- Para desplegar con Docker, instala [Docker con Compose](https://docs.docker.com/compose/install/). Las imágenes oficiales admiten `linux/amd64` y `linux/arm64`.
+- Si te conectas a un gateway existente, mantén LiteLLM Proxy en ejecución y accesible para el sincronizador.
+- Para desarrollar en local, instala [Python 3.10 o posterior](https://www.python.org/downloads/) y usa un entorno virtual. Instala [Git](https://git-scm.com/downloads) para clonar el repositorio.
+- Para las herramientas opcionales de agentes, instala [Node.js 24 LTS o posterior](https://nodejs.org/es/download) y sigue la [guía de inicio para agentes](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.es.md).
+
+1. Clona el repositorio con `git clone https://github.com/pathbit/LiteLlmRTKSync.git`.
+2. Desde la raíz del repositorio, copia [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) a `.env` y completa `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` y `DASHBOARD_PASSWORD`. Inicia sesión en el panel con el usuario y la contraseña definidos en `.env`.
+3. Comprueba la red compartida con `docker network inspect rtk-inference-net`. Si todavía no existe, créala una vez con `docker network create rtk-inference-net`.
+4. Valida la configuración e inicia los servicios con el [archivo Compose versionado](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml).
+
+```bash
+docker compose --env-file .env -f docker-compose.example.yml config --quiet
+docker compose --env-file .env -f docker-compose.example.yml up -d
+```
+
+El primer comando debe terminar correctamente. Después del inicio, abre el panel en `http://127.0.0.1:9093`. El endpoint `/healthz` debe responder con HTTP 200 cuando LiteLLM Proxy esté listo y accesible para el sincronizador.
+
+**Guías de herramientas para agentes.** [Español](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.es.md) · [Português (Brasil)](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.md) · [English](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.en.md)
+
 ## Docker Compose
+
+Install [Docker with Compose](https://docs.docker.com/compose/install/) before running the examples.
 
 The synchronizer needs no volume of its own for state it must keep beyond the data directory, and
 it never touches the proxy's Postgres. It talks to the administrative API.
@@ -103,7 +151,7 @@ use `litellmrtk-test-sync`.
 
 ## Local virtual environment
 
-Requires [Python 3.10 or later](https://www.python.org/downloads/). CI tests Python 3.11 through 3.14, and the official Docker image uses Python 3.14.
+Install [Python 3.10 or later](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads) for the source checkout. CI tests Python 3.10 through 3.14, and the official Docker image uses Python 3.14.
 
 ### 1. Clone
 
