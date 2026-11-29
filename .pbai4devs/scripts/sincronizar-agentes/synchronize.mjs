@@ -6,12 +6,13 @@ import { requireNode, projectRoot } from '../lib/runtime.mjs';
 import { buildCatalog } from '../lib/catalog.mjs';
 import { planClaudeRule, serializeClaudePaths } from '../lib/claude-rule-scope.mjs';
 import { canMigrateClaudeReference, isLegacyExact, legacyClaudeGitSource } from '../lib/claude-legacy-exact.mjs';
-import { adapterManifest } from '../lib/adapters.mjs';
+import { adapterManifest, adapterRoots } from '../lib/adapters.mjs';
 import { mayReferenceClaudeRule, resemblesClaudeReference, scanRetainedClaude } from '../lib/claude-retained.mjs';
 import { canonicalEntrypoint, extractManagedBlock, mergeManagedContent, nativeZcodeAgent, stripManagedContent } from '../lib/managed-content.mjs';
 import { stripTomlContent } from '../lib/managed-toml.mjs';
 import { mergeGitignore, validateIgnoreClients, renderClientIgnore, isGeneratedOutput, planLocalIgnore, checkLocalIgnore, assertLocalIgnoreUnchanged, planUntrack, isBlockingLocalIgnore, ignoreBegin, ignoreEnd } from '../lib/gitignore.mjs';
 import { stateDirectory } from '../lib/state-path.mjs';
+import { parseProjectConfig, projectConfigPath, readProjectConfigBytes } from '../lib/project-config.mjs';
 import { inspectProjectRecovery } from '../lib/project-recovery.mjs';
 import { auxiliary, principals, compare, sorted, fail, parseJson, normalize, read, stat } from './shared.mjs';
 import { marker, header, copilotApplyTo, isReference, link } from './references.mjs';
@@ -60,15 +61,21 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
   const config = '.pbai4devs/espelhos.conf';
   const configExists = stat(safe(config));
   const configBytes = configExists ? readFileSync(absolute(config)) : null;
+  const savedConfig = configBytes && normalize(configBytes.toString('utf8'));
   captureInput(config, configBytes);
+  // The installation planner supplies its own rendered manifest to the private stage.
+  const useProjectConfig = !privateStage || !configExists;
+  const projectBytes = useProjectConfig ? readProjectConfigBytes(root) : null;
+  const projectConfig = parseProjectConfig(projectBytes);
   const stateRoot = stateDirectory(root);
   const stateFile = `${stateRoot}/agentdevkit.json`;
   const installedBytes = stat(safe(stateFile)) ? readFileSync(safe(stateFile)) : null;
   const installed = installedBytes ? parseJson(normalize(installedBytes.toString('utf8')), 'estado instalado') : null;
-  if (!privateStage && Array.isArray(installed?.clients) && installed.clients.some(id => typeof id === 'string' && id.split(',').some(value => value.trim().toLowerCase() === 'gemini'))) {
+  if (!privateStage && !projectConfig && Array.isArray(installed?.clients) && installed.clients.some(id => typeof id === 'string' && id.split(',').some(value => value.trim().toLowerCase() === 'gemini'))) {
     fail(migrateClients);
   }
-  const configText = configExists ? read(safe(config)) : adapterManifest(root, { clients: installed ? installed.clients : ['none'] });
+  const selection = projectConfig ? { ...installed, clients: projectConfig.clients } : installed;
+  const configText = !projectConfig && configExists ? savedConfig : adapterManifest(root, { clients: selection ? selection.clients : ['none'] });
   const rows = configText.split('\n');
   const entryRegistry = `${stateRoot}/derived.json`;
   const registryBytes = stat(safe(entryRegistry)) ? readFileSync(absolute(entryRegistry)) : null;
@@ -82,18 +89,21 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
     claimed, preserveUnknown, preserveNativeType, referenceFile, protectedPath, beginMutation,
   } = trackNativeOutputs(root, workspace, { rows, ownedPaths, priorFiles, outputBlocked });
   const manifest = parseManifest(rows, configText, {
-    absolute, safe, preserveBoundary, preserveNativeType, installed, privateStage,
+    absolute, safe, preserveBoundary, preserveNativeType, installed: selection, privateStage,
   });
   const { agents, discoveries, ignoreRoots, legacy } = manifest;
   const managed = value => [...agents.keys()].some(agent => value.startsWith(agent + '/'));
   const built = buildCatalog(root, { captureRuleInputs: agents.has('.claude') });
-  const { sources, rules, entries, omittedClaude, invalidClaude, claudeScopeBoundaries, missing, targets } = resolveNativeTargets(manifest, built, {
+  const { sources, rules, entries, omittedClaude, invalidClaude, claudeScopeBoundaries, missing, targets, commandSkillTargets } = resolveNativeTargets(manifest, built, {
     check, safe, absolute, preserveUnknown, unavailable, managed, referenceFile,
   });
   const remove = new Set();
   const backup = new Set();
   const conflicts = new Set();
   const protectedConflicts = new Set();
+  for (const target of commandSkillTargets) if (!entries.has(target)) {
+    conflicts.add(target); protectedConflicts.add(target);
+  }
   const protectedClaudeStale = new Set();
   const retiredClaude = new Set();
   const claudeRuleInputs = new Map();
@@ -111,11 +121,21 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
     claudeMigrationInputs.set(stateFile, installedBytes);
     claudeMigrationInputs.set(entryRegistry, registryBytes);
     claudeMigrationInputs.set(config, configBytes);
+    if (useProjectConfig) claudeMigrationInputs.set(projectConfigPath, projectBytes);
     for (const [path, expected] of claudeRuleInputs.get(target)) {
       const previous = claudeMigrationInputs.get(path);
       if (previous && !previous.equals(expected)) fail(`Arquivo mudou apos planejar: ${path}`);
       claudeMigrationInputs.set(path, expected);
     }
+  }
+  function assertSelectionUnchanged() {
+    if (useProjectConfig) {
+      const current = readProjectConfigBytes(root);
+      if (projectBytes === null ? current !== null : !current?.equals(projectBytes)) {
+        fail(`Arquivo mudou apos planejar: ${projectConfigPath}`);
+      }
+    }
+    assertFallbackChecks();
   }
   function assertClaudeMigrationInputs(inputs = claudeMigrationInputs) {
     for (const [path, expected] of inputs) {
@@ -258,7 +278,7 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
     }
   }
   for (const target of targets) {
-    const { source, metadata } = entries.get(target);
+    const { source, metadata, commandSkill } = entries.get(target);
     let ancestor = posix.dirname(target);
     while (ancestor.includes('/')) {
       const info = stat(safe(ancestor));
@@ -377,6 +397,10 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
       const scope = planClaudeRule({ trigger: claudeRule.trigger, nativeMetadata });
       if (scope.status !== 'ready') fail(`Escopo Claude invalido ou nao comprovado: ${target}.`);
       frontmatter = scope.activation === 'paths' ? serializeClaudePaths(scope.paths) : `---\ndescription: ${JSON.stringify(claudeRule.description)}\n---\n`;
+    } else if (commandSkill) {
+      const name = posix.basename(posix.dirname(target));
+      const description = built.catalog.commands.find(command => command.path === source).description;
+      frontmatter = `---\nname: ${JSON.stringify(name)}\ndescription: ${JSON.stringify([...description].slice(0, 1024).join(''))}\ndisable-model-invocation: true\n---\n`;
     } else if (metadata) frontmatter = header(read(safe(metadata)));
     else if (target.endsWith('.mdc')) {
       const rule = built.catalog.rules.find(entry => entry.path === source);
@@ -430,6 +454,11 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
       if (priorBlocks[target]) managedBlocks[target] = priorBlocks[target];
       preservedHumanFiles.add(target);
       remember(target, 'zcode-agent-preserved'); expected.set(target, current); continue;
+    }
+    if (current && commandSkill) {
+      remember(target, 'copilot-command-skill-preserved');
+      conflicts.add(target); protectedConflicts.add(target);
+      expected.set(target, current); continue;
     }
     const merged = mixed ? mergeManagedContent(current, inclusion, { expectedHash: priorBlocks[target] }) : null;
     if (current && !stagedLineEndingCandidates.has(target) && !priorBlocks[target]
@@ -510,8 +539,14 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
     }
   }
   for (const { target } of missing) cleanScope(target);
+  if (projectConfig) for (const path of Object.keys(priorFiles)) {
+    if (!validResourcePath(path) || !adapterRoots.includes(path.split('/')[0]) || managed(path) || protectedPath(path)) continue;
+    if (referenceFile(path)) remove.add(path);
+    else if (stat(safe(path))) remember(path, 'edited-generated-file');
+  }
   const { rootEntries, nextEntries } = planEntrypointOutputs({
-    manifest, generateEntrypoints, installed, previousEntries, previousOutputs, priorBlocks,
+    manifest, generateEntrypoints, installed: selection, previousEntries, previousOutputs, priorBlocks,
+    projectConfig,
     safe, absolute, root, preserveBoundary, preserveNativeType, captureInput, remember,
     remove, managedBlocks,
   });
@@ -523,6 +558,10 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
       remember(target, 'removed-file-unverified'); continue;
     }
     if (managedBlocks[target]) continue;
+    if (/^\.github\/prompts\/.+\.prompt\.md$/.test(target) && !expected.has(target)) {
+      if (!preserveBoundary(target) && stat(safe(target))) { managedBlocks[target] = digest; remember(target, 'existing-file'); }
+      continue;
+    }
     if (canonicalEntrypoint(target) && Object.keys(managedBlocks).some(path => canonicalEntrypoint(path) === canonicalEntrypoint(target))) { removedBlocks.add(target); continue; }
     if (!generateEntrypoints && canonicalEntrypoint(target)) { managedBlocks[target] = digest; continue; }
     if (generatedFiles[target] || nextEntries[target]) { removedBlocks.add(target); continue; }
@@ -541,13 +580,14 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
   }
   const omittedRows = new Set([...legacy, ...missing.map(native => native.index)]);
   const finalConfig = rows.filter((row, index) => !omittedRows.has(index)).join('\n').replace(/\n*$/, '\n');
-  const configChanged = !configExists || configText !== finalConfig;
-  const configHash = configExists ? createHash('sha256').update(readFileSync(absolute(config))).digest('hex') : null;
+  const configChanged = savedConfig !== finalConfig;
+  const configHash = configBytes && createHash('sha256').update(configBytes).digest('hex');
   const configKnown = configExists && [installed?.files?.[config], previousEntries.config].some(hash => hash && hash === configHash);
   if (configExists && !configKnown) {
     remember(config, 'existing-configuration');
-    if (configChanged) { conflicts.add(config); protectedConflicts.add(config); }
+    if (configChanged && !projectConfig) { conflicts.add(config); protectedConflicts.add(config); }
   }
+  const manifestWrite = configChanged && (!projectConfig || !configExists || configKnown) ? [config, finalConfig] : null;
   const next = { schemaVersion: 1, entries: nextEntries };
   if (Object.keys(discoveryOutputs).length) next.outputs = discoveryOutputs;
   if (Object.keys(catalogOutputs).length) next.catalogs = catalogOutputs;
@@ -584,10 +624,10 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
   } = planSyncOperations({
     root, workspace, check, remove, backup, rootEntries,
     writes: [...changed.map(path => [path, expected.get(path)]), ...registries, ...ignoreFiles],
-    manifestWrite: configChanged ? [config, finalConfig] : null,
-    conflicts, protectedConflicts, remember,
+    manifestWrite,
+    conflicts, protectedConflicts, remember, preserveTracked: projectConfig !== null,
   });
-  const summary = { changed: changed.length + rootEntryChanges.length, stale: removals.length, conflicts: conflicts.size, missing: missing.length, legacy: legacy.length, registries: registries.size, gitignores: ignoreFiles.size, manifests: configExists ? 0 : 1, localIgnores: localStatus.changed + localStatus.missing.length + localStatus.trackedOutputs.length + (localStatus.pending?.filter(isBlockingLocalIgnore).length || 0) + (localStatus.status === 'no-git' ? 1 : 0) };
+  const summary = { changed: changed.length + rootEntryChanges.length, stale: removals.length, conflicts: conflicts.size, missing: missing.length, legacy: legacy.length, registries: registries.size, gitignores: ignoreFiles.size, manifests: Number(Boolean(manifestWrite)), localIgnores: localStatus.changed + localStatus.missing.length + localStatus.trackedOutputs.length + (localStatus.pending?.filter(isBlockingLocalIgnore).length || 0) + (localStatus.status === 'no-git' ? 1 : 0) };
   const retainedClaudeRules = agents.has('.claude') ? [] : scanRetainedClaude(root);
   // Any obstruction in rules can hide instructions, even without omissions.
   const activeClaudeBoundaries = agents.has('.claude') ? [...preserved].filter(([path, item]) =>
@@ -605,7 +645,7 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
   const displayedPending = [...pending.filter(isBlockingLocalIgnore), ...pending.filter(item => !isBlockingLocalIgnore(item))];
   for (const item of displayedPending.slice(0, 12)) output(`${isBlockingLocalIgnore(item) ? 'Pendente' : 'Aviso'}: ${item.code}: ${item.path}`);
   if (pending.length > 12) output(`+${pending.length - 12}; use agentdevkit sync --check --json para detalhes.`);
-  assertFallbackChecks();
+  assertSelectionUnchanged();
   if (localStatus.status === 'no-git') output('Git indisponivel ou nao inicializado: apos instalar e iniciar Git, execute sync --check para verificar arquivos visiveis.');
   const preservedPaths = sorted(preserved.keys()).map(path => preserved.get(path));
   const lineEndingConflicts = preservedPaths.filter(item => item.reason === 'line-ending-diverged').map(item => item.path);
@@ -627,7 +667,7 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
   if (check) {
     const { hardlinkBlockers, hardlinkUnverified, aclBlockers, xattrBlockers, xattrUnverified, ownerBlockers } = inspectSyncMetadata(logicalOperations, safe, output);
     return {
-      ...summary, hardlinkBlockers: sorted(hardlinkBlockers), hardlinkUnverified: sorted(hardlinkUnverified), aclBlockers, ownerBlockers, xattrBlockers: sorted(xattrBlockers), xattrUnverified: sorted(xattrUnverified), conflictPaths, ownedOutputs, managedBlocks, preserved: preservedPaths, scopeOmissions, claudeRetiredTargets, retainedClaudeRules, unverifiedRemovals, exitCode: dirty || hardlinkBlockers.length || hardlinkUnverified.length || aclBlockers.length || ownerBlockers.length || xattrBlockers.length ? 1 : 0,
+      ...summary, hardlinkBlockers: sorted(hardlinkBlockers), hardlinkUnverified: sorted(hardlinkUnverified), aclBlockers, ownerBlockers, xattrBlockers: sorted(xattrBlockers), xattrUnverified: sorted(xattrUnverified), conflictPaths, ownedOutputs, commandSkillTargets, managedBlocks, preserved: preservedPaths, scopeOmissions, claudeRetiredTargets, retainedClaudeRules, unverifiedRemovals, exitCode: dirty || hardlinkBlockers.length || hardlinkUnverified.length || aclBlockers.length || ownerBlockers.length || xattrBlockers.length ? 1 : 0,
       ...(inspectEffects ? { logicalEffects: {
         completeness: 'incomplete', mutationAuthorized: false,
         exclusions: ['temporary-files', 'backups', 'rollback', 'conditional-directory-changes', 'local-ignore', 'external-callbacks'],
@@ -654,9 +694,9 @@ function runSynchronization({ root = projectRoot, check = false, force = false, 
     root, absolute, safe, stageHandle, output, localPlan, logicalOperations, removals,
     backupCandidate, backups, firstFileStats, affectedHashes, affectedBefore, affectedIndex, hadGit,
     snapshot, beginMutation,
-    assertFallbackChecks, assertClaudeMigrationInputs, migratedClaude, claudeRuleInputs,
+    assertFallbackChecks: assertSelectionUnchanged, assertClaudeMigrationInputs, migratedClaude, claudeRuleInputs,
     retiredClaude,
   });
-  return { ...summary, ownedOutputs, managedBlocks, preserved: preservedPaths, scopeOmissions, claudeRetiredTargets, retainedClaudeRules, exitCode: 0,
+  return { ...summary, ownedOutputs, commandSkillTargets, managedBlocks, preserved: preservedPaths, scopeOmissions, claudeRetiredTargets, retainedClaudeRules, exitCode: 0,
     ...(backupRoot ? { backupRoot } : {}), ...(privateStage ? { claudeRuleInputs } : {}) };
 }

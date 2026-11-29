@@ -42,7 +42,7 @@ function captureSyncInputs(logicalOperations, mergedInputs, safe) {
 
 export function planSyncOperations({
   root, workspace, check, remove, backup, writes, rootEntries, manifestWrite,
-  conflicts, protectedConflicts, remember,
+  conflicts, protectedConflicts, remember, preserveTracked = false,
 }) {
   const { absolute, safe, mergedInputs } = workspace;
   const removals = topPaths(remove);
@@ -59,7 +59,7 @@ export function planSyncOperations({
       fail('Plano de operacoes logicas invalido; nenhuma alteracao foi aplicada.');
     }
   }
-  const backupCandidate = backups.length ? `.agent-tests/sync-backup.${randomUUID()}` : null;
+  const backupCandidate = backups.length ? `.pbai4devs/.local/sync-backup.${randomUUID()}` : null;
   const nestedCandidates = [...logicalOperations.map(operation => operation.path), ...(backupCandidate ? [backupCandidate] : [])];
   try { assertNoNestedGit(root, nestedCandidates); }
   catch (error) {
@@ -85,10 +85,10 @@ export function planSyncOperations({
     conflicts.add(path); protectedConflicts.add(path); remember(path, 'gitlink');
   }
   for (const path of affectedIndex.paths) {
-    if (!removals.includes(path)) continue;
+    if (!preserveTracked && !removals.includes(path)) continue;
     conflicts.add(path);
     protectedConflicts.add(path);
-    remember(path, 'tracked-stale-file-preserved');
+    remember(path, removals.includes(path) ? 'tracked-stale-file-preserved' : 'tracked-project-file');
   }
   for (const path of affectedIndex.conflicts) {
     conflicts.add(path);

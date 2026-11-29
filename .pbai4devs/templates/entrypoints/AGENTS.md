@@ -15,5 +15,6 @@ cliente em `.pbai4devs/COMPATIBILIDADE.md`.
 
 Use o `README.md` do projeto para seu contexto. Os clientes escolhidos têm
 apontamentos; scripts, ferramentas e modelos permanecem na origem compartilhada.
-Respeite a seleção em `.pbai4devs/state/agentdevkit.json`. Para alterá-la, use
-`agents` na CLI; não deduza o agente ativo pelo aplicativo ou pelas pastas.
+Quando o projeto versiona `.pbai4devs/project.json`, use esse arquivo para
+consultar a seleção. Edite a seleção ali e execute `sync`. Nos demais projetos,
+consulte ou ajuste a seleção com `agents` na CLI.

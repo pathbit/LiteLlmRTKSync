@@ -6,7 +6,7 @@ import { adapterManifestHeader } from '../lib/adapter-manifest.mjs';
 import { auxiliary, fail, read, stat, reserved, principals, sorted } from './shared.mjs';
 import { header } from './references.mjs';
 
-const layouts = new Set(['agrupado', 'plano', 'arquivo', 'mdc', 'instrucoes', 'prompt', 'agente', 'nenhum']);
+const layouts = new Set(['agrupado', 'plano', 'arquivo', 'mdc', 'instrucoes', 'prompt', 'command-skill', 'agente', 'nenhum']);
 export const migrateClients = 'Revise os clientes legados com agentdevkit update --dry-run e selecione clientes ativos com --agents.';
 
 export function parseManifest(rows, configText, { absolute, safe, preserveBoundary, preserveNativeType, installed, privateStage }) {
@@ -43,6 +43,7 @@ export function parseManifest(rows, configText, { absolute, safe, preserveBounda
       if (fields.length !== 4 || !Object.hasOwn(principals, source) || !layouts.has(metadata)) fail(`Formato invalido: ${row}`);
       if (source === 'skills' && !['agrupado', 'plano', 'nenhum'].includes(metadata)) fail(`Skills exigem formato agrupado, plano ou nenhum: ${row}`);
       if ((metadata === 'mdc' || metadata === 'instrucoes') && source !== 'rules' || metadata === 'prompt' && source !== 'commands' || metadata === 'agente' && source !== 'agents') fail(`Formato incompativel com recurso: ${row}`);
+      if (metadata === 'command-skill' && (target !== '.github' || source !== 'commands')) fail(`Command skills require the Copilot command layout: ${row}`);
       const key = `${target}/${source}`;
       if (formats.has(key)) fail(`Formato duplicado: ${key}`);
       formats.set(key, metadata);
@@ -106,11 +107,31 @@ export function resolveNativeTargets({ agents, formats, fallbacks, natives }, bu
   const sources = new Map(Object.keys(principals).flatMap(kind => built.catalog[kind].map(entry => [entry.path, kind])));
   const rules = new Map(built.catalog.rules.map(rule => [rule.path, rule]));
   const entries = new Map();
+  const commandSkillTargets = [];
   const folded = new Map();
   const omittedClaude = new Map();
   const invalidClaude = new Map();
   const claudeScopeBoundaries = new Set();
-  function add(target, source, metadata = '') {
+  const commandTargets = formats.get('.github/commands') === 'command-skill'
+    ? new Set(built.catalog.commands.map(command => `.github/${resourcePath(command.path, 'commands', 'command-skill')}`))
+    : new Set();
+  const skillTargets = new Set(commandTargets.size ? built.catalog.skills.map(skill => `.github/skills/${posix.basename(posix.dirname(skill.path)).toLowerCase()}/skill.md`) : []);
+  const nativeTargets = new Map(natives.map(({ target, source }) => [target.toLowerCase(), source]));
+  function commandSkillTarget(target, source) {
+    const occupied = value => {
+      const path = value.toLowerCase();
+      return skillTargets.has(path) || folded.has(path) || nativeTargets.has(path) && nativeTargets.get(path) !== source;
+    };
+    if (!occupied(target)) return target;
+    const slug = posix.basename(posix.dirname(target));
+    for (let index = 1; ; index++) {
+      const suffix = index === 1 ? '' : `-${index}`;
+      const name = `command-${slug.slice(0, 64 - 'command-'.length - suffix.length).replace(/-+$/, '')}${suffix}`;
+      const candidate = `.github/skills/${name}/SKILL.md`;
+      if (!occupied(candidate) && !commandTargets.has(candidate)) return candidate;
+    }
+  }
+  function add(target, source, metadata = '', commandSkill = false) {
     if (preserveUnknown(target)) {
       if (target.startsWith('.claude/rules/')) claudeScopeBoundaries.add(target);
       return;
@@ -120,7 +141,7 @@ export function resolveNativeTargets({ agents, formats, fallbacks, natives }, bu
     if (alias && alias !== target) fail(`Destinos diferem somente por maiusculas/minusculas: ${target}`);
     const previous = entries.get(target);
     if (previous && (previous.source !== source || (previous.metadata && metadata && previous.metadata !== metadata))) fail(`Destinos ou metadados em conflito: ${target}`);
-    entries.set(target, { source, metadata: metadata || previous?.metadata || '' });
+    entries.set(target, { source, metadata: metadata || previous?.metadata || '', ...(commandSkill || previous?.commandSkill ? { commandSkill: true } : {}) });
     folded.set(target.toLowerCase(), target);
   }
   for (const [source, kind] of sources) {
@@ -144,7 +165,12 @@ export function resolveNativeTargets({ agents, formats, fallbacks, natives }, bu
         omittedClaude.set(nativeTarget, { source, trigger: rules.get(source)?.trigger });
         continue;
       }
-      add(`${agent}/${path}`, source);
+      const target = `${agent}/${path}`;
+      if (format === 'command-skill') {
+        const routed = commandSkillTarget(target, source);
+        commandSkillTargets.push(routed);
+        add(routed, source, '', true);
+      } else add(target, source);
     }
   }
   const missing = [];
@@ -182,5 +208,5 @@ export function resolveNativeTargets({ agents, formats, fallbacks, natives }, bu
       if (folded.has(parts.join('/').toLowerCase())) fail(`Destino e ancestral de outro destino: ${target}`);
     }
   }
-  return { sources, rules, entries, omittedClaude, invalidClaude, claudeScopeBoundaries, missing, targets };
+  return { sources, rules, entries, omittedClaude, invalidClaude, claudeScopeBoundaries, missing, targets, commandSkillTargets };
 }

@@ -9,7 +9,7 @@ export function buildRecoveryEntries(root, fileChanges, directoryChanges = []) {
   const directoryActions = new Map();
   const entries = new Map();
   function checkPath(path) {
-    if (typeof path !== 'string' || /[\\:\0]/.test(path) || path.split('/').some(part =>
+    if (typeof path !== 'string' || /[\\:\0]/.test(path) || /^\.pbai4devs\/\.local(?:\/|$)/i.test(path) || path.split('/').some(part =>
       !part || part === '.' || part === '..' || ['.git', '.agent-tests'].includes(part.toLowerCase()))) throw invalid();
   }
   function parents(path) {

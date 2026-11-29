@@ -20,6 +20,7 @@ export const isBlockingLocalIgnore = item => !acceptedVisibility.has(item.code);
 export function isGeneratedOutput(path, directory = false) {
   const parts = path.replaceAll('\\', '/').split('/');
   const sharedSource = parts[0]?.toLowerCase() === '.pbai4devs';
+  if (sharedSource && parts[1]?.toLowerCase() === '.local' && (parts.length > 2 || directory)) return true;
   const downloadedSource = ['tools', 'external-skills'].includes(parts[1]?.toLowerCase());
   return parts.some((part, index) => {
     const name = part.toLowerCase();
@@ -552,6 +553,17 @@ export function planLocalIgnore(root, { outputs = [], templateRoot } = {}) {
     unprotectedOutputs: outputPaths, trackedOutputs,
     legacyMigration: legacy.edit ?? null, legacyMigrationStatus: legacy.status };
 
+}
+
+export function assertPrivateStorageIgnored(root, directory) {
+  const location = gitIgnoreLocation(localRoot(root));
+  if (!location) return;
+  const probe = checkedOutput(`${directory}/.agentdevkit-ignore-probe`);
+  const { paths, matches } = ignoreMatches(location, [probe]);
+  const match = matches.get(paths[0]);
+  if (!match || match.pattern.startsWith('!')) {
+    throw Object.assign(new Error(`Private AgentDevKit storage must be ignored by Git: ${directory}`), { code: 'E_BACKUP' });
+  }
 }
 
 export function checkLocalIgnore(plan, { replacedBlocks = [] } = {}) {

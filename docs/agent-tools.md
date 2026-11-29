@@ -8,31 +8,20 @@
 - **Para usar os modelos.** Instale o [OpenCode 2](https://opencode.ai/docs/) e confira com `opencode --version`. A prévia do AgentModelKit pode rodar só com Node.js.
 - **Para clonar ou rodar o código direto do GitHub.** Instale [Git](https://git-scm.com/downloads).
 
-Execute os exemplos na raiz do repositório. O npmjs é o caminho principal dos dois kits e o `npx` executa a CLI sem instalação global.
+Execute os exemplos na raiz do repositório. As receitas de modelos usam o pacote npmjs e o `npx` executa a CLI sem instalação global.
 
-## Selecionar agentes com o AgentDevKit
+## Restaurar os apontamentos do AgentDevKit
 
-```console
-npx --yes --ignore-scripts @pathbit/agentdevkit@0.0.42 init --lang pt --purpose agents
-```
-
-O exemplo define português e escolhe a configuração de agentes. Use as setas para navegar, **Espaço** para marcar os clientes e **Enter** para confirmar. O repositório inclui as referências do Codex e os recursos compartilhados em `.pbai4devs`. A seleção de clientes fica no checkout local.
-
-Para mudar a seleção depois da configuração inicial, execute o primeiro comando abaixo. Confira a configuração com `doctor`. Na primeira configuração, use `@latest` para executar a versão estável atual ou fixe o número para repetir a configuração com a versão validada.
+O arquivo [.pbai4devs/project.json](../.pbai4devs/project.json) registra o idioma português e o cliente Codex. Com [Node.js 24 LTS ou posterior](https://nodejs.org/pt/download), execute na raiz do clone:
 
 ```console
-npx --yes --ignore-scripts @pathbit/agentdevkit@0.0.42 agents --select
-npx --yes --ignore-scripts @pathbit/agentdevkit@0.0.42 doctor
-npx --yes --ignore-scripts @pathbit/agentdevkit@latest init --lang pt --purpose agents
+node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
+git status -s
 ```
 
-Depois do `init`, rode `agents` sem opções para ver os clientes selecionados. O `doctor` verifica os recursos compartilhados e os apontamentos do checkout. Para conferir o plano antes de gravar, rode este comando.
+Em um clone limpo, `git status -s` deve ficar sem saída. Para verificar os apontamentos, siga o [guia oficial de sincronização do AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
 
-```console
-npx --yes --ignore-scripts @pathbit/agentdevkit@0.0.42 init --lang pt --purpose agents --agents codex --dry-run
-```
-
-A prévia deve listar os recursos a criar ou atualizar.
+A sincronização recria `AGENTS.md`, `.agents/` e `.codex/` no checkout. O Git ignora esses arquivos. As referências locais do Copilot em `.github` também ficam ignoradas, e a infraestrutura do GitHub fica versionada. Para mudar a seleção compartilhada, revise o manifesto e repita a sincronização.
 
 ## Configurar modelos com o AgentModelKit
 
@@ -52,7 +41,7 @@ npx --yes --ignore-scripts @pathbit/agentmodelkit@latest opencode --targets open
 
 ## Rodar com pnpm ou Yarn
 
-Se preferir outro gerenciador, instale [pnpm](https://pnpm.io/installation) ou [Yarn moderno](https://yarnpkg.com/getting-started/install). O `dlx` executa o pacote em um ambiente temporário. Confira primeiro a versão e depois troque `--version` pelos argumentos dos exemplos acima.
+Se preferir outro gerenciador, instale [pnpm](https://pnpm.io/installation) ou [Yarn moderno](https://yarnpkg.com/getting-started/install). O `dlx` executa o pacote em um ambiente temporário. Confira a versão antes de usar os argumentos do exemplo de modelos. Para restaurar os apontamentos do projeto, use o comando local acima.
 
 ### pnpm
 

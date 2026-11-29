@@ -1,6 +1,6 @@
 import { posix } from 'node:path';
 const principals = { skills: 'SKILL.md', agents: 'AGENT.md', commands: 'COMMAND.md', rules: 'RULE.md' };
-const layouts = new Set(['agrupado', 'plano', 'arquivo', 'mdc', 'instrucoes', 'prompt', 'agente']);
+const layouts = new Set(['agrupado', 'plano', 'arquivo', 'mdc', 'instrucoes', 'prompt', 'command-skill', 'agente']);
 const fail = message => { throw new Error(message); };
 // File Layouts preserve the groups, removing only the main name.
 export function resourcePath(source, kind, mode = 'agrupado') {
@@ -8,6 +8,10 @@ export function resourcePath(source, kind, mode = 'agrupado') {
   const path = source.slice('.pbai4devs/'.length);
   if (mode === 'agrupado') return path;
   const slug = posix.basename(posix.dirname(source));
+  if (mode === 'command-skill') {
+    if (kind !== 'commands' || slug.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) fail(`Invalid Copilot command skill name: ${source}`);
+    return `skills/${slug}/SKILL.md`;
+  }
   if (mode === 'plano') {
     if (!/^[a-z0-9-]+$/.test(slug)) fail(`Nome invalido para layout plano: ${source}`);
     return kind === 'skills' ? `skills/${slug}/SKILL.md` : `${kind}/${slug}.md`;

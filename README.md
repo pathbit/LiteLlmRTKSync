@@ -500,9 +500,9 @@ Veja o [início rápido em português](#início-rápido) para configurar a stack
 
 ## AgentDevKit and AgentModelKit
 
-The repository includes the [shared AgentDevKit resources](.pbai4devs/README.md),
-[Codex references](.codex/) and [AGENTS.md](AGENTS.md). Use the quick start to
-select coding agents, check your setup and configure models for OpenCode.
+The repository tracks the [shared AgentDevKit resources](.pbai4devs/README.md)
+and the [project’s agent selection](.pbai4devs/project.json). Use the quick start
+to restore the local Codex references and configure models for OpenCode.
 
 [Português do Brasil](docs/agent-tools.md) · [English](docs/agent-tools.en.md) · [Español](docs/agent-tools.es.md)
 

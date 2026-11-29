@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { assertNoNestedGit, canonicalGitPath, safeGitEnvironment } from './git-environment.mjs';
+import { assertNoNestedGit, canonicalGitPath } from './git-environment.mjs';
 import { checkWindowsFileChanges, copyFileWithNativeMetadata, nativeMetadataCopySupported, publishFileReplacement, stageReplacementWithNativeMetadata } from './native-metadata.mjs';
 import { assertPrivateRecoveryPaths, createPrivateRecoveryDirectory } from './recovery-privacy.mjs';
 import { withUncertainPath } from './error-reporting.mjs';
@@ -26,30 +25,15 @@ function flush(path) {
 }
 
 function backupLocation(root) {
-  const relative = '.agent-tests/agentdevkit/ignore-migrations/' + randomUUID();
-  const ignored = spawnSync('git', ['-C', root, 'check-ignore', '--no-index', '-q', '--', relative + '/exclude'], {
-    env: safeGitEnvironment(), windowsHide: true, timeout: 10000,
-  });
-  if (ignored.error || ignored.status !== 0) {
-    throw Object.assign(new Error('Legacy exclude backup requires an ignored local directory.'), { code: 'E_BACKUP' });
-  }
-  const indexed = spawnSync('git', ['--literal-pathspecs', '-C', root, 'ls-files', '-z', '--', relative], {
-    env: safeGitEnvironment(), windowsHide: true, timeout: 10000,
-  });
-  if (indexed.error || indexed.status !== 0 || indexed.stdout.length) {
-    throw Object.assign(new Error('Legacy exclude backup path is not proved outside the index.'), { code: 'E_BACKUP' });
-  }
+  const parent = '.git/info/agentdevkit-ignore-migrations';
+  const relative = parent + '/' + randomUUID();
   assertNoNestedGit(root, [relative]);
-  let current = root;
-  for (const component of relative.split('/')) {
-    current = join(current, component);
-    try { createPrivateRecoveryDirectory(current); }
-    catch (error) {
-      if (error.code !== 'EEXIST' || current === join(root, relative)) throw error;
-    }
-    const info = identity(current);
-    if (!info.isDirectory() || (process.getuid && info.uid !== BigInt(process.getuid()))) throw changed();
-  }
+  const directory = join(root, parent);
+  try { createPrivateRecoveryDirectory(directory); }
+  catch (error) { if (error.code !== 'EEXIST') throw error; }
+  const info = identity(directory);
+  if (!info.isDirectory() || (process.getuid && info.uid !== BigInt(process.getuid()))) throw changed();
+  createPrivateRecoveryDirectory(join(root, relative));
   return relative;
 }
 

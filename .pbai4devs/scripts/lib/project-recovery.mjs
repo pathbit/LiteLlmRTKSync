@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { assertNoNestedGit } from './git-environment.mjs';
-import { planUntrack } from './gitignore.mjs';
+import { assertPrivateStorageIgnored, planUntrack } from './gitignore.mjs';
 import { prepareRecoveryBackup, verifyRecoveryBackup } from './recovery-backup.mjs';
 import { assertPrivateRecoveryPaths, createPrivateRecoveryDirectory } from './recovery-privacy.mjs';
 import { beginRecovery, finishRecovery, inspectRecoveryJournal, reserveRecovery, resolveRecovery } from './recovery-store.mjs';
@@ -55,14 +55,30 @@ function externalName(target) {
   return '.agentdevkit-recovery-' + createHash('sha256').update(pathKey(target)).digest('hex');
 }
 
+const storageRoot = '.pbai4devs/.local/agentdevkit';
+const internalStorePath = `${storageRoot}/recovery`;
+const legacyStorePath = '.agent-tests/agentdevkit/recovery';
+export const installationBackupPath = `${storageRoot}/backups`;
+
+export function protectLocalStorage(target, directory) {
+  const ignore = join(target, '.pbai4devs', '.local', '.gitignore');
+  if (!infoAt(ignore)) {
+    try {
+      writeFileSync(ignore, '/.gitignore\n/agentdevkit/\n/sync-backup.*/\n', { flag: 'wx', mode: 0o600 });
+    } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
+  if (!infoAt(ignore)?.isFile()) throw failure('E_RECOVERY_STORE', { path: ignore });
+  assertPrivateStorageIgnored(target, directory);
+}
+
 function internalStore(layout, create) {
   if (layout.missing.length) return null;
   let path = layout.target;
-  for (const part of ['.agent-tests', 'agentdevkit']) {
+  for (const part of storageRoot.split('/')) {
     path = join(path, part);
     let info = infoAt(path);
     if (!info && create) {
-      try { mkdirSync(path, { mode: 0o700 }); syncDirectory(dirname(path)); }
+      try { mkdirSync(path, { mode: part === '.pbai4devs' ? 0o777 : 0o700 }); syncDirectory(dirname(path)); }
       catch (error) { if (error.code !== 'EEXIST') throw error; }
       info = infoAt(path);
     }
@@ -72,11 +88,23 @@ function internalStore(layout, create) {
   return join(path, 'recovery');
 }
 
+function legacyStore(target) {
+  let path = target;
+  const parts = legacyStorePath.split('/');
+  for (const part of parts.slice(0, -1)) {
+    path = join(path, part);
+    if (!infoAt(path)?.isDirectory()) return null;
+  }
+  return join(path, parts.at(-1));
+}
+
 function locate(input) {
   const layout = targetLayout(input), name = externalName(layout.target);
   const candidates = layout.ancestors.filter(path => path !== layout.target).map(path => join(path, name));
   const internal = internalStore(layout, false);
   if (internal) candidates.push(internal);
+  const legacy = legacyStore(layout.target);
+  if (legacy) candidates.push(legacy);
   const stores = candidates.filter(path => {
     const info = infoAt(path);
     if (info) directory(path, info, true);
@@ -139,6 +167,7 @@ function syncDirectory(path) {
 
 function initialize(layout) {
   const store = layout.missing.length ? join(layout.anchor, externalName(layout.target)) : internalStore(layout, true);
+  if (!layout.missing.length) protectLocalStorage(layout.target, internalStorePath);
   try { createPrivateRecoveryDirectory(store); }
   catch (error) { if (error.code === 'EEXIST') return; throw error; }
   try {
@@ -158,13 +187,13 @@ function inspectLocated(layout, store) {
   for (const path of [store, journal, backups]) directory(path, infoAt(path), true);
   assertPrivateRecoveryPaths([store, journal, backups, file]);
   const originalRoot = readOrigin(file);
-  const expected = originalRoot.missing.length ? join(originalRoot.anchor, externalName(originalRoot.target))
-    : join(originalRoot.target, '.agent-tests', 'agentdevkit', 'recovery');
+  const expected = originalRoot.missing.length ? [join(originalRoot.anchor, externalName(originalRoot.target))]
+    : [internalStorePath, legacyStorePath].map(path => join(originalRoot.target, path));
   const originalInfo = originalRoot.target === layout.target ? null : infoAt(originalRoot.target);
   const currentInfo = originalInfo ? infoAt(layout.target) : null;
   const sameTarget = originalRoot.target === layout.target || (originalInfo?.isDirectory() && currentInfo?.isDirectory()
     && originalInfo.ino !== 0n && currentInfo.ino === originalInfo.ino && currentInfo.dev === originalInfo.dev);
-  if (!sameTarget || pathKey(expected) !== pathKey(store)) {
+  if (!sameTarget || !expected.some(path => pathKey(path) === pathKey(store))) {
     throw failure('E_RECOVERY_STORE', { store });
   }
   const state = inspectRecoveryJournal(journal, { includeManifest: true });
@@ -198,10 +227,8 @@ function operationPaths(store, id) {
   return { operation, backup: join(operation, 'snapshot'), stage: join(operation, 'stage') };
 }
 
-const internalStorePath = '.agent-tests/agentdevkit/recovery';
-
 function assertRecoveryGitBoundary(target, store) {
-  const internal = store === join(target, ...internalStorePath.split('/'));
+  const internal = [internalStorePath, legacyStorePath].some(path => store === join(target, path));
   const root = internal ? target : dirname(store);
   const path = relative(root, store).split(sep).join('/');
   const directories = ['backups', 'journal/records', 'journal/staging'].map(name => path + '/' + name);
@@ -235,6 +262,7 @@ export function startProjectRecovery(target, entries) {
     : join(layout.target, ...internalStorePath.split('/')));
   assertRecoveryGitBoundary(layout.target, store);
   if (!located.store) initialize(located.layout);
+  else if (store === join(layout.target, internalStorePath)) protectLocalStorage(layout.target, internalStorePath);
   const state = inspectProjectRecovery(target);
   checkReady(state);
   if (!state.store) throw failure('E_RECOVERY_STORE');

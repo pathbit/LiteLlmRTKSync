@@ -7,10 +7,12 @@ import { withUncertainPath } from '../lib/error-reporting.mjs';
 import { planUntrack } from '../lib/gitignore.mjs';
 import { copyFileWithNativeMetadata, nativeMetadataCopySupported } from '../lib/native-metadata.mjs';
 import { createPrivateRecoveryDirectory } from '../lib/recovery-privacy.mjs';
+import { protectLocalStorage } from '../lib/project-recovery.mjs';
 import { fail, stat } from './shared.mjs';
 
 export function prepareLegacyBackup({ root, safe, backups, backupCandidate, firstFileStats, output }, rememberBackupRoot) {
   if (!backups.length) return;
+  const storage = posix.dirname(backupCandidate);
   let backupRoot;
   const originalCwd = process.cwd();
   let changedCwd = false, backupFailure;
@@ -20,16 +22,16 @@ export function prepareLegacyBackup({ root, safe, backups, backupCandidate, firs
   };
   try {
     checkBackupBoundary();
-    const agentTests = safe('.agent-tests');
-    mkdirSync(agentTests, { recursive: true });
-    const agentTestsInfo = lstatSync(agentTests, { bigint: true });
-    if (!agentTestsInfo.isDirectory() || agentTestsInfo.isSymbolicLink()) fail('Pasta de backup insegura; arquivos preservados.');
-    process.chdir(agentTests);
+    const directory = safe(storage);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const directoryInfo = lstatSync(directory, { bigint: true });
+    if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink()) fail('Pasta de backup insegura; arquivos preservados.');
+    process.chdir(directory);
     changedCwd = true;
-    const pinnedAgentTests = lstatSync('.', { bigint: true });
-    if (pinnedAgentTests.dev !== agentTestsInfo.dev || pinnedAgentTests.ino !== agentTestsInfo.ino) fail('Pasta de backup mudou; arquivos preservados.');
+    const pinnedDirectory = lstatSync('.', { bigint: true });
+    if (pinnedDirectory.dev !== directoryInfo.dev || pinnedDirectory.ino !== directoryInfo.ino) fail('Pasta de backup mudou; arquivos preservados.');
     checkBackupBoundary();
-    const backupName = backupCandidate.slice('.agent-tests/'.length);
+    const backupName = posix.basename(backupCandidate);
     backupRoot = safe(backupCandidate);
     rememberBackupRoot(backupRoot);
     if (process.platform === 'win32') createPrivateRecoveryDirectory(backupRoot);
@@ -41,6 +43,7 @@ export function prepareLegacyBackup({ root, safe, backups, backupCandidate, firs
     const pinnedBackup = lstatSync('.', { bigint: true });
     if (pinnedBackup.dev !== info.dev || pinnedBackup.ino !== info.ino) fail('Pasta de backup mudou; arquivos preservados.');
     checkBackupBoundary();
+    protectLocalStorage(root, backupCandidate);
     for (const value of backups) if (stat(safe(value))) {
       const backup = posix.join(backupCandidate, value);
       checkBackupBoundary(); assertNoNestedGit(root, [backup]);
@@ -182,7 +185,7 @@ export function prepareLegacyBackup({ root, safe, backups, backupCandidate, firs
       if (primaryFailed) throw primaryError;
       checkBackupBoundary();
     }
-  } catch (error) { backupFailure = withUncertainPath(error, backupRoot || join(root, '.agent-tests')); }
+  } catch (error) { backupFailure = withUncertainPath(error, backupRoot || join(root, storage)); }
   finally {
     if (changedCwd) try { process.chdir(originalCwd); }
     catch (error) {
