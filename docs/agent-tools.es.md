@@ -16,8 +16,10 @@ El archivo [.pbai4devs/project.json](../.pbai4devs/project.json) selecciona port
 
 ```console
 node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --check
+git status -s
 ```
+
+En un clon limpio, `git status -s` debe terminar sin mostrar cambios. Para verificar las referencias generadas, sigue la [guía oficial de sincronización de AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
 
 La sincronización restaura `AGENTS.md`, `.agents/` y `.codex/` en la copia de trabajo. Git ignora esos archivos. Git también ignora las referencias locales de Copilot en `.github` y versiona la infraestructura de GitHub. Para cambiar la selección compartida, revisa el manifiesto y sincroniza de nuevo.
 

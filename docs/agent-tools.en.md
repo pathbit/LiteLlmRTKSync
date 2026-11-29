@@ -16,8 +16,10 @@ The [.pbai4devs/project.json](../.pbai4devs/project.json) file selects Portugues
 
 ```console
 node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --check
+git status -s
 ```
+
+On a clean clone, `git status -s` should produce no output. To verify the generated references, follow the [official AgentDevKit synchronization guide](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
 
 Synchronization restores `AGENTS.md`, `.agents/`, and `.codex/` in the checkout. Git ignores these files. Git also ignores local Copilot references in `.github` and tracks GitHub infrastructure. To change the shared selection, review the manifest and synchronize again.
 

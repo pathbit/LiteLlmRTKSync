@@ -16,8 +16,10 @@ O arquivo [.pbai4devs/project.json](../.pbai4devs/project.json) registra o idiom
 
 ```console
 node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --check
+git status -s
 ```
+
+Em um clone limpo, `git status -s` deve ficar sem saída. Para verificar os apontamentos, siga o [guia oficial de sincronização do AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
 
 A sincronização recria `AGENTS.md`, `.agents/` e `.codex/` no checkout. O Git ignora esses arquivos. As referências locais do Copilot em `.github` também ficam ignoradas, e a infraestrutura do GitHub fica versionada. Para mudar a seleção compartilhada, revise o manifesto e repita a sincronização.
 
