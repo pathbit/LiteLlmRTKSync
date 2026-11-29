@@ -34,6 +34,19 @@ export function renderEntrypointImports(root, text) {
   return text.replace(/^(@(?:\.\/)?)AGENTS\.md(?=\r?$)/gim, (_match, prefix) => `${prefix}${name}`);
 }
 
+export const agentLanguageInstruction = {
+  pt: 'Responda em português do Brasil, salvo quando o usuário solicitar outro idioma.',
+  en: 'Respond in English unless the user requests another language.',
+  es: 'Responde en español salvo que el usuario solicite otro idioma.',
+};
+
+export function renderProjectEntrypoint(root, canonical, template, language) {
+  const content = canonical === 'AGENTS.md'
+    ? template.replace(/^(# .+)\r?\n(?:\r?\n)?/m, `$1\n\n${agentLanguageInstruction[language]}\n\n`)
+    : template;
+  return renderEntrypointImports(root, content);
+}
+
 export function managedText(value) {
   const text = Buffer.isBuffer(value) ? new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(value) : String(value ?? '');
   if (text.includes('\0')) fail('Conteudo binario nao pode receber instrucoes Markdown.');

@@ -456,7 +456,7 @@ test("symbolic root refusal recovery with project files intact", t => {
   write(root, '.claude/scripts/own.sh', 'preservar\n');
   const outside = join(root, 'outside');
   mkdirSync(outside);
-  const recoveryRoot = join(root, '.agent-tests');
+  const recoveryRoot = join(root, '.pbai4devs/.local');
   renameSync(recoveryRoot, join(root, 'diario-original-da-fixture'));
   try { symlinkSync(outside, recoveryRoot, 'dir'); }
   catch (error) { if (['EPERM', 'EACCES'].includes(error.code)) { t.skip('Sistema não permite criar symlinks de teste.'); return; } throw error; }

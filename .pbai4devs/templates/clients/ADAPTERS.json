@@ -108,17 +108,17 @@
       "formats": {
         "skills": "plano",
         "agents": "agente",
-        "commands": "prompt",
+        "commands": "command-skill",
         "rules": "instrucoes"
       },
       "agentMetadata": "github.yaml",
-      "reason": "Projeções de projeto em .github. Skills usam filhos imediatos no CLI/SDK. .vscode é opcional; ~/.copilot é configuração pessoal.",
+      "reason": "Projeções de projeto em .github. Comandos são skills acionadas explicitamente. .vscode é opcional; ~/.copilot é configuração pessoal.",
       "sources": [
         "https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills",
         "https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/skills",
         "https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-config-dir-reference",
         "https://code.visualstudio.com/docs/agent-customization/custom-agents",
-        "https://code.visualstudio.com/docs/agent-customization/prompt-files"
+        "https://code.visualstudio.com/docs/agent-customization/migrate-customizations#convert-prompt-files-to-skills"
       ],
       "aliases": [
         "vscode"
