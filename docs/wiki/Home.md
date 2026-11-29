@@ -18,10 +18,12 @@ The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmR
 | [Configuration](Configuration.md) | Every environment variable — the full headless contract |
 | [Dashboard](Dashboard.md) | The server-rendered panel, language switcher, findings |
 | [Authentication](Authentication.md) | Credentials, headless mode, break-glass recovery |
+| [Single Sign-On](Single-Sign-On.md) | OpenID Connect and SAML 2.0 for the dashboard |
 | [Logging](Logging.md) | Persistent file log, rotation, 30-day retention |
 | [Architecture](Architecture.md) | How the inspection engine talks to the LiteLLM admin API |
 | [Remote Access](Remote-Access.md) | Tunnel, Tailscale, and what has to be on before either |
 | [Egress Testing](Egress-Testing.md) | A bench that proves where the traffic actually leaves from |
+| [Chaining Gateways](Chaining-Gateways.md) | Using LiteLLM in front of 9Router or OmniRoute |
 | [Rate Limit Coherence](Rate-Limit-Coherence.md) | The rule this project exists for: key ≤ team ≤ platform |
 | [Test Bench](Test-Bench.md) | Filling an empty proxy with real data, so the dashboard has something to report |
 | [Licensing and Capacity](Licensing-And-Capacity.md) | Sizing a team against a tier — and why "licence" is the wrong word here |
@@ -74,8 +76,6 @@ writing to the table would skip the invariants the proxy enforces.
 All three listen on **port 9090 inside their container**; the published host ports differ so the
 three can run side by side. They share the dashboard, logging, authentication and configuration
 contract; the data layer and what each one checks are what differ.
-
----
 
 ---
 
