@@ -15,9 +15,12 @@ Use a numeric tag to pin a release or `:latest` to follow the newest stable rele
 ```bash
 docker pull ghcr.io/pathbit/litellmrtksync:1.0.4
 docker pull ghcr.io/pathbit/litellmrtksync:latest
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.0.4
 ```
 
-For rollback, pull the previously deployed numeric tag. For exact verification, compare its manifest digest with the digest in the GitHub release notes.
+The manifest lists `linux/amd64` and `linux/arm64`. Its `Digest` should match the value in the GitHub Release notes.
+
+For rollback, pull the previously deployed numeric tag.
 
 > [!NOTE]
 > **GHCR Visibility & Permissions**: GitHub Container Registry packages in organizations default to Private upon initial push. If `docker pull` returns `unauthorized`, an organization administrator must navigate to `github.com/orgs/pathbit/packages/container/litellmrtksync/settings` and set the package visibility to **Public**.
@@ -213,9 +216,12 @@ As imagens oficiais para `linux/amd64` e `linux/arm64` são publicadas no GitHub
 ```bash
 docker pull ghcr.io/pathbit/litellmrtksync:1.0.4
 docker pull ghcr.io/pathbit/litellmrtksync:latest
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.0.4
 ```
 
-Para reverter, use a tag numérica que estava em produção. Para conferir a imagem exata, compare o digest do manifesto com o digest nas notas da release no GitHub.
+O manifesto lista `linux/amd64` e `linux/arm64`. O campo `Digest` deve coincidir com o valor nas notas da release no GitHub.
+
+Para reverter, use a tag numérica que estava em produção.
 
 > [!NOTE]
 > **Visibilidade no GHCR**: Por padrão de segurança do GitHub, pacotes criados sob organizações nascem com visibilidade Privada. Se o comando `docker pull` responder com `unauthorized`, o administrador da organização no GitHub deve acessar as configurações do pacote (`github.com/orgs/pathbit/packages/container/litellmrtksync/settings`) e alterar a visibilidade para **Public**.
@@ -270,9 +276,12 @@ Regra essencial de segurança: antes de expor qualquer rota, garanta que sua cha
 
 ## Imágenes oficiales y versión fija
 
-Las imágenes de GitHub Container Registry admiten `linux/amd64` y `linux/arm64`. Usa una etiqueta numérica para fijar una versión o `:latest` para seguir la versión estable más reciente. Las solicitudes de cambio a `main` pasan por CI. El flujo de publicación toma la imagen de la etiqueta de versión. Consulta la [última versión de GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest) para conocer la etiqueta actual. En Compose, fija la misma etiqueta numérica en el campo `image`. Para volver a una versión previa, usa la etiqueta numérica que estaba en producción. El digest del manifiesto permite comprobar que coincide con las notas de la versión en GitHub.
+Las imágenes de GitHub Container Registry admiten `linux/amd64` y `linux/arm64`. Usa una etiqueta numérica para fijar una versión o `:latest` para seguir la versión estable más reciente. Las solicitudes de cambio a `main` pasan por CI. El flujo de publicación toma la imagen de la etiqueta de versión. Consulta la [última versión de GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest) para conocer la etiqueta actual. En Compose, fija la misma etiqueta numérica en el campo `image`. Para volver a una versión previa, usa la etiqueta numérica que estaba en producción.
 
 ```bash
 docker pull ghcr.io/pathbit/litellmrtksync:1.0.4
 docker pull ghcr.io/pathbit/litellmrtksync:latest
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.0.4
 ```
+
+El manifiesto enumera `linux/amd64` y `linux/arm64`. El campo `Digest` debe coincidir con el valor de las notas de la versión en GitHub.

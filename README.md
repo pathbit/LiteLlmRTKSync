@@ -15,6 +15,32 @@ contradict each other — three states nobody is told about until a request fail
 Third of the RTKSync family, after [9RTKSync](https://github.com/pathbit/9RTKSync)
 (9Router) and [OmniRTKSync](https://github.com/pathbit/OmniRTKSync) (OmniRoute).
 
+## Início rápido
+
+[English](docs/wiki/Installation.md#quick-start) · [Español](docs/wiki/Installation.md#inicio-rápido)
+
+### Pré-requisitos
+
+Instale [Docker com Compose](https://docs.docker.com/compose/install/) e [Git](https://git-scm.com/downloads) para clonar o repositório. Para desenvolver fora do contêiner, instale [Python 3.10 ou posterior](https://www.python.org/downloads/) e use um ambiente virtual.
+
+### Executar e conferir
+
+1. Clone o repositório com `git clone https://github.com/pathbit/LiteLlmRTKSync.git`.
+2. Na raiz do repositório, copie [`.env.example`](.env.example) para `.env` e preencha `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` e `DASHBOARD_PASSWORD`. Entre no painel com o usuário e a senha definidos no `.env`.
+3. Confira a rede compartilhada com `docker network inspect rtk-inference-net`. Se ela ainda não existir, crie-a uma vez com `docker network create rtk-inference-net`.
+4. Valide a configuração e suba os serviços com o [Compose versionado](docker-compose.example.yml).
+
+```bash
+docker compose --env-file .env -f docker-compose.example.yml config --quiet
+docker compose --env-file .env -f docker-compose.example.yml up -d
+```
+
+O primeiro comando deve terminar sem erros. Após a inicialização, abra o painel em `http://127.0.0.1:9093`. O endpoint `/healthz` deve responder com HTTP 200 quando o LiteLLM Proxy estiver pronto e acessível ao sincronizador.
+
+**Guias dos kits de agentes.** [Português (Brasil)](docs/agent-tools.md) · [English](docs/agent-tools.en.md) · [Español](docs/agent-tools.es.md)
+
+Os detalhes técnicos deste README seguem em inglês.
+
 ## Documentation
 
 The [project documentation](docs/wiki/Home.md) covers installation, the complete
@@ -26,8 +52,7 @@ Edit the files in `docs/wiki/` and open a pull request to update the documentati
 
 ## Prerequisites
 
-- For Docker deployment, install [Docker with Compose](https://docs.docker.com/compose/install/). The official images support `linux/amd64` and `linux/arm64`.
-- For local development, install [Python 3.10 or later](https://www.python.org/downloads/) and use a virtual environment.
+See the installation prerequisites and Compose setup in [English](docs/wiki/Installation.md#quick-start), [Português (Brasil)](#início-rápido), or [Español](docs/wiki/Installation.md#inicio-rápido).
 
 ---
 
@@ -162,7 +187,7 @@ side of the mapping in the compose file — the right side is the internal port,
 the one the process listens on.
 
 
-GitHub Actions publishes the official GHCR images for version tags after checking the CLI on both architectures and the dashboard in the release container. Use a numeric tag to pin a release or `:latest` to follow the newest stable release. The [latest GitHub Release](https://github.com/pathbit/LiteLlmRTKSync/releases/latest) lists the current version and image digest. See the [Docker Deployment Guide](docs/wiki/Docker-Deployment.md) for commands.
+GitHub Actions publishes the official GHCR images from a version tag whose commit is on `main` and whose number matches `pyproject.toml`. The workflow tests the package, checks the installed CLI and version on both architectures, and checks the dashboard in the release container. It promotes the verified digest to `:latest` after publishing the newest stable GitHub Release. Use a numeric tag to pin a release or `:latest` to follow the newest stable release. The [latest GitHub Release](https://github.com/pathbit/LiteLlmRTKSync/releases/latest) lists the current version and image digest. See the [Docker Deployment Guide](docs/wiki/Docker-Deployment.md) for commands.
 
 ```bash
 docker pull ghcr.io/pathbit/litellmrtksync:1.0.4
@@ -283,7 +308,7 @@ networks:
 
 ## Local Development in Virtual Environment
 
-Use a virtual environment for local runs. The package requires Python 3.10 or later. CI tests Python 3.11 through 3.14, and the Docker image uses Python 3.14.
+Use a virtual environment for local runs. The package requires Python 3.10 or later. CI tests Python 3.10 through 3.14, and the Docker image uses Python 3.14.
 
 ### 1. Clone the Repository
 
@@ -416,6 +441,8 @@ docker build -t litellmrtksync:test .
 TEST_DOCKER_IMAGE=litellmrtksync:test python3 -m unittest tests/test_container.py -v
 ```
 
+A passing run reports `OK`. The smoke test requires a running Docker daemon and the named image. It checks the installed CLI and expects HTTP 200 from `/login`. With the LiteLLM Proxy unavailable, the isolated container returns HTTP 503 with `LITELLM_UNREACHABLE`.
+
 ---
 
 ## Security posture
@@ -467,12 +494,7 @@ plataforma vem de `PLATFORM_RPM_LIMIT`, `PLATFORM_TPM_LIMIT` e
 autenticação e recuperação, log persistente, arquitetura, diagnóstico, coerência
 de limites e como dimensionar um time contra um tier de API.
 
-**Como rodar:** copie `.env.example` para `.env`, preencha a master key e os
-tetos, e suba com `docker compose -f docker-compose.example.yml up -d`. O painel
-responde em `http://127.0.0.1:9093`, preso ao loopback. O primeiro acesso usa a
-credencial de recuperação, gerada no primeiro boot — o log diz em qual arquivo
-ela está, nunca o valor. Defina a sua senha pela tela: não existe senha de
-fábrica, porque um valor estático é, por definição, uma credencial pública.
+Veja o [início rápido em português](#início-rápido) para configurar a stack e abrir o painel.
 
 ---
 
