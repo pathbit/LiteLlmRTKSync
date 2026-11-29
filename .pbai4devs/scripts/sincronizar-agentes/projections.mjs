@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { createHash } from 'node:crypto';
-import { canonicalEntrypoint, resolveEntrypoint, entrypointReference, renderEntrypointImports, extractManagedBlock, mergeManagedContent } from '../lib/managed-content.mjs';
+import { canonicalEntrypoint, resolveEntrypoint, entrypointReference, renderEntrypointImports, renderProjectEntrypoint, extractManagedBlock, mergeManagedContent } from '../lib/managed-content.mjs';
 import { fail, compare, stat } from './shared.mjs';
 import { selectedEntrypoints } from './manifest.mjs';
 
@@ -63,6 +63,7 @@ export function planCatalogOutputs({
 
 export function planEntrypointOutputs({
   manifest, generateEntrypoints, installed, previousEntries, previousOutputs, priorBlocks,
+  projectConfig,
   safe, absolute, root, preserveBoundary, preserveNativeType, captureInput, remember,
   remove, managedBlocks,
 }) {
@@ -104,9 +105,14 @@ export function planEntrypointOutputs({
       captureInput(name, current);
       const previousHash = previous.entries[name] ?? installed?.files?.[name];
       const previousBlockHash = priorBlocks[name] ?? Object.entries(priorBlocks).find(([path]) => canonicalEntrypoint(path) === canonical)?.[1];
-      if (current && (previousBlockHash || createHash('sha256').update(current).digest('hex') !== previousHash)) {
+      const currentHash = current && createHash('sha256').update(current).digest('hex');
+      if (projectConfig && current && !previousBlockHash && currentHash !== previousHash) {
+        remember(name, 'existing-entrypoint');
+        continue;
+      }
+      if (current && (previousBlockHash || currentHash !== previousHash)) {
         const merged = mergeManagedContent(current, entrypointReference(root, canonical), { expectedHash: previousBlockHash });
-        if (!previousBlockHash && previousHash !== createHash('sha256').update(current).digest('hex') && extractManagedBlock(current)) {
+        if (!previousBlockHash && previousHash !== currentHash && extractManagedBlock(current)) {
           remember(name, 'existing-managed-block'); continue;
         }
         captureInput(name, current);
@@ -115,16 +121,17 @@ export function planEntrypointOutputs({
         remember(name, 'existing-file-extended');
         continue;
       }
-      if (current && createHash('sha256').update(current).digest('hex') === installed?.files?.[name]) {
+      if (!projectConfig && current && currentHash === installed?.files?.[name]) {
         const content = renderEntrypointImports(root, current.toString('utf8'));
         rootEntries.set(name, content);
         const nextHash = createHash('sha256').update(content).digest('hex');
         if (nextHash !== installed.files[name]) nextEntries[name] = nextHash;
         continue;
       }
-      const content = renderEntrypointImports(root, readFileSync(absolute(template), 'utf8'));
+      const source = readFileSync(absolute(template), 'utf8');
+      const content = projectConfig ? renderProjectEntrypoint(root, canonical, source, projectConfig.language) : renderEntrypointImports(root, source);
       const nextHash = createHash('sha256').update(content).digest('hex');
-      nextEntries[name] = nextHash;
+      if (installed?.files?.[name] !== nextHash) nextEntries[name] = nextHash;
       rootEntries.set(name, content);
     }
   }

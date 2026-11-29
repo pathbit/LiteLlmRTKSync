@@ -10,9 +10,10 @@ node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs --force
 node --test .pbai4devs/scripts/sincronizar-agentes/tests/TEST.mjs
 ```
 
-`--check` só confere e mostra até dez caminhos em conflito; a execução normal
-atualiza os recursos. `--force` pode salvar backup em `.agent-tests/` antes de
-reparar caminhos gerenciados; conflitos protegidos continuam bloqueados.
+`--check` só confere e mostra até dez caminhos em conflito. A execução normal
+atualiza os recursos. `--force` pode salvar backup em
+`.pbai4devs/.local/sync-backup.<id>` antes de reparar caminhos gerenciados.
+Conflitos protegidos continuam bloqueados.
 O sync direto usa o mesmo diário da CLI para registrar a operação e proteger
 o estágio temporário. Se houver uma pendência, pare os processos que escrevem
 no projeto e consulte `npx @pathbit/agentdevkit recovery --json` na raiz
@@ -44,10 +45,10 @@ garante privacidade contra alterações concorrentes nem cobre outros sistemas.
 As consultas Git desativam rastreamentos herdados somente nos subprocessos, sem
 alterar a configuração do usuário. Leituras ainda podem atualizar metadados
 de acesso do sistema de arquivos.
-O [comando agêntico](../../commands/sincronizar/COMMAND.md) usa a CLI: consulte
+O [comando agêntico](../../commands/sincronizar/COMMAND.md) usa a CLI. Consulte
 `sync --dry-run --json`, aplique `sync` e confira `sync --check`. O script
-direto usa o manifesto existente; seu `--check` não detecta YAMLs nativos ainda
-ausentes desse manifesto. A CLI recompõe o manifesto no planejamento.
+direto também recompõe o manifesto quando o projeto tem uma configuração
+versionada. Em instalações legadas, seu `--check` usa o manifesto existente.
 Recursos nativos compatíveis podem receber um bloco curto com a referência ao
 hub. O estado guarda o hash do bloco e permite edições externas. Um bloco
 alterado permanece protegido mesmo com `--force`. Links humanos continuam
@@ -78,20 +79,41 @@ apenas para skills.
 origem estiver obstruída. A descoberta gera os três manifestos JSON do Antigravity.
 Veja os motivos e limites em [Compatibilidade](../../COMPATIBILIDADE.md).
 
-Sem manifesto, o sincronizador gera a política de
-`templates/clients/ADAPTERS.json` usando a seleção salva. Um estado legado sem
-seleção mantém `all`. Sem manifesto nem estado instalado, gera apenas o hub.
-Após a instalação, depende somente de Node e do hub local, sem o pacote npm.
-Ele respeita os clientes escolhidos. Use `agentdevkit agents <lista>` para
-trocar a seleção, ou `agents add <id>` e `agents remove <id>` para ajustá-la.
-O manifesto gerado acompanha essas operações da CLI.
+## Seleção de clientes
+
+Em um clone com a pasta de recursos versionada, registre a seleção em
+`.pbai4devs/project.json`.
+
+```json
+{
+  "schemaVersion": 1,
+  "language": "pt",
+  "clients": ["codex"]
+}
+```
+
+Execute `node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs` na raiz.
+O script lê os clientes do arquivo compartilhado e gera os apontamentos com
+Node e os recursos locais do projeto. A seleção pode ser reaplicada em um
+clone limpo com `--check` para conferir e a execução normal para aplicar.
+Para mudar os clientes da equipe, edite o arquivo compartilhado. A nova
+seleção retira apontamentos obsoletos de autoria comprovada e preserva os
+arquivos humanos de entrada.
+
+Em instalações com seleção local, use `agentdevkit agents <lista>` para trocar
+a seleção, ou `agents add <id>` e `agents remove <id>` para ajustá-la. O
+manifesto gerado acompanha essas operações da CLI. Sem `espelhos.conf`,
+o sincronizador gera a política de `templates/clients/ADAPTERS.json` a
+partir da seleção salva. Um estado legado sem seleção usa `all`. Um
+projeto sem configuração compartilhada, manifesto e estado instalado gera
+apenas os recursos comuns.
 Em instalações antigas, use `agentdevkit update` para revisar a migração
 do manifesto Antigravity ou a retirada dos apontamentos legados do Kimi.
 
 O sync direto preserva as regras humanas de ignore e o índice Git. O bloco
 legado da versão 0.0.21 em `.git/info/exclude` pode ser migrado quando houver
 prova de autoria e uma única worktree. O original fica em
-`.agent-tests/agentdevkit/ignore-migrations/`.
+`.git/info/agentdevkit-ignore-migrations/`.
 Apontamentos e artefatos podem ficar visíveis; confira o status antes de
 adicionar arquivos. O diagnóstico informa arquivos privados expostos e blocos
 antigos no exclude que ainda possam afetar outras worktrees.

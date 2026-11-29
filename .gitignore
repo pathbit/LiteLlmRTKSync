@@ -245,3 +245,16 @@ tmp/
 /.opencode/opencode.json*.bak
 /.opencode/agentmodelkit-models.json
 /.opencode/agentmodelkit-models.json*.bak
+
+# Local AgentDevKit outputs
+/.agents/
+/.codex/
+/AGENTS.md
+/.github/hooks/
+/.github/skills/
+/.github/agents/
+/.github/instructions/
+/.github/prompts/
+/.github/rules/
+/.github/copilot/
+/.github/copilot-instructions.md
