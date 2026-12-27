@@ -7,12 +7,14 @@ from typing import Optional, Tuple
 from .identidade import PREFIXO_DE_CONTAINER
 from .auth import (
     ensure_recovery_hash,
+    is_recovery_credential,
     read_db_credentials,
     resolve_recovery_hash,
     validate_password_strength,
     verify_credentials,
     write_db_credentials,
 )
+from .fronteira import le_nomes_permitidos, le_proxies_confiaveis
 
 RECOVERY_FILE_NAME = ".dashboard_recovery"
 
@@ -64,6 +66,11 @@ class Settings:
     dashboard_auth_from_env: bool = False
     recovery_hash: str = ""
 
+    # Proxies reversos cujo `X-Forwarded-For` vale (TRUSTED_PROXIES).
+    trusted_proxies: tuple = ()
+    # Nomes, além dos óbvios, a que o painel atende (ALLOWED_HOSTS).
+    allowed_hosts: tuple = ()
+
     # -- validacao de credencial -------------------------------------------
     validate_credentials: bool = True
     validation_timeout: float = 8.0
@@ -83,8 +90,8 @@ class Settings:
 
         return cls(
             litellm_url=os.environ.get("LITELLM_URL", URL_PADRAO_DO_GATEWAY).rstrip("/"),
-            master_key=os.environ.get("LITELLM_MASTER_KEY", ""),
-            sync_interval=int(os.environ.get("SYNC_INTERVAL", "300")),
+            master_key=_sem_quebra_de_linha("LITELLM_MASTER_KEY", os.environ.get("LITELLM_MASTER_KEY", "")),
+            sync_interval=_intervalo_do_ciclo("SYNC_INTERVAL", "300"),
             refresh_margin=int(os.environ.get("REFRESH_MARGIN", "900")),
             cron_enabled=_flag("CRON_ENABLED"),
             cron_interval=int(os.environ.get("CRON_INTERVAL", os.environ.get("SYNC_INTERVAL", "300"))),
@@ -98,6 +105,8 @@ class Settings:
             dashboard_password=senha,
             dashboard_auth_from_env=bool(senha),
             recovery_hash=os.environ.get("DASHBOARD_RECOVERY_HASH", ""),
+            trusted_proxies=le_proxies_confiaveis(os.environ.get("TRUSTED_PROXIES", "")),
+            allowed_hosts=le_nomes_permitidos(os.environ.get("ALLOWED_HOSTS", "")),
             validate_credentials=_flag("CREDENTIAL_CHECK_ENABLED"),
             validation_timeout=float(os.environ.get("CREDENTIAL_CHECK_TIMEOUT", "8")),
             data_dir=os.environ.get("DATA_DIR", "/app/data"),
@@ -192,6 +201,16 @@ class Settings:
             recovery_hash=self.recovery_hash or resolve_recovery_hash(self.get_recovery_file_path()),
         )
 
+    def is_recovery_credential(self, usuario: str, senha: str) -> bool:
+        """A credencial de recuperação: `admin` com o valor em vigor."""
+        em_vigor = self.recovery_hash or resolve_recovery_hash(self.get_recovery_file_path())
+        return is_recovery_credential(usuario, senha, em_vigor)
+
+    def get_local_user(self) -> str:
+        """O nome da conta local do painel: o gravado pela tela, senão o do ambiente."""
+        gravada = None if self.dashboard_auth_from_env else read_db_credentials(self.get_prefs_path())
+        return gravada[0] if gravada else (self.dashboard_user or "admin")
+
     def platform_caps(self) -> dict:
         """Teto da plataforma no formato que o avaliador de limites consome."""
         return {
@@ -199,6 +218,38 @@ class Settings:
             "tpm_limit": self.platform_tpm_limit,
             "max_budget": self.platform_max_budget,
         }
+
+
+def _sem_quebra_de_linha(nome: str, valor: str) -> str:
+    """Segredo que viaja num cabeçalho HTTP: com quebra de linha, o serviço não começa.
+
+    Segredo montado de arquivo costuma trazer um "\\n" no fim. O cabeçalho não o
+    aceita, toda leitura falharia, e a mensagem de erro do `http.client` traz o
+    valor inteiro. O erro nomeia a variável e NUNCA o valor.
+    """
+    if "\n" in valor or "\r" in valor:
+        raise ValueError(
+            f"{nome} contém quebra de linha (comum em segredo montado de arquivo); "
+            "remova-a do valor"
+        )
+    return valor
+
+
+def _intervalo_do_ciclo(nome: str, padrao: str) -> int:
+    """Segundos entre ciclos: inteiro maior que zero, ou o serviço não começa.
+
+    Zero ou negativo fazia o laço do daemon girar sem pausa sobre o proxy, e um
+    texto derrubava a partida com um traceback que não dizia qual variável
+    corrigir. O erro nomeia a variável e o valor; a linha de comando o imprime.
+    """
+    bruto = os.environ.get(nome, padrao)
+    try:
+        valor = int(bruto.strip())
+    except ValueError:
+        raise ValueError(f"{nome}={bruto!r} não é um número inteiro de segundos") from None
+    if valor <= 0:
+        raise ValueError(f"{nome}={bruto!r} precisa ser maior que zero (segundos entre ciclos)")
+    return valor
 
 
 def _inteiro_opcional(nome: str) -> Optional[int]:

@@ -85,10 +85,45 @@ class TestSaudeDaChave(unittest.TestCase):
         self.assertNotIn("unlimited", projecao)
         self.assertNotIn("ilimitad", projecao)
 
-    def test_a_zero_budget_is_no_budget_not_an_exhausted_one(self):
+    def test_a_zero_budget_is_a_budget_of_zero_and_the_key_is_over_it(self):
+        # Antes este teste fixava o contrario. Medido no gateway 1.115.0: com
+        # max_budget 0 toda requisicao recebe HTTP 422 "Budget has been exceeded".
         chave = VirtualKeyRecord({"key_alias": "k", "spend": 0.0, "max_budget": 0})
+        self.assertEqual(chave.max_budget, 0)
+        self.assertEqual(chave.to_dict()["maxBudget"], 0)
+        self.assertEqual(chave.health_status(), HEALTH_OVER_BUDGET)
+
+    def test_an_absent_budget_is_still_not_declared(self):
+        chave = VirtualKeyRecord({"key_alias": "k", "spend": 3.0, "max_budget": None})
         self.assertIsNone(chave.max_budget)
         self.assertEqual(chave.health_status(), HEALTH_ACTIVE)
+
+    def test_an_instant_too_large_for_a_float_is_no_instant(self):
+        for valor in (10 ** 400, -(10 ** 400), float("inf"), float("nan"), "inf", "nan", "1e999", "9" * 400):
+            with self.subTest(valor=str(valor)[:12]):
+                self.assertIsNone(parse_instant(valor))
+
+    def test_a_number_too_large_for_a_float_never_raises(self):
+        # float() de um inteiro de 400 dígitos levanta OverflowError.
+        enorme = 10 ** 400
+        chave = VirtualKeyRecord({
+            "key_alias": "k", "spend": enorme, "max_budget": enorme,
+            "rpm_limit": enorme, "tpm_limit": enorme, "max_parallel_requests": enorme,
+        })
+        self.assertEqual(chave.spend, 0.0)
+        self.assertIsNone(chave.max_budget)
+        self.assertFalse(chave.zero_limit)
+        self.assertEqual(chave.health_status(), HEALTH_ACTIVE)
+
+    def test_a_zero_rate_limit_shows_the_key_as_blocked(self):
+        for campo in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
+            with self.subTest(campo=campo):
+                chave = VirtualKeyRecord({"key_alias": "k", campo: 0})
+                self.assertEqual(chave.health_status(), HEALTH_BLOCKED)
+        for valor in (None, 5, False):
+            with self.subTest(valor=valor):
+                chave = VirtualKeyRecord({"key_alias": "k", "rpm_limit": valor})
+                self.assertEqual(chave.health_status(), HEALTH_ACTIVE)
 
 
 class TestIdentificacaoDaChave(unittest.TestCase):

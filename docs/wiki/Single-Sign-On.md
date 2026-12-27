@@ -3,8 +3,9 @@
 *(Versão em português ao final.)*
 
 The panel has always had one door: a user, a password and a break-glass recovery credential.
-Single sign-on adds a **second** door next to it. It never replaces the first one — if the
-identity provider is unreachable, the local form is still on the screen and still works.
+Single sign-on adds a **second** door next to it. It replaces the first one only if you turn
+**Local login** off: with it on, the local form stays on the screen and works when the identity
+provider is unreachable.
 
 Nothing here is on by default. With no configuration the login page is exactly the page it has
 always been, and the `/sso/...` routes answer **404**, the same way any address that was never
@@ -109,14 +110,16 @@ In Keycloak, create a SAML client with the panel entity ID at `/sso/saml/metadat
 
 Four independent ways back in, in the order you should try them:
 
-1. **The local form never leaves the screen.** User and password still work, with the provider
+1. **The local form stays while Local login is on.** User and password work with the provider
    dead or alive.
-2. **The recovery credential always works.** It is break-glass and stays valid after a password is
-   set — see [Authentication](Authentication.md).
+2. **The recovery credential keeps working** after a password is set — see
+   [Authentication](Authentication.md). On the form it also needs **Local login** on; over Basic
+   Auth it always works.
 3. **`SSO_DISABLED=1` in the environment** beats the database without touching it. Recreate the
    container with the variable and the login page goes back to the plain form.
-4. **The non-HTML door is untouched.** `curl`, cron and monitoring keep using Basic Auth and never
-   pass through single sign-on at all.
+4. **The non-HTML door stays open.** `curl`, cron and monitoring use Basic Auth and never pass
+   through single sign-on at all. With **Local login** off it accepts only the recovery
+   credential.
 
 ```bash
 docker compose -f docker-compose.example.yml up -d --force-recreate litellmrtk-sync
@@ -129,7 +132,7 @@ docker compose -f docker-compose.example.yml up -d --force-recreate litellmrtk-s
 In this order, stopping at the first failure, and always with the same generic message on screen —
 telling apart "wrong state" from "address not on the list" tells an attacker how far they got:
 
-1. the same per-address rate limit as the login form, answering **429** with `Retry-After`;
+1. a per-address rate limit of their own, the size of the login form's, answering **429** with `Retry-After`;
 2. the state cookie is present, intact and has not been spent before;
 3. the `state` in the query matches the one in the cookie, compared in constant time;
 4. the code is exchanged at the token endpoint with proof of key exchange, always S256;
@@ -140,7 +143,10 @@ telling apart "wrong state" from "address not on the list" tells an attacker how
 
 Only then does the panel issue **the same signed cookie the password form issues** — no second
 kind of session exists. The landing page is a plain page with a refresh to `/`; no parameter from
-the provider ever becomes a destination.
+the provider ever becomes a destination. The allowed list is read again on every request: a person
+removed from it, or single sign-on switched off, ends that person's open session at once. The
+session is issued for `sso:<e-mail>`, and a local user name of that form is refused when the panel
+credentials are saved.
 
 | Route | Session | What it is for |
 | --- | --- | --- |
@@ -152,13 +158,14 @@ the provider ever becomes a destination.
 | `/acoes/sso` (POST) | required, plus the local password | saves the settings |
 
 The four public routes are public because the round trip to the provider happens before there is a
-session — creating one is what they are for. They still answer 404 while single sign-on is off.
+session — creating one is what they are for. They still answer 404 while single sign-on is off,
+and a page of another site that embeds one of them gets **403** with nothing counted.
 
 ---
 
 ## Out of scope, declared
 
-- **Federated sign-out.** Signing out clears the local cookie only. The session at the provider is
+- **Federated sign-out.** Signing out ends the panel session only. The session at the provider is
   still open, so the next click on the sign-in button comes straight back without asking. That is
   behaviour, not a defect.
 - **Encrypted SAML assertions**, for the reason above.
@@ -166,14 +173,13 @@ session — creating one is what they are for. They still answer 404 while singl
   would cost another private key to hold.
 
 ---
----
 
 # Acesso federado: OpenID Connect e SAML 2.0
 
 O painel sempre teve uma porta: usuário, senha e uma credencial de recuperação de emergência. O
-acesso federado acrescenta uma **segunda** porta ao lado dela. Nunca substitui a primeira — se o
-provedor de identidade estiver fora do ar, o formulário local continua na tela e continua
-funcionando.
+acesso federado acrescenta uma **segunda** porta ao lado dela. Só a substitui se você desligar o
+**Login local**: com ele ligado, o formulário local continua na tela e funciona com o provedor de
+identidade fora do ar.
 
 Nada aqui vem ligado. Sem configuração, a tela de login é exatamente a de sempre, e as rotas
 `/sso/...` respondem **404**, do mesmo jeito que qualquer endereço que nunca foi servido.
@@ -276,14 +282,16 @@ No Keycloak, crie um cliente SAML com o Entity ID do painel em `/sso/saml/metada
 
 Quatro saídas independentes, na ordem em que se deve tentar:
 
-1. **O formulário local não sai da tela.** Usuário e senha continuam entrando, com o provedor vivo
-   ou morto.
-2. **A credencial de recuperação sempre entra.** Ela é de emergência e continua válida depois de a
-   senha ser definida — veja [Authentication](Authentication.md).
+1. **O formulário local fica enquanto o Login local estiver ligado.** Usuário e senha entram com
+   o provedor vivo ou morto.
+2. **A credencial de recuperação continua valendo** depois de a senha ser definida — veja
+   [Authentication](Authentication.md). No formulário ela também pede o **Login local** ligado; por
+   Basic Auth entra sempre.
 3. **`SSO_DISABLED=1` no ambiente** vence o banco sem tocar nele. Recrie o container com a variável
    e a tela de login volta ao formulário puro.
-4. **A porta que não é HTML fica intacta.** `curl`, cron e monitoramento continuam com Basic Auth e
-   nunca passam pelo acesso federado.
+4. **A porta que não é HTML continua aberta.** `curl`, cron e monitoramento usam Basic Auth e
+   nunca passam pelo acesso federado. Com o **Login local** desligado, ela aceita só a credencial
+   de recuperação.
 
 ```bash
 docker compose -f docker-compose.example.yml up -d --force-recreate litellmrtk-sync
@@ -296,7 +304,7 @@ docker compose -f docker-compose.example.yml up -d --force-recreate litellmrtk-s
 Nesta ordem, parando na primeira falha, e sempre com a mesma mensagem genérica na tela —
 distinguir "state errado" de "endereço fora da lista" conta ao atacante até onde ele chegou:
 
-1. o mesmo teto por endereço do formulário de login, respondendo **429** com `Retry-After`;
+1. um teto próprio por endereço, do tamanho do do formulário de login, respondendo **429** com `Retry-After`;
 2. o cookie de estado está presente, íntegro e ainda não foi gasto;
 3. o `state` da query bate com o do cookie, comparado em tempo constante;
 4. o código é trocado no ponto de tokens com prova de chave, sempre S256;
@@ -307,7 +315,10 @@ distinguir "state errado" de "endereço fora da lista" conta ao atacante até on
 
 Só então o painel emite **o mesmo cookie assinado que o formulário de senha emite** — não existe
 uma segunda forma de sessão. O pouso é uma página simples com atualização para `/`; nenhum
-parâmetro vindo do provedor vira destino.
+parâmetro vindo do provedor vira destino. A lista é lida de novo a cada pedido: tirar a pessoa dela,
+ou desligar o acesso federado, encerra na hora a sessão que ela tinha aberta. A sessão é emitida
+para `sso:<e-mail>`, e um nome de usuário local nesse formato é recusado ao salvar as credenciais
+do painel.
 
 | Rota | Sessão | Para que serve |
 | --- | --- | --- |
@@ -320,13 +331,14 @@ parâmetro vindo do provedor vira destino.
 
 As quatro rotas públicas são públicas porque a ida e a volta ao provedor acontecem antes de existir
 sessão — criar uma é exatamente para o que elas servem. Mesmo assim respondem 404 enquanto o acesso
-federado estiver desligado.
+federado estiver desligado,
+e a página de outro site que embute uma delas recebe **403**, sem nada contado.
 
 ---
 
 ## Fora de escopo, declarado
 
-- **Saída federada.** Sair apaga apenas o cookie local. A sessão no provedor continua aberta, então
+- **Saída federada.** Sair encerra apenas a sessão do painel. A sessão no provedor continua aberta, então
   o clique seguinte no botão de entrada volta sem pedir nada. Isso é comportamento, não defeito.
 - **Asserção SAML criptografada**, pelo motivo acima.
 - **Requisição de autenticação assinada** ao provedor: quase nenhum provedor exige, e uma delas

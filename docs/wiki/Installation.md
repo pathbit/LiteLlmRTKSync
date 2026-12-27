@@ -2,6 +2,8 @@
 
 Two supported paths: Docker Compose alongside your LiteLLM proxy, or a local virtual environment
 for development. Both need the same two things — the proxy's address and its master key.
+In a LiteLLM deployment split into gateway and backend, the address is the backend's, port `4001`;
+[Gateway Variants](Gateway-Variants.md) lists what works and what does not.
 For a complete guide covering Docker run, Compose, Headroom, Caveman, Tunnel, and Tailscale, see [Docker Deployment](Docker-Deployment.md).
 
 ---
@@ -16,7 +18,7 @@ For a complete guide covering Docker run, Compose, Headroom, Caveman, Tunnel, an
 - For the optional agent tools, install [Node.js 24 LTS or later](https://nodejs.org/en/download) and follow the [agent tools quick start](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.en.md).
 
 1. Clone the repository with `git clone https://github.com/pathbit/LiteLlmRTKSync.git`.
-2. From the repository root, copy [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) to `.env` and fill in `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` and `DASHBOARD_PASSWORD`. Sign in to the dashboard with the username and password set in `.env`.
+2. From the repository root, copy [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) to `.env` and fill in `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`, `DASHBOARD_PASSWORD` and `LITELLM_UI_PASSWORD` (the password of the proxy's own UI). Sign in to the dashboard with the username and password set in `.env`.
 3. Check the shared network with `docker network inspect rtk-inference-net`. If it is missing, create it once with `docker network create rtk-inference-net`.
 4. Validate the configuration and start the services with the [versioned Compose file](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml).
 
@@ -39,7 +41,7 @@ The first command should exit successfully. After startup, open the dashboard at
 - Para las herramientas opcionales de agentes, instala [Node.js 24 LTS o posterior](https://nodejs.org/es/download) y sigue la [guía de inicio para agentes](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docs/agent-tools.es.md).
 
 1. Clona el repositorio con `git clone https://github.com/pathbit/LiteLlmRTKSync.git`.
-2. Desde la raíz del repositorio, copia [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) a `.env` y completa `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` y `DASHBOARD_PASSWORD`. Inicia sesión en el panel con el usuario y la contraseña definidos en `.env`.
+2. Desde la raíz del repositorio, copia [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example) a `.env` y completa `POSTGRES_PASSWORD`, `INITIAL_PASSWORD`, `JWT_SECRET`, `LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`, `DASHBOARD_PASSWORD` y `LITELLM_UI_PASSWORD` (la contraseña de la UI del proxy). Inicia sesión en el panel con el usuario y la contraseña definidos en `.env`.
 3. Comprueba la red compartida con `docker network inspect rtk-inference-net`. Si todavía no existe, créala una vez con `docker network create rtk-inference-net`.
 4. Valida la configuración e inicia los servicios con el [archivo Compose versionado](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml).
 
@@ -54,65 +56,11 @@ El primer comando debe terminar correctamente. Después del inicio, abre el pane
 
 ## Docker Compose
 
-Install [Docker with Compose](https://docs.docker.com/compose/install/) before running the examples.
-
-The synchronizer needs no volume of its own for state it must keep beyond the data directory, and
-it never touches the proxy's Postgres. It talks to the administrative API.
-
-The block below is the synchronizer's half of
-[`docker-compose.example.yml`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml),
-where the proxy service `litellmrtk-router` and its database `litellmrtk-db` are declared in
-full. Service, container and hostname carry the same name, so the address you read is the
-address that resolves.
-
-```yaml
-services:
-  litellmrtk-sync:
-    image: ghcr.io/pathbit/litellmrtksync:latest
-    container_name: litellmrtk-sync
-    hostname: litellmrtk-sync
-    networks:
-      - litellmrtksync-net
-    restart: unless-stopped
-    ports:
-      # Porta interna 9090, igual nos tres sincronizadores; publicada em 9093
-      # para que os tres possam rodar lado a lado. O bind em 127.0.0.1 mantem o
-      # painel fora da rede.
-      - "127.0.0.1:9093:9090"
-    volumes:
-      - litellmrtksync_data:/app/data
-    environment:
-      - LITELLM_URL=http://litellmrtk-router:4000
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
-      - SYNC_INTERVAL=${SYNC_INTERVAL:-300}
-      - REFRESH_MARGIN=${REFRESH_MARGIN:-900}
-      - PLATFORM_RPM_LIMIT=${PLATFORM_RPM_LIMIT:-}
-      - PLATFORM_TPM_LIMIT=${PLATFORM_TPM_LIMIT:-}
-      - PLATFORM_MAX_BUDGET=${PLATFORM_MAX_BUDGET:-}
-      - ENABLE_WEB_DASHBOARD=${ENABLE_WEB_DASHBOARD:-1}
-      - WEB_PORT=${WEB_PORT:-9090}
-      - DASHBOARD_USER=${DASHBOARD_USER:-admin}
-      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
-    depends_on:
-      litellmrtk-router:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "/opt/venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9090/healthz', timeout=3)"]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
-volumes:
-  litellmrtksync_data:
-
-networks:
-  litellmrtksync-net:
-    # Rede propria da stack, com nome explicito. Na rede default, duas stacks no
-    # mesmo daemon resolvem o mesmo nome curto e nao da para saber a qual
-    # gateway o sincronizador se conectou.
-    name: litellmrtksync-net
-```
+The synchronizer keeps its state in its data volume and never touches the proxy's Postgres: it
+talks to the administrative API. Copy the `litellmrtk-sync` service of
+[`docker-compose.example.yml`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/docker-compose.example.yml)
+next to your proxy, or run that file as it is: there the proxy is `litellmrtk-router`, with its
+database `litellmrtk-db`.
 
 Three details worth not skipping:
 
@@ -133,14 +81,15 @@ synchronizer actually reached.
 The repository ships a complete stack — Postgres, a real LiteLLM proxy and the synchronizer:
 
 ```bash
-cp .env.example .env    # fill LITELLM_MASTER_KEY, POSTGRES_PASSWORD, LITELLM_SALT_KEY
+cp .env.example .env    # fill POSTGRES_PASSWORD, LITELLM_MASTER_KEY, LITELLM_SALT_KEY, DASHBOARD_PASSWORD, LITELLM_UI_PASSWORD
 docker compose -f docker-compose.test.yml up -d
 ```
 
 Everything binds to loopback, and both the project name and the network name are its own
-(`litellmrtksync-test`, `litellmrtksync-test-net`), so it never collides with a stack you
+(`litellmrtksync-test`, `litellmrtksync-test-net`), so its names never collide with a stack you
 already have running — not even with `docker-compose.example.yml`, whose services answer to the
-very same hostnames.
+very same hostnames. The host ports are the same in both files (`8083` and `9093`), so the two
+stacks cannot be up at the same time.
 
 The containers in this stack are named apart from the example's on purpose:
 `litellmrtk-test-db`, `litellmrtk-test-router` and `litellmrtk-test-sync`. Every `docker exec`
@@ -178,21 +127,32 @@ cp .env.example .env
 `.env` is ignored by git and must stay that way. The example file carries no secret value by
 design — see [Configuration](Configuration.md) for every variable.
 
+The command line does not read `.env`: Compose does. For the commands below, export the
+variables in your shell (`LITELLM_URL`, `LITELLM_MASTER_KEY`) or pass `--url`, and set `DATA_DIR`
+to a writable directory — when `/app/data` cannot be created, the recovery file and the log are
+written under your home directory.
+
 ### 4. Run
 
 ```bash
-# Inspect once and print every finding; exits 1 when a limit is incoherent
+# Inspect once: keys, counts and limit findings
 litellmrtksync --status --url http://127.0.0.1:8083
 
 # One-shot pass
-litellmrtksync --once
+DATA_DIR=./data litellmrtksync --once
 
 # Daemon with the dashboard
-litellmrtksync --daemon
+DATA_DIR=./data litellmrtksync --daemon
 ```
 
-Both `litellmrtksync` and `litellm-rtksync` are installed as entry points; they are the same
-command.
+| Exit code | `--status` | `--once` |
+| :--- | :--- | :--- |
+| `0` | Limits are coherent | Keys, teams and models were read |
+| `1` | A limit is incoherent, or is zero | A read failed, or the cycle was interrupted |
+| `2` | Operational or configuration error | Invalid configuration |
+
+`litellmrtksync`, `litellm-rtksync`, `LiteLlmRTKSync` and `LiteLLMRTKSync` are installed as entry
+points; they are the same command.
 
 ---
 
@@ -214,7 +174,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9093/          # 401 u
 ```
 
 `/healthz` is intentionally unauthenticated — it is the container's health probe — and answers
-`OK` or `LITELLM_UNREACHABLE`. Every other route requires credentials.
+`OK` or `LITELLM_UNREACHABLE`. No route serves proxy data without a session or Basic Auth.
 
 ## Configuration: `.env` from the example
 
@@ -225,13 +185,11 @@ compose file — Compose finds it on its own, with no flag.
 make setup      # creates .env from .env.example, never overwriting an existing one
 ```
 
-The target then lists exactly which variables were left blank. Fill them in and
-bring the stack up.
+The target then lists the blank variables; only `POSTGRES_PASSWORD`, `LITELLM_MASTER_KEY`,
+`LITELLM_SALT_KEY`, `LITELLM_UI_PASSWORD`, `INITIAL_PASSWORD` and `JWT_SECRET` must have a value.
 
 `.env` is never versioned, and `.env.example` carries no secret value — a value
-published in an example file is a public credential by definition. A test
-guarantees every variable a compose requires exists in the example, so
-`cp .env.example .env` never produces an incomplete `.env`.
+published in an example file is a public credential by definition.
 
 ## Ports
 

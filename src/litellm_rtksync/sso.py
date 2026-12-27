@@ -36,6 +36,7 @@ quem apresenta o `access_token` recebido na mesma troca.
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import logging
 import os
@@ -393,16 +394,11 @@ def carregar(prefs_path: str, caminho_do_segredo: str) -> ConfiguracaoSSO:
 
 
 def gravar(prefs_path: str, campos: Dict[str, str]) -> bool:
-    """Grava as chaves `sso.*` informadas. Devolve False se o disco recusar."""
-    from .prefs import set_preference
+    """Grava as chaves `sso.*` informadas, juntas. Devolve False se o disco recusar."""
+    from .prefs import set_preferences
 
-    tudo_certo = True
-    for chave, valor in campos.items():
-        if not set_preference(prefs_path, chave, valor):
-            tudo_certo = False
     momento = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    set_preference(prefs_path, CHAVE_ATUALIZADO_EM, momento)
-    return tudo_certo
+    return set_preferences(prefs_path, {**campos, CHAVE_ATUALIZADO_EM: momento})
 
 
 def email_autorizado(email: str, config: Any) -> bool:
@@ -420,6 +416,33 @@ def email_autorizado(email: str, config: Any) -> bool:
     if alvo in config.emails:
         return True
     return alvo.rsplit("@", 1)[1] in config.dominios
+
+
+# Como o nome de quem entrou pelo provedor fica gravado no cookie de sessão.
+PREFIXO_DA_SESSAO_FEDERADA = "sso:"
+
+
+def sessao_federada_ainda_vale(usuario: str, config: Any) -> bool:
+    """Quem entrou pelo provedor só segue dentro enquanto ainda entraria.
+
+    O cookie é assinado e vale por horas. Sem esta conferência a cada pedido,
+    tirar alguém da allowlist ou desligar o acesso federado só valia para a
+    entrada seguinte: o cookie já emitido continuava abrindo o painel.
+
+    Sessão local (sem o prefixo, ou com algo depois dele que não é um e-mail)
+    não é assunto daqui: devolve True.
+    """
+    nome = str(usuario or "")
+    if not nome.startswith(PREFIXO_DA_SESSAO_FEDERADA):
+        return True
+    email = nome[len(PREFIXO_DA_SESSAO_FEDERADA):]
+    if "@" not in email:
+        return True
+    if config is None:
+        return False
+    if isinstance(config, dict):
+        config = _configuracao_de(config)
+    return bool(config.esta_ligado()) and email_autorizado(email, config)
 
 
 # ---------------------------------------------------------------------------
@@ -440,6 +463,35 @@ def _transporte_seguro(url: str) -> bool:
     return partes.scheme == "http" and partes.hostname in HOSTS_DE_LOOPBACK
 
 
+def _e_loopback(url: str) -> bool:
+    return urllib.parse.urlsplit(url or "").hostname in HOSTS_DE_LOOPBACK
+
+
+class _RedirecionamentoContido(urllib.request.HTTPRedirectHandler):
+    """Segue um 3xx só quando isso não entrega nada a ninguém.
+
+    O `urllib` reenvia os cabeçalhos ao destino de um redirecionamento, o
+    `Authorization` inclusive: seguir com o segredo do cliente ou com o
+    access_token entregaria a credencial ao host que a resposta apontou. E um
+    destino sem TLS tiraria da conversa a garantia que `_transporte_seguro`
+    conferiu só no primeiro endereço. E um provedor de fora não manda o painel
+    para o que escuta no loopback dele. Em todos esses casos o 3xx volta como erro.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if req.data is not None or req.has_header("Authorization"):
+            return None
+        if not _transporte_seguro(newurl):
+            return None
+        if _e_loopback(newurl) and not _e_loopback(req.full_url):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+# O envio de `_pedir`: o mesmo do `urlopen`, com o redirecionamento contido.
+_ABRIR = urllib.request.build_opener(_RedirecionamentoContido).open
+
+
 def _pedir(url: str, dados: Optional[bytes] = None,
            cabecalhos: Optional[Dict[str, str]] = None,
            timeout: float = TIMEOUT_TOKEN) -> dict:
@@ -448,14 +500,42 @@ def _pedir(url: str, dados: Optional[bytes] = None,
         raise FalhaDeSSO(f"endereco sem TLS fora do loopback: {url}")
     pedido = urllib.request.Request(url, data=dados, headers=cabecalhos or {})
     try:
-        with urllib.request.urlopen(pedido, timeout=timeout) as resposta:
+        with _ABRIR(pedido, timeout=timeout) as resposta:
             corpo = resposta.read()
-    except (urllib.error.URLError, OSError, ValueError) as erro:
+    except urllib.error.HTTPError as erro:
+        try:
+            erro.close()
+        except Exception:
+            pass
+        if 300 <= erro.code < 400:
+            raise FalhaDeSSO(
+                f"o provedor redirecionou (HTTP {erro.code}) e o redirecionamento não foi seguido"
+            ) from erro
         raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
+    except (urllib.error.URLError, OSError) as erro:
+        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
+    except http.client.HTTPException as erro:
+        # Linha de status que não é HTTP, ou corpo cortado antes do fim: sem
+        # isto a volta do provedor morria num traceback, e a pessoa via a
+        # conexão cair em vez da página de falha. Só o tipo: o texto é o que o
+        # outro lado mandou.
+        raise FalhaDeSSO(
+            f"o provedor respondeu algo que não é HTTP ({type(erro).__name__})"
+        ) from erro
+    except ValueError as erro:
+        # Só o tipo. Este erro nasce antes da rede, ao montar o pedido, e o
+        # texto dele cita o cabeçalho recusado: o `Authorization` inteiro, com o
+        # access_token, ia parar na linha `[SSO]` do log.
+        raise FalhaDeSSO(
+            f"falha ao falar com o provedor: pedido não montado ({type(erro).__name__})"
+        ) from erro
     try:
-        return json.loads(corpo.decode("utf-8"))
+        documento = json.loads(corpo.decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as erro:
         raise FalhaDeSSO("o provedor respondeu algo que não é JSON") from erro
+    if not isinstance(documento, dict):
+        raise FalhaDeSSO("o provedor respondeu JSON que não é um objeto")
+    return documento
 
 
 def descobrir(issuer: str, agora: Optional[float] = None) -> dict:
@@ -680,10 +760,28 @@ def busca_userinfo(documento: dict, access_token: str) -> dict:
     )
 
 
+def _sub_identifica(valor: object) -> bool:
+    """Um `sub` que aponta alguém: texto com algo dentro, ou número.
+
+    `false`, uma lista vazia ou só espaços passavam por "presente" e conferiam
+    com o mesmo valor do outro lado, tanto quanto o vazio que já era recusado.
+    """
+    if isinstance(valor, bool):
+        return False
+    if isinstance(valor, (int, float)):
+        return True
+    return isinstance(valor, str) and bool(valor.strip())
+
+
 def email_do_userinfo(userinfo: dict, payload: dict) -> str:
     """Confere o vínculo e devolve o e-mail verificado, ou levanta."""
     # OIDC Core 5.3.2: o `sub` do userinfo TEM de ser o mesmo do id_token.
-    if not mesmo_texto(str(userinfo.get("sub", "")), str(payload.get("sub", ""))):
+    # Ausente nos dois, "igual" não amarra nada: vazio conferia com vazio.
+    sub_do_token = payload.get("sub")
+    sub_do_userinfo = userinfo.get("sub")
+    if not _sub_identifica(sub_do_token) or not _sub_identifica(sub_do_userinfo):
+        raise FalhaDeSSO("o provedor não devolveu sub no id_token e no userinfo")
+    if not mesmo_texto(str(sub_do_userinfo), str(sub_do_token)):
         raise FalhaDeSSO("sub do userinfo difere do sub do id_token")
     verificado = userinfo.get("email_verified")
     if verificado is None:

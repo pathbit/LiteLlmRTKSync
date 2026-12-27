@@ -39,6 +39,20 @@ from .identidade import (
     PALETA,
 )
 from .paginacao import POR_PAGINA, recortar, render_paginacao
+from .recursos import (
+    BOOTSTRAP_CSS,
+    BOOTSTRAP_ICONS,
+    BOOTSTRAP_JS,
+    FLAG_ICONS,
+    JQUERY_JS,
+    SCRIPT_DE_IDIOMA,
+    SCRIPT_DO_DESAFIO,
+    SCRIPT_DO_PAINEL,
+    SCRIPT_DOS_TESTES_DE_SSO,
+    folha_do_cdn,
+    script_do_cdn,
+    script_na_pagina,
+)
 
 # Icone da aba, embutido como data URI: /favicon.ico responde 401 atras do
 # Basic Auth, entao um arquivo servido deixaria a aba sem icone ate o
@@ -50,11 +64,6 @@ FAVICON = (
     f"{GLIFO_DO_FAVICON}</g></svg>"
 )
 
-BOOTSTRAP_CSS = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-BOOTSTRAP_ICONS = "https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-FLAG_ICONS = "https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/css/flag-icons.min.css"
-BOOTSTRAP_JS = "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-JQUERY_JS = "https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"
 # Tipografia: Google Fonts, com pilha de sistema como reserva se o CDN cair.
 GOOGLE_FONTS = (
     "https://fonts.googleapis.com/css2?"
@@ -121,11 +130,13 @@ HEALTH_PRESENTATION = {
     "blocked": ("text-bg-secondary", "bi-slash-circle-fill"),
     "over_budget": ("text-bg-danger", "bi-cash-stack"),
     "no_expiration": ("text-bg-secondary", "bi-infinity"),
+    "unknown_expiry": ("text-bg-warning", "bi-calendar-x"),
     "unknown": ("text-bg-secondary", "bi-question-circle-fill"),
     # Estados vindos da validação viva da credencial.
     "invalid": ("text-bg-danger", "bi-shield-exclamation"),
     "unreachable": ("text-bg-warning", "bi-plug"),
     "not_checked": ("text-bg-secondary", "bi-dash-circle"),
+    "disabled": ("text-bg-secondary", "bi-power"),
 }
 
 
@@ -192,33 +203,7 @@ def format_timestamp_curto(value: Optional[str]) -> str:
 
 def script_de_idioma() -> str:
     """Script inline para sincronizar localStorage, sessionStorage e cookies."""
-    return """
-  <script>
-  (function() {
-    try {
-      var salvo = sessionStorage.getItem('rtksync_lang') || localStorage.getItem('rtksync_lang');
-      var atual = document.documentElement.lang;
-      if (salvo && ['en', 'pt', 'es'].indexOf(salvo) !== -1) {
-        document.cookie = 'rtksync_lang=' + encodeURIComponent(salvo) + '; path=/; max-age=31536000; SameSite=Lax';
-        if (salvo !== atual && !new URLSearchParams(window.location.search).has('lang')) {
-          var u = new URL(window.location.href);
-          u.searchParams.set('lang', salvo);
-          window.location.replace(u.toString());
-        }
-      }
-    } catch(e) {}
-  })();
-  function setRtksyncLang(lang) {
-    try {
-      sessionStorage.setItem('rtksync_lang', lang);
-      localStorage.setItem('rtksync_lang', lang);
-      document.cookie = 'rtksync_lang=' + encodeURIComponent(lang) + '; path=/; max-age=31536000; SameSite=Lax';
-    } catch(e) {}
-    var u = new URL(window.location.href);
-    u.searchParams.set('lang', lang);
-    window.location.href = u.toString();
-  }
-  </script>"""
+    return f"\n  {script_na_pagina(SCRIPT_DE_IDIOMA)}"
 
 
 def rodape_da_pathbit(lang: str = DEFAULT_LANGUAGE, com_seletor: bool = False) -> str:
@@ -241,7 +226,7 @@ def rodape_da_pathbit(lang: str = DEFAULT_LANGUAGE, com_seletor: bool = False) -
             botoes.append(
                 f'<a href="?lang={esc(code)}" '
                 f'class="btn btn-outline-secondary btn-sm{active}" '
-                f'onclick="setRtksyncLang(\'{esc(code)}\')" title="{esc(label)}">'
+                f'data-idioma="{esc(code)}" title="{esc(label)}">'
                 f'<span class="fi {esc(flag)} me-1"></span>{esc(label)}</a>'
             )
         grade = "".join(botoes)
@@ -300,8 +285,8 @@ def render_notice_page(title: str, body: str, link_label: str = "",
   {refresh}
   <link rel="icon" href="{FAVICON}">
   <title>{esc(title)}</title>
-  <link rel="stylesheet" href="{BOOTSTRAP_CSS}">
-  <link rel="stylesheet" href="{BOOTSTRAP_ICONS}">
+  {folha_do_cdn(BOOTSTRAP_CSS)}
+  {folha_do_cdn(BOOTSTRAP_ICONS)}
   <style>body {{ background: {PALETA['--bg']}; }}</style>
 </head>
 <body class="d-flex flex-column min-vh-100 justify-content-between">
@@ -340,8 +325,8 @@ def render_landing_page(lang: str = DEFAULT_LANGUAGE) -> bytes:
   <meta http-equiv="refresh" content="0;url=/">
   <link rel="icon" href="{FAVICON}">
   <title>{NOME_DO_PRODUTO}</title>
-  <link rel="stylesheet" href="{BOOTSTRAP_CSS}">
-  <link rel="stylesheet" href="{BOOTSTRAP_ICONS}">
+  {folha_do_cdn(BOOTSTRAP_CSS)}
+  {folha_do_cdn(BOOTSTRAP_ICONS)}
   <style>body {{ background: {PALETA['--bg']}; color: {COR_DO_TEXTO}; }}</style>
 </head>
 <body class="d-flex flex-column min-vh-100 justify-content-between">
@@ -444,54 +429,7 @@ def render_login_page(
             <i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>{esc(translate("auth.select_challenge", lang))}
           </div>
         </div>
-        <script>
-        (function() {{
-          const btns = document.querySelectorAll('.desafio-btn');
-          const inputResp = document.getElementById('resposta');
-          const feedback = document.getElementById('desafio-feedback');
-          const erroBox = document.getElementById('desafio-erro');
-          const boxDesafio = document.getElementById('box-desafio');
-
-          btns.forEach(btn => {{
-            btn.addEventListener('click', function() {{
-              btns.forEach(b => {{
-                b.classList.remove('btn-primary', 'active', 'border-primary', 'shadow-sm');
-                b.classList.add('btn-outline-secondary');
-                b.setAttribute('aria-pressed', 'false');
-              }});
-              this.classList.remove('btn-outline-secondary');
-              this.classList.add('btn-primary', 'active', 'border-primary', 'shadow-sm');
-              this.setAttribute('aria-pressed', 'true');
-              const val = this.getAttribute('data-val');
-              const title = this.getAttribute('title') || val;
-              if (inputResp) inputResp.value = val;
-              if (feedback) {{
-                feedback.innerHTML = '<i class="bi bi-check-circle-fill text-success me-1"></i> ' + title;
-                feedback.style.display = 'block';
-              }}
-              if (erroBox) erroBox.style.display = 'none';
-              if (boxDesafio) {{
-                boxDesafio.style.borderColor = 'var(--line)';
-                boxDesafio.classList.remove('border-danger');
-              }}
-            }});
-          }});
-
-          const form = document.querySelector('form[action="/login"]');
-          if (form) {{
-            form.addEventListener('submit', function(e) {{
-              if (inputResp && !inputResp.value) {{
-                e.preventDefault();
-                if (erroBox) erroBox.style.display = 'block';
-                if (boxDesafio) {{
-                  boxDesafio.style.borderColor = 'var(--bs-danger)';
-                  boxDesafio.classList.add('border-danger');
-                }}
-              }}
-            }});
-          }}
-        }})();
-        </script>"""
+        {script_na_pagina(SCRIPT_DO_DESAFIO)}"""
         else:
             desafio_html = (
                 f'<input type="hidden" name="desafio" value="{esc(desafio)}">'
@@ -564,9 +502,9 @@ def render_login_page(
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="{FAVICON}">
   <title>{NOME_DO_PRODUTO}</title>
-  <link rel="stylesheet" href="{BOOTSTRAP_CSS}">
-  <link rel="stylesheet" href="{BOOTSTRAP_ICONS}">
-  <link rel="stylesheet" href="{FLAG_ICONS}">
+  {folha_do_cdn(BOOTSTRAP_CSS)}
+  {folha_do_cdn(BOOTSTRAP_ICONS)}
+  {folha_do_cdn(FLAG_ICONS)}
   {script_de_idioma()}
   <style>
     :root {{ {tokens_antes_do_login()} }}
@@ -623,7 +561,7 @@ def render_login_page(
     </main>
   </div>
   {rodape_da_pathbit(lang, com_seletor=False)}
-  <script src="{BOOTSTRAP_JS}"></script>
+  {script_do_cdn(BOOTSTRAP_JS)}
 </body>
 </html>""".encode("utf-8")
 
@@ -647,7 +585,7 @@ def render_language_switcher(current: str) -> str:
         active = " active" if code == current else ""
         items.append(
             f'<li><a class="dropdown-item d-flex align-items-center gap-2{active}" '
-            f'href="?lang={esc(code)}" onclick="setRtksyncLang(\'{esc(code)}\'); return false;">'
+            f'href="?lang={esc(code)}" data-idioma="{esc(code)}">'
             f'<span class="fi {esc(flag)}"></span>{esc(label)}</a></li>'
         )
     return f"""
@@ -670,7 +608,7 @@ def metric_card(label: str, value: Any, icon: str, tone: str) -> str:
             <div class="d-flex align-items-center gap-2 metric-label">
               <i class="bi {icon} {tone}" aria-hidden="true"></i><span>{esc(label)}</span>
             </div>
-            <div class="metric-value {tone}">{esc(value)}</div>
+            <div class="metric-value {tone}">{esc("—" if value is None else value)}</div>
           </div>
         </div>
       </div>"""
@@ -692,11 +630,12 @@ def render_security_banner(is_default_password: bool, lang: str) -> str:
       </div>"""
 
 
-def render_credentials_modal(auth_from_env: bool, lang: str) -> str:
+def render_credentials_modal(auth_from_env: bool, lang: str, pede_senha_atual: bool = True) -> str:
     """Corpo do modal de troca de credenciais.
 
     Nenhum valor vem preenchido: um usuário sugerido na tela é uma metade da
-    credencial entregue de graça a quem abrir a página.
+    credencial entregue de graça a quem abrir a página. `pede_senha_atual` é
+    falso só na sessão aberta com a credencial de recuperação.
     """
     if auth_from_env:
         return f"""
@@ -704,12 +643,22 @@ def render_credentials_modal(auth_from_env: bool, lang: str) -> str:
             <i class="bi bi-lock-fill" aria-hidden="true"></i>
             <div>{translate("auth.env_managed", lang)}</div>
           </div>"""
+    campo_da_senha_atual = (
+        f"""
+            <div class="mb-3">
+              <label class="form-label" for="senhaAtual">{esc(translate("sso.current_password", lang))}</label>
+              <input type="password" class="form-control" id="senhaAtual" name="senha_atual"
+                     autocomplete="current-password" required>
+            </div>"""
+        if pede_senha_atual
+        else ""
+    )
     return f"""
           <form method="post" action="/acoes/credenciais">
             <div class="mb-3">
               <label class="form-label" for="novoUsuario">{esc(translate("auth.user", lang))}</label>
               <input class="form-control" id="novoUsuario" name="user" autocomplete="username" required>
-            </div>
+            </div>{campo_da_senha_atual}
             <div class="mb-3">
               <label class="form-label" for="novaSenha">{esc(translate("auth.new_password", lang))}</label>
               <input type="password" class="form-control" id="novaSenha" name="password"
@@ -852,7 +801,7 @@ def grid_paginado(nome: str, tabela: str, estado: Dict[str, Any], consulta: Any,
         </div>""" + detalhes
 
 
-def render_remaining_seconds(remaining: Optional[int], lang: str) -> str:
+def render_remaining_seconds(remaining: Optional[int], lang: str, ilegivel: bool = False) -> str:
     """Validade restante de um item que nao e conexao (chave virtual, modelo).
 
     Sem prazo declarado a chave e estatica: vale ate ser desativada, e isso e
@@ -861,7 +810,8 @@ def render_remaining_seconds(remaining: Optional[int], lang: str) -> str:
     """
     if remaining is not None:
         return esc(format_duration(remaining, lang))
-    return f'<span class="text-secondary">{esc(translate("duration.no_expiry_short", lang))}</span>'
+    chave = "health.unknown_expiry" if ilegivel else "duration.no_expiry_short"
+    return f'<span class="text-secondary">{esc(translate(chave, lang))}</span>'
 
 
 def render_timestamp_cell(carimbo: Optional[str], lang: str, icone: str) -> str:
@@ -1069,7 +1019,7 @@ def render_models_table(models: List[Any], states: Dict[str, str], lang: str,
                     if model.provider else '<span class="text-secondary">—</span>')
         # Sem validação viva ligada não há estado a mostrar: um badge cinza
         # dizendo "desconhecido" seria inventar um veredito que ninguém emitiu.
-        veredito = states.get(model.name)
+        veredito = states.get(model.id or model.name)
         estado_cell = (health_badge(veredito, lang) if veredito
                        else '<span class="text-secondary">—</span>')
         rows.append(f"""
@@ -1174,7 +1124,7 @@ def render_connections_table(connections: List[Any], model_states: Dict[str, str
     # e nada disso vale como id de elemento.
     for indice, conexao in enumerate(visiveis):
         modal_id = f"detalhe-conexao-{indice}"
-        veredito = worst_state([model_states.get(m.name) for m in conexao.models])
+        veredito = worst_state([model_states.get(m.id or m.name) for m in conexao.models])
         estado_cell = (health_badge(veredito, lang) if veredito
                        else '<span class="text-secondary">—</span>')
         provedor = (f'<span class="provider-chip">{esc(conexao.provider)}</span>'
@@ -1264,12 +1214,12 @@ def render_cron_history(history: List[Dict[str, Any]], lang: str) -> str:
         icon = "bi-exclamation-octagon-fill" if failed else "bi-check-circle"
         log_lines = entry.get("log") or []
         if entry.get("error") and not any(str(entry["error"]) in line for line in log_lines):
-            log_lines = [f"ERRO: {entry['error']}", *log_lines]
+            log_lines = [translate("engine.error_line", lang, detail=entry["error"]), *log_lines]
 
         body = (
             "<pre class=\"cron-log mb-0\">" + esc("\n".join(log_lines)) + "</pre>"
             if log_lines
-            else f'<p class="text-secondary small mb-0">{esc(translate("cron.no_runs", lang))}</p>'
+            else f'<p class="text-secondary small mb-0">{esc(translate("cron.nothing_logged", lang))}</p>'
         )
 
         items.append(f"""
@@ -1735,57 +1685,7 @@ def render_sso_modal(
               <i class="bi bi-save me-1" aria-hidden="true"></i>{esc(translate("sso.save", lang))}
             </button>
           </form>
-          <script>
-          (function() {{
-            function bindTest(btnId, resId, url, dataFn) {{
-              var btn = document.getElementById(btnId);
-              var res = document.getElementById(resId);
-              if (!btn || !res) return;
-              btn.addEventListener('click', function() {{
-                btn.disabled = true;
-                res.style.display = 'block';
-                res.className = 'alert alert-info py-2 small';
-                res.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Testando conexão...';
-                var req = new XMLHttpRequest();
-                req.open('POST', url);
-                req.setRequestHeader('Content-Type', 'application/json');
-                req.setRequestHeader('Accept', 'application/json');
-                req.onload = function() {{
-                  btn.disabled = false;
-                  try {{
-                    var data = JSON.parse(req.responseText);
-                    res.className = data.ok ? 'alert alert-success py-2 small' : 'alert alert-danger py-2 small';
-                    res.textContent = data.mensagem || (data.ok ? 'OK' : 'Falha');
-                  }} catch (e) {{
-                    res.className = 'alert alert-danger py-2 small';
-                    res.textContent = 'Erro ao processar resposta: ' + req.responseText;
-                  }}
-                }};
-                req.onerror = function() {{
-                  btn.disabled = false;
-                  res.className = 'alert alert-danger py-2 small';
-                  res.textContent = 'Erro de rede ao conectar';
-                }};
-                req.send(JSON.stringify(dataFn()));
-              }});
-            }}
-            bindTest('btnTestarOIDC', 'resTestOIDC', '/api/sso/test-oidc', function() {{
-              return {{
-                issuer: (document.getElementById('sso_issuer') || {{}}).value || '',
-                client_id: (document.getElementById('sso_client_id') || {{}}).value || '',
-                base_url: (document.getElementById('sso_base_url') || {{}}).value || ''
-              }};
-            }});
-            bindTest('btnTestarSAML', 'resTestSAML', '/api/sso/test-saml', function() {{
-              return {{
-                saml_idp_entity_id: (document.getElementById('sso_saml_idp_entity_id') || {{}}).value || '',
-                saml_idp_sso_url: (document.getElementById('sso_saml_idp_sso_url') || {{}}).value || '',
-                saml_idp_cert: (document.getElementById('sso_saml_idp_cert') || {{}}).value || '',
-                base_url: (document.getElementById('sso_base_url') || {{}}).value || ''
-              }};
-            }});
-          }})();
-          </script>"""
+          {script_na_pagina(SCRIPT_DOS_TESTES_DE_SSO)}"""
 
 
 
@@ -1816,6 +1716,7 @@ def render_dashboard(
     # assinatura sirva aos tres `web.py`; o que este painel nao usa fica em
     # branco e nao aparece na tela.
     models_state: str = "ok",
+    unread: Any = (),
     model_states: Optional[Dict[str, str]] = None,
     team_aliases: Optional[Dict[str, str]] = None,
     findings: Optional[List[Dict[str, Any]]] = None,
@@ -1833,6 +1734,7 @@ def render_dashboard(
     sso_segredo_do_ambiente: bool = False,
     sso_desligado_pelo_ambiente: bool = False,
     sso_endereco_de_retorno: str = "",
+    pede_senha_atual: bool = True,
 ) -> str:
     """Monta a página completa do dashboard, já com todos os dados embutidos."""
     lang = normalize_language(lang)
@@ -1845,8 +1747,16 @@ def render_dashboard(
     findings = findings or []
     model_states = model_states or {}
     gateway = gateway or proxy or {}
+    # Refused is not silent: an offline card says what the last cycle was told.
+    refusal = "; ".join(str(e) for e in counters.get("errors") or [])
+    if refusal and not gateway.get("online"):
+        gateway = dict(gateway, error=refusal[:160])
     router_url = router_url or gateway.get("url") or ""
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+    if "unknown" not in counters and counters.get("errors") and not counters.get("keys"):
+        # The last cycle could not read the keys; the tables below are read live.
+        counters = dict(counters, keys=len(keys), teams=len(team_aliases or {}),
+                        expiring="—", limit_findings="—")
     metrics = "".join([
         metric_card(translate("metric.virtual_keys", lang), counters.get("keys", 0), "bi-key", "text-info"),
         metric_card(translate("metric.teams", lang), counters.get("teams", 0), "bi-people", "text-primary"),
@@ -1861,6 +1771,12 @@ def render_dashboard(
     tabela_de_modelos = render_models_table(
         models, model_states, lang, models_state, consulta)
     tabela_de_combos = render_combos_table(combos, lang, consulta)
+    if models_state == "unreachable":  # connections are grouped from the models
+        tabela_de_conexoes = estado_vazio(translate("models.unreachable", lang))
+    if "keys" in unread:  # "none issued" would be a claim about a list nobody read
+        tabela_de_chaves = estado_vazio(translate("keys.unreachable", lang))
+    if "combos" in unread:
+        tabela_de_combos = estado_vazio(translate("combos.unreachable", lang))
     corpo_do_sso = render_sso_modal(sso, lang)
 
     return f"""<!DOCTYPE html>
@@ -1871,9 +1787,9 @@ def render_dashboard(
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="{FAVICON}">
   <title>{NOME_DO_PRODUTO}</title>
-  <link rel="stylesheet" href="{BOOTSTRAP_CSS}">
-  <link rel="stylesheet" href="{BOOTSTRAP_ICONS}">
-  <link rel="stylesheet" href="{FLAG_ICONS}">
+  {folha_do_cdn(BOOTSTRAP_CSS)}
+  {folha_do_cdn(BOOTSTRAP_ICONS)}
+  {folha_do_cdn(FLAG_ICONS)}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{GOOGLE_FONTS}">
@@ -2129,64 +2045,14 @@ def render_dashboard(
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="{esc(translate("action.close", lang))}"></button>
         </div>
-        <div class="modal-body">{render_credentials_modal(auth_from_env, lang)}
+        <div class="modal-body">{render_credentials_modal(auth_from_env, lang, pede_senha_atual)}
         </div>
       </div>
     </div>
   </div>
 
-  <script src="{JQUERY_JS}"></script>
-  <script src="{BOOTSTRAP_JS}"></script>
-  <script>
-    // A página é renderizada no servidor; o jQuery só cuida de conforto de uso.
-    jQuery(function ($) {{
-      // Paginacao do historico do agendador, de dez em dez. Ela e feita AQUI, e
-      // nao no servidor como nos quatro grids da pagina, por uma razao simples:
-      // este conteudo vive dentro de um modal, e virar pagina pelo servidor
-      // recarregaria o documento -- o que FECHA o modal. O operador clicaria em
-      // "proxima" e a janela sumiria.
-      var $ciclos = $('.ciclo-do-historico');
-      if ($ciclos.length) {{
-        var $contagem = $('#historicoContagem');
-        var porPagina = parseInt($contagem.data('por-pagina'), 10) || 10;
-        var total = parseInt($contagem.data('total'), 10) || $ciclos.length;
-        var mostrarPagina = function (n) {{
-          $ciclos.hide().filter('[data-pagina="' + n + '"]').show();
-          $('.pagina-do-historico').closest('.page-item').removeClass('active');
-          $('.pagina-do-historico[data-ir-para="' + n + '"]').closest('.page-item').addClass('active');
-          var inicio = (n - 1) * porPagina + 1;
-          var fim = Math.min(n * porPagina, total);
-          // O total e o TOTAL, e nao o tamanho da pagina: e o que responde
-          // "quantos ciclos existem" sem obrigar a contar linha na tela.
-          $contagem.text(inicio + '-' + fim + ' / ' + total);
-        }};
-        $('.pagina-do-historico').on('click', function () {{
-          mostrarPagina(parseInt($(this).data('ir-para'), 10));
-        }});
-        mostrarPagina(1);
-      }}
-
-      $('form[action^="/acoes/"]').not('[action="/acoes/idioma"]').on('submit', function () {{
-        $(this).find('button[type=submit]')
-               .prop('disabled', true)
-               .find('i').attr('class', 'bi bi-hourglass-split me-1');
-      }});
-
-      // O aviso da ultima acao viaja na querystring (POST-Redirect-GET, para o
-      // F5 nao repetir a acao). O efeito colateral e que ele fica: a URL guarda
-      // o texto, e recarregar traz de volta uma mensagem de algo que ja
-      // aconteceu. Assim que a pagina desenha, a querystring e limpa do
-      // historico -- sem nova requisicao -- e o aviso some sozinho.
-      var $aviso = $('[data-aviso]');
-      if ($aviso.length) {{
-        if (window.history.replaceState) {{
-          window.history.replaceState({{}}, document.title, window.location.pathname);
-        }}
-        window.setTimeout(function () {{
-          $aviso.fadeOut(400, function () {{ $(this).remove(); }});
-        }}, 6000);
-      }}
-    }});
-  </script>
+  {script_do_cdn(JQUERY_JS)}
+  {script_do_cdn(BOOTSTRAP_JS)}
+  {script_na_pagina(SCRIPT_DO_PAINEL)}
 </body>
 </html>"""

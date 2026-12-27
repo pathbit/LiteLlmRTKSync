@@ -17,6 +17,19 @@ name: litellmrtksync-egress
 #   docker compose -f docker-compose.egress-test.yml up -d
 #   tools/testa_saida_de_rede.sh
 #   docker compose -f docker-compose.egress-test.yml down -v
+#
+# NO LITELLM nao ha vinculo por conta: o proxy vai no ambiente do container do
+# gateway (HTTPS_PROXY e HTTP_PROXY, mais NO_PROXY com localhost, 127.0.0.1 e o
+# nome do 9Router da stack) e vale para a instancia inteira. Medido no LiteLLM
+# v1.115.0 em 2026-12-25, com os papeis desta bancada refeitos em redes Docker
+# internas e um provedor falso no lugar do arbitro (docs/wiki/Egress-Testing.md):
+#   * com as variaveis, o trafego saiu pelo proxy; com o proxy fora do ar, a
+#     requisicao falhou com 500 e nada chegou ao destino;
+#   * sem o NO_PROXY, o container do LiteLLM nao subiu;
+#   * DISABLE_AIOHTTP_TRUST_ENV=True no mesmo container desfaz o ajuste: o
+#     trafego saiu direto, com as variaveis de proxy ainda declaradas;
+#   * DISABLE_AIOHTTP_TRANSPORT=True, AIOHTTP_TRUST_ENV=True, LITELLM_HTTP2=True
+#     e LITELLM_RUST (true ou false) nao mudaram o resultado.
 
 services:
   # Dois proxies, nao um: com um so nao da para distinguir "saiu pelo proxy" de
@@ -61,6 +74,10 @@ services:
   # Destino: devolve, em JSON, o endereco de origem que enxergou. E o arbitro do
   # teste -- e ele quem diz se a requisicao chegou pelo proxy A, pelo B ou
   # direto da maquina.
+  #
+  # O curl do script envia GET; um gateway envia POST, e o destino anota esse no
+  # log (`docker logs litellmrtk-echo`), porque a resposta daqui nao tem o
+  # formato de um provedor.
   echo:
     image: python:3.12-alpine
     container_name: litellmrtk-echo
@@ -90,6 +107,11 @@ services:
                 self.send_header("Content-Length", str(len(corpo)))
                 self.end_headers()
                 self.wfile.write(corpo)
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                print("POST", self.path, "de", self.client_address[0], flush=True)
+                self.do_GET()
 
             def log_message(self, *a):
                 pass

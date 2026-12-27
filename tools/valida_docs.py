@@ -77,12 +77,29 @@ VARIAVEIS_DE_TERCEIROS = {
     "OPENCODE_API_KEY",  # OpenCode Console credential used by AgentModelKit
     # litellm/proxy/hooks/__init__.py:31, LiteLLM 1.102.0
     "LEGACY_MULTI_INSTANCE_RATE_LIMITING",
-    # Flag dos composes do 9RTKSync e do OmniRTKSync. A pagina de encadeamento
-    # precisa nomea-la porque ela e uma armadilha: quem le `REQUIRE_API_KEY=false`
-    # conclui que nao precisa de chave, enquanto o 9Router autoriza por peer e
-    # responde 401 a qualquer vizinho de rede. O nome nunca vai existir no fonte
-    # deste repositorio -- a flag e de outro programa.
+    # Flags dos gateways. As paginas precisam nomea-las porque enganam: no
+    # 9Router 0.6.5 elas nao mudam nada, e no OmniRoute 3.8.56 REQUIRE_API_KEY=false
+    # atende chat sem chave. Os nomes nunca vao existir no fonte deste
+    # repositorio -- sao de outro programa.
     "REQUIRE_API_KEY",
+    "REQUIRE_LOGIN",
+    # Variaveis dos GATEWAYS que a pagina de variantes de cada irmao nomeia,
+    # porque e o nome que o operador precisa por (ou nao por) no gateway dele:
+    "LITELLM_RUST_FIRST",  # imagem oficial do LiteLLM: gateway Rust na frente do proxy Python
+    "ROUTER_MASTER_KEY",  # 9RouterX e 9router-go: liga o cofre de credenciais do gateway
+    "DISABLE_BACKGROUND_TOKEN_REFRESH",  # 9router-rs: desliga a renovacao em segundo plano
+    "OMNIROUTE_DATA_DIR",  # omniroute-rust: pasta dos arquivos JSON de estado
+    "DATABASE_URL",  # 9router-go: com postgres:// o gateway nao usa o arquivo SQLite
+    "HETERION_ROUTER_HOST",  # heterion-router: endereco em que o gateway ouve (padrao 127.0.0.1)
+    "HETERION_ROUTER_PORT",  # heterion-router: porta do gateway (padrao 20129)
+    # Chaves de ambiente do LiteLLM que a pagina de saida de rede do
+    # LiteLlmRTKSync nomeia, medidas no v1.115.0: a primeira, com `True`, mandou
+    # direto todo pedido a provedor mesmo com o proxy declarado.
+    "DISABLE_AIOHTTP_TRUST_ENV",
+    "DISABLE_AIOHTTP_TRANSPORT",
+    "AIOHTTP_TRUST_ENV",
+    "LITELLM_HTTP2",
+    "LITELLM_RUST",
 }
 # Siglas em caixa alta que aparecem em prosa e não são variáveis.
 RUIDO = re.compile(
