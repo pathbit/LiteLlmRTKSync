@@ -16,6 +16,7 @@ The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmR
 | [Installation](Installation.md) | Docker Compose and local virtual environment |
 | [Docker Deployment](Docker-Deployment.md) | Docker run, Compose, Headroom, Caveman, Tunnel, Tailscale |
 | [Configuration](Configuration.md) | Every environment variable — the full headless contract |
+| [Gateway Variants](Gateway-Variants.md) | Which LiteLLM deployments and Rust gateways work, and what to set for each |
 | [Dashboard](Dashboard.md) | The server-rendered panel, language switcher, findings |
 | [Authentication](Authentication.md) | Credentials, headless mode, break-glass recovery |
 | [Single Sign-On](Single-Sign-On.md) | OpenID Connect and SAML 2.0 for the dashboard |
@@ -70,7 +71,7 @@ writing to the table would skip the invariants the proxy enforces.
 | Project | Gateway | Panel port (host) |
 | :--- | :--- | :--- |
 | [9RTKSync](https://github.com/pathbit/9RTKSync) | [9Router](https://github.com/decolua/9router) | `9091` |
-| [OmniRTKSync](https://github.com/pathbit/OmniRTKSync) | [OmniRoute](https://github.com/diegosouzapw/OmniRoute) | `9092` |
+| [OmniRTKSync](https://github.com/pathbit/OmniRTKSync) | [OmniRoute](https://github.com/cheaper-inference/OmniRoute) | `9092` |
 | **LiteLlmRTKSync** | [LiteLLM](https://github.com/BerriAI/litellm) | `9093` |
 
 All three listen on **port 9090 inside their container**; the published host ports differ so the
@@ -81,27 +82,12 @@ contract; the data layer and what each one checks are what differ.
 
 ## Signing in to the dashboard
 
-| | |
-| :--- | :--- |
-| **Address** | `http://localhost:9093` |
-| **User** | `admin` — or whatever `DASHBOARD_USER` says |
-| **Password** | the value you set in `DASHBOARD_PASSWORD` |
-
-There is **no factory password**: a fixed one shipped in an image is public the
-moment the image is. Set yours in `.env` before bringing the stack up.
-
-Brought it up without setting one? The container generated a recovery
-credential on first boot — read it and sign in as `admin`, then set a real
-password on the screen:
-
-```bash
-docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
-```
-
-Full detail in [Authentication](Authentication.md).
+**http://localhost:9093**, user `admin` (or `DASHBOARD_USER`). There is no factory
+password: set `DASHBOARD_PASSWORD` in `.env`, or sign in with the recovery credential generated on
+first boot. See [Authentication](Authentication.md).
 
 ## License
 
 MIT — see [LICENSE](https://github.com/pathbit/LiteLlmRTKSync/blob/main/LICENSE).
 
-Built by [Pathbit](https://pathbit.co/).
+Built by [Pathbit](https://www.pathbit.com.br/).

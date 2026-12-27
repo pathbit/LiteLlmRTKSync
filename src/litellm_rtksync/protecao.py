@@ -18,16 +18,20 @@ Três camadas, da mais barata para a mais cara:
 3. **Desafio interativo direto.** Depois de `FALHAS_ATE_DESAFIO` falhas, o formulário
    só é aceito com a seleção do item solicitado entre opções visuais. Instantâneo
    para humanos (1 clique, zero travamento de CPU ou spinner), e barra scripts e
-   robôs que tentam ataques automatizados em massa.
+   robôs que tentam ataques automatizados em massa. O desafio viaja assinado na
+   própria tela: o servidor só guarda o que já foi respondido.
 
 O estado vive em memória, por processo. Reiniciar zera os contadores, o que é
 aceitável: reiniciar é justamente o que um atacante não consegue fazer.
 """
 
+import base64
+import hashlib
+import hmac
 import secrets
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 JANELA_EM_SEGUNDOS = 300
 TENTATIVAS_POR_JANELA = 10
@@ -39,6 +43,8 @@ ESPERA_MAXIMA_EM_SEGUNDOS = 5.0
 # Quantidade padrão e máxima de opções exibidas no desafio interativo.
 DIFICULDADE = 4
 DIFICULDADE_MAXIMA = 6
+# Desafios já respondidos, lembrados até vencerem: é o que os faz de uso único.
+DESAFIOS_RESPONDIDOS_GUARDADOS = 10_000
 
 # Catálogo de itens do desafio interativo (identificador, ícone do Bootstrap Icons)
 ITENS_DESAFIO: Tuple[Tuple[str, str], ...] = (
@@ -98,7 +104,10 @@ def dificuldade_para(endereco: str) -> int:
 _trava = threading.Lock()
 _tentativas: Dict[str, List[float]] = {}
 _falhas: Dict[str, int] = {}
-_desafios: Dict[str, Any] = {}
+_respondidos: Dict[str, int] = {}
+# Addresses whose shut window already has its log line.
+_warned_of_ceiling: Set[str] = set()
+_SEGREDO_DOS_DESAFIOS = secrets.token_bytes(32)
 
 
 def _limpa(agora: float) -> None:
@@ -110,23 +119,79 @@ def _limpa(agora: float) -> None:
         else:
             _tentativas.pop(endereco, None)
             _falhas.pop(endereco, None)
-    for desafio, info in list(_desafios.items()):
-        criado = info.get("criado_em", 0.0) if isinstance(info, dict) else info
-        if agora - criado > JANELA_EM_SEGUNDOS:
-            _desafios.pop(desafio, None)
+            _warned_of_ceiling.discard(endereco)
+    for identificador, expira in list(_respondidos.items()):
+        if expira < agora:
+            _respondidos.pop(identificador, None)
+
+
+def chave_do_basic(endereco: str) -> str:
+    """A porta Basic conta à parte, na janela e nas falhas.
+
+    Um script com a senha velha não tranca o formulário de quem usa o mesmo
+    endereço, e quem erra no formulário não derruba o monitoramento.
+    """
+    return f"basic {endereco}"
+
+
+def chave_do_sso(endereco: str) -> str:
+    """Single sign-on counts apart too: its routes are public and reachable from other sites,
+
+    and filling them must not shut the password form.
+    """
+    return f"sso {endereco}"
 
 
 def registra_tentativa(endereco: str, agora: Optional[float] = None) -> Tuple[bool, int]:
-    """Anota uma tentativa. Devolve (pode_seguir, segundos_para_tentar_de_novo)."""
+    """Anota uma tentativa. Devolve (pode_seguir, segundos_para_tentar_de_novo).
+
+    A refused attempt is not recorded: a flood would otherwise grow the memory and the
+    cost of every request, and keep the window shut for as long as it lasted.
+    """
     agora = agora if agora is not None else time.time()
     with _trava:
         _limpa(agora)
         marcas = _tentativas.setdefault(endereco, [])
-        marcas.append(agora)
-        if len(marcas) > TENTATIVAS_POR_JANELA:
+        if len(marcas) >= TENTATIVAS_POR_JANELA:
             espera = int(JANELA_EM_SEGUNDOS - (agora - marcas[0])) + 1
             return False, max(espera, 1)
+        marcas.append(agora)
+        _warned_of_ceiling.discard(endereco)
         return True, 0
+
+
+def janela_esgotada(endereco: str, agora: Optional[float] = None) -> Tuple[bool, int]:
+    """O endereço já gastou as tentativas da janela? Pergunta sem anotar outra.
+
+    É a pergunta da porta Basic. Lá todo pedido traz a credencial, então só a
+    falha é anotada (com `registra_tentativa`): contar também os acertos faria
+    o monitoramento que acerta sempre gastar a janela sozinho. Devolve
+    (esgotada, segundos_para_tentar_de_novo).
+    """
+    agora = agora if agora is not None else time.time()
+    with _trava:
+        _limpa(agora)
+        marcas = _tentativas.get(endereco) or []
+        if len(marcas) >= TENTATIVAS_POR_JANELA:
+            espera = int(JANELA_EM_SEGUNDOS - (agora - marcas[0])) + 1
+            return True, max(espera, 1)
+        return False, 0
+
+
+def acabou_de_passar_do_teto(endereco: str) -> bool:
+    """Verdadeiro só na primeira recusa da janela: uma linha de log, não uma por pedido."""
+    with _trava:
+        if endereco in _warned_of_ceiling or len(_tentativas.get(endereco) or ()) < TENTATIVAS_POR_JANELA:
+            return False
+        _warned_of_ceiling.add(endereco)
+        return True
+
+
+# A porta Basic pergunta (`janela_esgotada`), confere a senha e só depois anota
+# a falha. Em paralelo, todos os pedidos passavam pela pergunta antes de a
+# primeira falha ser anotada, e o teto virava o número de conexões que o cliente
+# abrisse de uma vez. Quem confere segura esta trava da pergunta à anotação.
+CONFERENCIA_EM_FILA = threading.Lock()
 
 
 def espera_por_falhas(endereco: str) -> float:
@@ -149,6 +214,7 @@ def limpa_apos_sucesso(endereco: str) -> None:
     with _trava:
         _falhas.pop(endereco, None)
         _tentativas.pop(endereco, None)
+        _warned_of_ceiling.discard(endereco)
 
 
 def precisa_de_desafio(endereco: str) -> bool:
@@ -156,43 +222,72 @@ def precisa_de_desafio(endereco: str) -> bool:
         return _falhas.get(endereco, 0) >= FALHAS_ATE_DESAFIO
 
 
+def _assina_desafio(carga: str) -> str:
+    return hmac.new(_SEGREDO_DOS_DESAFIOS, carga.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _abre_desafio(desafio: str, agora: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """O conteúdo de um desafio que saiu daqui e ainda vale; None para o resto."""
+    codificada, _, assinatura = str(desafio or "").partition(".")
+    try:
+        carga = base64.urlsafe_b64decode(codificada.encode("ascii")).decode("utf-8")
+    except ValueError:
+        return None
+    # Em bytes: o que vem do formulário pode não ser ASCII, e `compare_digest` levantaria.
+    if not hmac.compare_digest(
+        assinatura.encode("utf-8", "surrogatepass"), _assina_desafio(carga).encode("ascii")
+    ):
+        return None
+    identificador, expira, alvo, opcoes = carga.split("|")
+    if int(expira) < (agora if agora is not None else time.time()):
+        return None
+    return {"id": identificador, "expira": int(expira), "alvo": alvo, "opcoes": opcoes.split(",")}
+
+
 def novo_desafio(quantidade: Optional[int] = None) -> str:
-    """Cria um desafio interativo de uso único, válido pela mesma janela do teto."""
+    """Cria um desafio interativo, válido pela mesma janela do teto.
+
+    Tudo vai assinado no próprio valor: emitir não guarda nada, então quem pede a
+    tela sem parar não derruba o desafio de quem está digitando a senha.
+    """
     qtd = DIFICULDADE if quantidade is None else max(3, min(quantidade, len(ITENS_DESAFIO)))
-    desafio_id = secrets.token_hex(16)
     escolhidos = secrets.SystemRandom().sample(ITENS_DESAFIO, qtd)
     alvo = secrets.choice(escolhidos)[0]
-    with _trava:
-        _desafios[desafio_id] = {
-            "criado_em": time.time(),
-            "alvo": alvo,
-            "opcoes": [item[0] for item in escolhidos],
-        }
-    return desafio_id
+    carga = "|".join((
+        secrets.token_hex(16),
+        str(int(time.time()) + JANELA_EM_SEGUNDOS),
+        alvo,
+        ",".join(item[0] for item in escolhidos),
+    ))
+    codificada = base64.urlsafe_b64encode(carga.encode("utf-8")).decode("ascii")
+    return f"{codificada}.{_assina_desafio(carga)}"
 
 
-def detalhes_do_desafio(desafio_id: str) -> Optional[Dict[str, Any]]:
+def detalhes_do_desafio(desafio: str) -> Optional[Dict[str, Any]]:
     """Devolve as opções e o item alvo do desafio, sem consumi-lo."""
+    info = _abre_desafio(desafio)
+    if info is None:
+        return None
     with _trava:
-        info = _desafios.get(desafio_id)
-        if not info or not isinstance(info, dict):
+        if info["id"] in _respondidos:
             return None
-        return {
-            "id": desafio_id,
-            "alvo": info["alvo"],
-            "opcoes": list(info["opcoes"]),
-        }
+    return {"id": desafio, "alvo": info["alvo"], "opcoes": info["opcoes"]}
 
 
 def resposta_confere(desafio: str, resposta: str, dificuldade: Optional[int] = None) -> bool:
     """Confere a resposta do desafio e o consome (uso único)."""
     if not desafio or not resposta:
         return False
+    info = _abre_desafio(desafio)
+    if info is None:
+        return False
     with _trava:
-        info = _desafios.pop(desafio, None)
-        if not info or not isinstance(info, dict):
+        if info["id"] in _respondidos:
             return False
-        return str(resposta).strip().lower() == str(info.get("alvo", "")).strip().lower()
+        if len(_respondidos) >= DESAFIOS_RESPONDIDOS_GUARDADOS:
+            _respondidos.pop(next(iter(_respondidos)), None)
+        _respondidos[info["id"]] = info["expira"]
+    return str(resposta).strip().lower() == info["alvo"]
 
 
 def endereco_do_cliente(client_address) -> str:

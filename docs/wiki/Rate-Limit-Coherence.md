@@ -28,6 +28,11 @@ One sentence, applied field by field:
 > **No level may declare a value greater than the level above it.**
 > **key ≤ team ≤ platform default.**
 
+A key that belongs to a team is compared with its team only, and the team with the platform. A
+key without a team is compared with the platform. When the level above declares no value for a
+field, the key is listed as having no cap for it — even when `PLATFORM_*` is set and the team is
+what left the field empty.
+
 Four fields carry a ceiling, and each is checked independently:
 
 | Field | What it caps |
@@ -39,12 +44,25 @@ Four fields carry a ceiling, and each is checked independently:
 
 A key may declare a *smaller* value than its team — that is a deliberate tightening, and it is
 never reported. The finding is only raised when the declared value is **greater** than the
-ceiling that will actually apply.
+ceiling that will actually apply, or when it is zero.
 
-## Zero is not a ceiling of zero
+## Zero is a limit of zero
 
-In LiteLLM, `0` in a limit field means **no limit**, not "zero allowed". Treating it as a ceiling
-of zero would raise a finding against every key in the installation. The comparison skips it.
+A `0` in `max_budget`, `rpm_limit`, `tpm_limit` or `max_parallel_requests` of a key or a team is
+a limit of zero, not the absence of one. Measured on LiteLLM 1.115.0: a key with `max_budget: 0`
+gets HTTP 422 "Budget has been exceeded", and a key with `rpm_limit: 0` gets HTTP 429 on every
+request. `tpm_limit`, `max_parallel_requests` and a zero on a team follow the same rule here,
+but were not measured live.
+
+So a zero is reported as a finding of severity `incoerente`:
+
+```
+[limite] max_budget: a chave 'chave-zerada' declara 0 — limite zero, o gateway recusa toda requisição desta chave
+```
+
+An absent or null field stays *not declared*. A zero in `PLATFORM_RPM_LIMIT`,
+`PLATFORM_TPM_LIMIT` or `PLATFORM_MAX_BUDGET` still means *no cap declared*: those are settings
+of the synchronizer, not fields of the gateway.
 
 ## The platform ceiling
 
@@ -56,12 +74,14 @@ PLATFORM_TPM_LIMIT=200000
 PLATFORM_MAX_BUDGET=500
 ```
 
-Leaving them empty is **a choice, not an error**. The panel reports *no cap declared* for that
-field and moves on to compare key against team, which it can always do.
+Leaving them empty is **a choice, not an error**. `--status` lists a key with nothing above it
+as `[SEM TETO  ]` for that field, the exit code stays `0`, and a key is still compared against
+its team.
 
 This is where the tenant-versus-platform requirement lands: the per-tenant default is the team
 ceiling, the platform-wide one is `PLATFORM_*`, and a tenant is never allowed to declare above
-the platform.
+the platform. No gateway applies `PLATFORM_*`: a finding against it means the declared value
+breaks this policy and is still the one in force.
 
 ## What a finding looks like
 
@@ -77,10 +97,11 @@ credential; printing it whole to diagnose a limit would trade one problem for a 
 
 ## In CI
 
-`--status` exits `1` when it finds an incoherent limit:
+`--status` exits `1` when it finds an incoherent limit or a limit of zero, and `2` when the proxy
+could not be read or the configuration is invalid:
 
 ```bash
-litellmrtksync --status --url http://127.0.0.1:8083 || echo "revisar limites"
+litellmrtksync --status --url http://127.0.0.1:8083
 ```
 
 That makes it usable as a gate: a pull request that introduces a key above its team's ceiling

@@ -22,14 +22,14 @@ ENV_EXAMPLE = RAIZ_REPO / ".env.example"
 # Variaveis da stack de teste (docker-compose.test.yml), lidas pelo Postgres e
 # pelo proprio LiteLLM -- nao por este programa.
 #
-# As chaves de provedor entram na mesma categoria: o compose as repassa ao
-# container do PROXY, que e quem resolve `os.environ/NOME` quando um modelo
-# aponta para o ambiente. O sincronizador nunca as le -- e nao deve: ele relata
-# de onde vem a credencial, nunca qual e ela. Quem tambem as le e a bancada de
-# teste (tools/popula_bancada.py), que roda fora do pacote.
+# As chaves de provedor entram na mesma categoria: quem as le e a bancada de
+# teste (tools/popula_bancada.py), que roda fora do pacote, e o proxy, quando o
+# operador as acrescenta ao compose. O sincronizador nunca as le -- e nao deve:
+# ele relata de onde vem a credencial, nunca qual e ela.
 DO_GATEWAY = {
     "POSTGRES_PASSWORD",
     "LITELLM_SALT_KEY",
+    "LITELLM_UI_PASSWORD",
     "ANTHROPIC_API_KEY",
     "GEMINI_API_KEY",
     "GROQ_API_KEY",

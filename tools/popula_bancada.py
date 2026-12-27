@@ -23,9 +23,10 @@ O que ele cria, e por quê cada coisa:
   modelos    — apontando para provedores reais, amarrados à credencial nomeada.
 
 SEGREDO: nenhum. As chaves de provedor são lidas do ambiente (ou do `.env`, que
-é gitignored) e enviadas ao proxy como referência `os.environ/NOME` quando o
-proxy tem a variável, ou como valor lido do ambiente quando não tem. Nada é
-escrito neste arquivo, e nada de valor de credencial vai para a saída padrão.
+é gitignored) e enviadas ao proxy pelo valor; com `--referencia-ambiente`, como
+`os.environ/NOME`, que pede a variável no ambiente do proxy (o compose não a põe
+lá por padrão). Nada é escrito neste arquivo, e nada de valor de credencial vai
+para a saída padrão.
 
 Uso:
 
@@ -727,7 +728,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         resumo = conferir(api)
 
         log("")
-        if resumo["keys_com_validade"] < len(KEYS):
+        if resumo["keys"] and resumo["keys_com_validade"] < len(KEYS):
             log("AVISO: nem toda chave da bancada tem validade — o painel vai "
                 "continuar mostrando 'Expiry unknown' para as que faltam.")
         if resumo["models_sem_credencial"]:

@@ -17,19 +17,30 @@ healthcheck:
 ```
 
 **With the dashboard enabled.** Then `/healthz` is answering `LITELLM_UNREACHABLE`: the panel is
-up and the proxy is not. See the next entry.
+up and the proxy could not be read. See the next entry.
 
 ---
 
 ## `/healthz` answers `LITELLM_UNREACHABLE`
 
-The panel is running; the proxy is not answering `/health/liveliness`. In order of likelihood:
+The panel is running and answers 503. The answer is cached for up to 30 s and dropped at the end
+of every cycle, so it never outlives what the cycle has just read. It has two causes.
+
+**The proxy answered, but the most recent read of `/key/list` or `/team/list` failed**: master key
+refused (401 or 403), no administrative API at that address (404 or 501), a redirect, or a 200
+without the administrative format. The body says `LITELLM_UNREACHABLE` in these cases too; the
+cause is in the log (`master key recusada` for the first), and the three entries below cover the
+other messages. `/healthz` returns to 200 when that route is read correctly again.
+
+**The proxy is not answering `/health/liveliness` with 2xx.** In order of likelihood:
 
 1. **Wrong address.** Inside Compose, `LITELLM_URL` must be the *service name*
    (`http://litellmrtk-router:4000`), not `localhost` — `localhost` inside the synchronizer's container is
    the synchronizer itself.
 2. **The proxy is still booting.** LiteLLM runs Prisma migrations on first start; it can take
-   more than a minute. `start_period` on its healthcheck should allow for that.
+   more than a minute. `start_period` on its healthcheck should allow for that. Measured on
+   v1.115.0, in two runs: healthy 16 to 52 s after start, 0.8 to 1.0 GiB of memory at rest (a
+   1.5 GiB limit was enough).
 3. **The proxy is genuinely down.**
 
 ```bash
@@ -39,12 +50,38 @@ docker exec litellmrtk-sync /opt/venv/bin/python3 -c \
 
 ---
 
+## `... responde (HTTP 404), mas não expõe a API administrativa do LiteLLM`
+
+`LITELLM_URL` reaches a server that answers, but has no `/key/list` or `/team/list` (`HTTP 501`
+when it is a `litellm-gateway` binary running alone). In a deployment split into gateway and
+backend, point `LITELLM_URL` at the backend, port `4001`. A gateway written only in Rust has no
+such API and is not supported. See [Gateway Variants](Gateway-Variants.md).
+
+---
+
+## `... responde (HTTP 200), mas com uma resposta sem o formato da API administrativa do LiteLLM`
+
+The address answered 200 with an empty body or with JSON that is not a list of keys or teams, so
+the cycle fails instead of reporting zero keys. Check that `LITELLM_URL` is the address of the
+LiteLLM proxy itself.
+
+---
+
+## `LITELLM_URL redirecionou para <Location> (HTTP <status>)`
+
+The administrative client does not follow redirects, because the master key would travel to the
+redirect target. Set `LITELLM_URL` to the final address of the proxy.
+
+---
+
 ## Every key reports "no limit declared"
 
 `/key/list` returns bare strings instead of objects unless it is called with
 **`return_full_object=true`**. Without the full object there are no `rpm_limit`, `tpm_limit` or
-team association to compare, so nothing can be checked. The client always sends the parameter;
-if you see this against a proxy version that ignores it, report it — the version matters.
+team association to compare, so nothing can be checked. The client always sends the parameter.
+Against a proxy version that ignores it, the read fails with
+`/key/list: o proxy devolveu <n> chave(s) só como identificador, ...` instead of reporting zero
+keys, and `/healthz` answers 503. Report it — the version matters.
 
 ---
 
@@ -54,9 +91,6 @@ if you see this against a proxy version that ignores it, report it — the versi
 normal state for a fresh installation. The client tolerates it and reports an empty catalogue;
 each section degrades on its own, so the key and team checks keep working.
 
-If you see a hard failure here, check that you are not on an old build that treated the 500 as
-fatal.
-
 ---
 
 ## An incoherent limit is reported and the numbers look fine to me
@@ -65,9 +99,8 @@ Read the message: it names both values and which one applies. The most common su
 **a key *below* its team is never reported** — that is a deliberate tightening. Only a value
 *above* the applicable ceiling is a finding.
 
-The second most common: `0` means **no limit** in LiteLLM, not "zero allowed". It is skipped in
-the comparison; treating it as a ceiling of zero would raise a finding against every key in the
-installation.
+The second most common: `0` is a **limit of zero**, not "no limit". A key or a team that declares
+`0` in a limit field is reported, because the gateway refuses every request of that key.
 
 See [Rate Limit Coherence](Rate-Limit-Coherence.md).
 
@@ -75,8 +108,20 @@ See [Rate Limit Coherence](Rate-Limit-Coherence.md).
 
 ## `--status` exits 1 and I expected 0
 
-That is the contract: `--status` exits `1` when it finds an incoherent limit, so it works as a CI
-gate. If you want the report without the gate, use `--once`.
+That is the contract: `--status` exits `1` when it finds an incoherent limit or a limit of zero,
+so it works as a CI gate, and `2` on an operational or configuration error. If you want the
+report without the gate, ignore the exit code: `litellmrtksync --status || true`.
+
+---
+
+## `[ERRO] Configuração inválida: SYNC_INTERVAL='<valor>' ...`
+
+`SYNC_INTERVAL` is zero, negative or not an integer. The process stops at start with exit `2`, in
+any mode. Set it to a whole number of seconds greater than zero; `--interval` follows the same
+rule.
+
+The same line with `LITELLM_MASTER_KEY contém quebra de linha ...` means the master key arrived
+with a line break, common when a secret is mounted from a file. Remove it from the value.
 
 ---
 
@@ -122,8 +167,8 @@ Check that the path in `DATA_DIR` is the one the volume mounts.
 
 ## Provider probes all fail in an isolated network
 
-Expected: the probe asks the provider whether the key is still accepted, and there is no outbound
-access. Turn it off and keep the rest:
+Expected: the proxy, not the synchronizer, calls each provider to ask whether the key is still
+accepted, and the proxy has no outbound access. Turn it off and keep the rest:
 
 ```yaml
 - CREDENTIAL_CHECK_ENABLED=0

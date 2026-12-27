@@ -90,6 +90,9 @@ API_KEY_PROBES: Dict[str, ProbeSpec] = {
         auth_template="{key}",
     ),
     "openrouter": ProbeSpec("https://openrouter.ai/api/v1/key"),
+    # Both answer the model list without a key and refuse a wrong one.
+    "opencode-go": ProbeSpec("https://opencode.ai/inference/go/openai/v1/models"),
+    "opencode-zen": ProbeSpec("https://opencode.ai/zen/v1/models"),
     "gemini": ProbeSpec(
         "https://generativelanguage.googleapis.com/v1beta/models",
         auth_header="x-goog-api-key",
@@ -107,6 +110,7 @@ API_KEY_PROBES: Dict[str, ProbeSpec] = {
 GOOGLE_TOKENINFO = "https://oauth2.googleapis.com/tokeninfo"
 
 
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -116,11 +120,45 @@ def _classify(status: int, spec_invalid: tuple = ()) -> str:
         return STATE_INVALID
     if status == 429:
         return STATE_RATE_LIMITED
+    # A redirect that was not followed: nobody judged the credential, so it is
+    # unproven, never "valid".
+    if 300 <= status < 400:
+        return STATE_UNREACHABLE
     # 5xx nao prova nada sobre a credencial: o provedor e que esta com problema.
     # Tratar como valido carimbava "ativo" numa chave que nunca foi verificada.
     if status >= 500:
         return STATE_UNREACHABLE
     return STATE_VALID
+
+
+REDIRECTED_DETAIL = "Redirected: the credential is not sent to another address"
+LINE_BREAK_DETAIL = "The stored key holds a line break: it was not sent"
+
+
+def _answered_elsewhere(request: urllib.request.Request, response: Any) -> bool:
+    """Whether the answer came from a request other than the one that carried the credential.
+
+    ``urlopen`` follows a 3xx. The credential does not travel with it (it goes
+    in an unredirected header), so what comes back after a redirect says nothing
+    about the credential. That includes a chain that returns to the address
+    asked: the second request to it went without the credential too. ``urllib``
+    leaves ``redirect_dict`` on the request it was given once it follows a 3xx.
+    """
+    if getattr(request, "redirect_dict", None):
+        return True
+    try:
+        final = response.geturl()
+    except Exception:
+        return False
+    return isinstance(final, str) and bool(final) and final != request.full_url
+
+
+def _close_quietly(response: Any) -> None:
+    """Release the socket of an answer that arrived as an exception."""
+    try:
+        response.close()
+    except Exception:
+        pass
 
 
 def _execute(
@@ -135,28 +173,40 @@ def _execute(
     try:
         with send(request, timeout=timeout) as resp:
             status = getattr(resp, "status", 200)
+            elsewhere = _answered_elsewhere(request, resp)
             return CheckResult(
-                state=_classify(status, spec_invalid),
-                detail=f"HTTP {status}",
+                state=STATE_UNREACHABLE if elsewhere else _classify(status, spec_invalid),
+                detail=REDIRECTED_DETAIL if elsewhere else f"HTTP {status}",
                 http_status=status,
                 latency_ms=int((time.time() - started) * 1000),
                 checked_at=_now_iso(),
             )
     except urllib.error.HTTPError as e:
         # The provider answered -- that answer is exactly the signal we want.
-        state = _classify(e.code, spec_invalid)
+        elsewhere = _answered_elsewhere(request, e)
+        _close_quietly(e)
         return CheckResult(
-            state=state,
-            detail=f"HTTP {e.code}",
+            state=STATE_UNREACHABLE if elsewhere else _classify(e.code, spec_invalid),
+            detail=REDIRECTED_DETAIL if elsewhere else f"HTTP {e.code}",
             http_status=e.code,
             latency_ms=int((time.time() - started) * 1000),
             checked_at=_now_iso(),
         )
-    except Exception as e:
+    except (urllib.error.URLError, OSError) as e:
         # No answer at all: the credential is unproven, not proven bad.
         return CheckResult(
             state=STATE_UNREACHABLE,
             detail=str(e)[:200],
+            latency_ms=int((time.time() - started) * 1000),
+            checked_at=_now_iso(),
+        )
+    except Exception as e:
+        # Raised while the request was being put together, before any network.
+        # Such a text can quote a header, and the header is the credential:
+        # only the kind of error is kept.
+        return CheckResult(
+            state=STATE_UNREACHABLE,
+            detail=type(e).__name__,
             latency_ms=int((time.time() - started) * 1000),
             checked_at=_now_iso(),
         )
@@ -203,6 +253,10 @@ def check_api_key(
     """Ask the provider whether this API key is still accepted."""
     if not api_key:
         return CheckResult(state=STATE_UNSUPPORTED, detail="No API key", checked_at=_now_iso())
+    if "\n" in api_key or "\r" in api_key:
+        # The HTTP client refuses such a header and quotes the whole value in
+        # its error. Nothing is sent, and the reason is said without the key.
+        return CheckResult(state=STATE_UNREACHABLE, detail=LINE_BREAK_DETAIL, checked_at=_now_iso())
 
     spec = select_probe(provider)
 
@@ -229,7 +283,9 @@ def check_api_key(
         spec = ProbeSpec(base_url.rstrip("/") + "/models")
 
     request = urllib.request.Request(spec.url, method=spec.method, data=spec.body)
-    request.add_header(spec.auth_header, spec.auth_template.format(key=api_key))
+    # Unredirected: urllib copies every other header to the target of a 3xx,
+    # and the key must reach only the address it was meant for.
+    request.add_unredirected_header(spec.auth_header, spec.auth_template.format(key=api_key))
     request.add_header("User-Agent", USER_AGENT)
     if spec.content_type:
         request.add_header("Content-Type", spec.content_type)

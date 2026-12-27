@@ -1,8 +1,11 @@
 # Authentication
 
-HTTP Basic Auth on every route except `/healthz`. There is **no factory password**: a static
-default shipped in an image is a public credential by definition, and the first person to read
-the README knows it.
+Browsers sign in at `/login` and get a session cookie valid for 8 hours, or until sign-out, which
+ends it on the server; a client that does not ask for HTML (`curl`, monitoring) uses HTTP Basic
+Auth with the same credentials. `/healthz`, `/robots.txt`, the sign-in page itself and the single
+sign-on routes need neither. There is **no factory password**: a
+static default shipped in an image is a public credential by definition, and the first person to
+read the README knows it.
 
 ---
 
@@ -40,13 +43,21 @@ credential** and writes it to `.dashboard_recovery` inside the data directory, w
 The log records **the file, never the value**:
 
 ```
-[AUTH] Recovery credential generated at /app/data/.dashboard_recovery (mode 0600)
+[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
 ```
 
 That distinction is the whole point. Log lines get shipped to aggregators, pasted into tickets
 and read by people who should not have the credential.
 
+When the data directory cannot be written (a volume owned by another user, a read-only mount),
+the same line says instead that the credential could not be saved in that file: it is then valid
+only until the process ends and cannot be read. Point `DATA_DIR` at a folder the process can
+write, or pin your own value with `DASHBOARD_RECOVERY_HASH`.
+
 Read it, sign in as `admin` with it, and set your own password on the screen.
+
+Changing the password asks for the current one. A session opened with the recovery credential asks
+only for the new one: that is the way back after forgetting it.
 
 ```bash
 docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
@@ -63,14 +74,17 @@ enter the panel.
 
 ### Providing your own
 
-`DASHBOARD_RECOVERY_HASH` accepts a pre-computed hash, so the credential never has to be
-generated on the machine. Useful when the data directory is shared or rebuilt often.
+`DASHBOARD_RECOVERY_HASH` sets the recovery credential yourself, so it never has to be
+generated on the machine. The value is compared directly with what is typed at sign-in — it is
+the credential, not a hash of one — so keep it secret. Useful when the data directory is shared
+or rebuilt often. The example compose passes it from `.env`.
 
 ---
 
 ## Password policy
 
-A new password must be at least **6 characters**. A shorter one is refused and the previous
+A new password must have **8 to 20 characters**, with an uppercase letter, a lowercase letter, a
+digit and a special character. Any other is refused and the previous
 password keeps working — the change simply does not happen, rather than leaving the panel in a
 state nobody can enter.
 
@@ -86,14 +100,13 @@ Passwords are stored hashed (PBKDF2-SHA256), never in clear text.
   there is not.
 - The **panel password**: not in the `401` body, not in a banner, not in `--help`.
 
-The `401` body deserves its own mention: it is what the browser renders when you press **ESC** on
-the Basic Auth dialog, so it is a page users actually see. It carries the same security headers
-as every other response, and says nothing about which credentials exist.
+The `401` that scripts get carries the same security headers as every other response, and says
+nothing about which credentials exist.
 
 ---
 
 ## Cross-origin requests
 
-A `POST` arriving from another origin is refused. The browser attaches Basic Auth credentials to
-a third-party form on its own, so without this check a page on another site could trigger an
-action on your panel simply because you were signed in.
+A `POST` arriving from another origin is refused, so a page on another site, or on another port of
+the same host, cannot trigger an action on your panel with your session. A script that reuses the
+session cookie of `/login` has to send `Origin`; with Basic Auth it needs nothing.

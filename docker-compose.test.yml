@@ -45,11 +45,13 @@ services:
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?defina LITELLM_SALT_KEY no .env}
       - STORE_MODEL_IN_DB=True
-      # Credencial da UI do LiteLLM. Sem estas duas, a tela de login aceita a
-      # MASTER_KEY como senha -- ou seja, para ver um painel o operador digita
-      # a credencial que administra a instalacao inteira.
+      # Credencial da UI do LiteLLM. Medido no LiteLLM 1.115.0: sem estas duas,
+      # a tela de login aceita `admin` com a MASTER_KEY como senha; com as duas,
+      # recusa a MASTER_KEY e aceita so este par. Nos dois casos o login devolve
+      # uma chave com papel proxy_admin: a LITELLM_UI_PASSWORD administra o proxy
+      # inteiro. Veja docs/wiki/Remote-Access.md.
       - UI_USERNAME=${DASHBOARD_USER:-admin}
-      - UI_PASSWORD=${DASHBOARD_PASSWORD:?defina DASHBOARD_PASSWORD no .env}
+      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?defina LITELLM_UI_PASSWORD no .env}
     depends_on:
       litellmrtk-db:
         condition: service_healthy
@@ -57,7 +59,7 @@ services:
       test:
         - CMD-SHELL
         - >-
-          python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness',timeout=3).status==200 else 1)"
+          no_proxy=127.0.0.1 python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness',timeout=3).status==200 else 1)"
       interval: 10s
       timeout: 5s
       retries: 30
@@ -91,6 +93,13 @@ services:
       # container -- que e o socorro, nao a porta da frente.
       - DASHBOARD_USER=${DASHBOARD_USER:-admin}
       - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
+      - PLATFORM_RPM_LIMIT=${PLATFORM_RPM_LIMIT:-}
+      - PLATFORM_TPM_LIMIT=${PLATFORM_TPM_LIMIT:-}
+      - PLATFORM_MAX_BUDGET=${PLATFORM_MAX_BUDGET:-}
+      - CREDENTIAL_CHECK_ENABLED=${CREDENTIAL_CHECK_ENABLED:-1}
+      - CREDENTIAL_CHECK_TIMEOUT=${CREDENTIAL_CHECK_TIMEOUT:-8}
+      - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
+      - SSO_DISABLED=${SSO_DISABLED:-0}
       - LOG_DIR=/app/data/logs
       - LOG_RETENTION_DAYS=30
       - LOG_LEVEL=INFO

@@ -54,9 +54,9 @@ day's.
 
 **That table is Anthropic's, and LiteLLM is multi-provider on purpose** — every
 entry in `/model/info` carries its own `provider`
-`[FONTE: src/litellm_rtksync/models.py:638]`. For each other provider in your
+`[FONTE: src/litellm_rtksync/models.py, RegisteredModelRecord.provider]`. For each other provider in your
 catalogue the top of the chain is *that* provider's published rate-limit page,
-`[A VERIFICAR: read it and cite URL + date, the way this page cites Anthropic's]`.
+which you have to read and cite with URL and date, the way this page cites Anthropic's.
 Do not assume symmetry between vendors; only Anthropic's was read here.
 
 ## The one rule that changes the arithmetic
@@ -213,7 +213,7 @@ Three things to read off it:
 
 This is the whole point of the page. The tier you picked is the top of the chain,
 and LiteLLM has no field for it — so it comes from the environment
-`[FONTE: src/litellm_rtksync/config.py:89-91]`:
+`[FONTE: src/litellm_rtksync/config.py, Settings.from_env]`:
 
 ```bash
 PLATFORM_RPM_LIMIT=1000
@@ -246,14 +246,14 @@ and resolve upstream at `https://github.com/BerriAI/litellm/blob/2618071/`:
   differ by the full **23.6×** of the cache ratio, and a `PLATFORM_TPM_LIMIT`
   copied straight from the tier throttles you at roughly 4% of what you paid for.
 
-Check which one your proxy runs before copying the number. `[A VERIFICAR: your
-LiteLLM version and that feature flag in your own deployment]`
+Check which one your proxy runs before copying the number: your LiteLLM version
+and that feature flag, in your own deployment.
 
 Then split downward — team ceilings under the platform, key ceilings under their
 team — and use `--status` as the gate:
 
 ```bash
-litellmrtksync --status --url http://127.0.0.1:8083 || echo "revisar limites"
+litellmrtksync --status --url http://127.0.0.1:8083
 ```
 
 **Declaring `PLATFORM_*` above your tier is writing fiction into the environment**
@@ -261,10 +261,10 @@ litellmrtksync --status --url http://127.0.0.1:8083 || echo "revisar limites"
 600 against a team capped at 60 gets 60; a platform that claims 5,000 RPM against
 a Start tier gets 1,000, and in both cases the record says otherwise and nothing
 complains. The four fields compared live in `CAMPOS_DE_TETO`
-`[FONTE: src/litellm_rtksync/gateway.py:246]`.
+`[FONTE: src/litellm_rtksync/gateway.py]`.
 
-Leaving `PLATFORM_*` empty is a **choice, not an error** — the panel reports *no
-cap declared* and goes on comparing key against team. But an empty platform level
+Leaving `PLATFORM_*` empty is a **choice, not an error** — `--status` lists a key
+with nothing above it as `[SEM TETO  ]` and goes on comparing key against team. But an empty platform level
 means the sizing above was never written down anywhere the tool can check. Full
 variable reference in [Configuration](Configuration.md).
 
@@ -276,46 +276,45 @@ by field, with the names as the code writes them:
 
 | Question | Field | Where it is read | Panel label |
 | :--- | :--- | :--- | :--- |
-| What did this key promise per minute? | `rpmLimit`, `tpmLimit` | `models.py:578-579` | *RPM limit*, *TPM limit* (`i18n.py:113-114`) |
-| What is its ceiling in money? | `maxBudget` | `models.py:490-497` | *Budget ceiling* (`i18n.py:115`) |
-| How much has it burned? | `spend` | `models.py:482-487` | *Spend* (`i18n.py:110`) |
-| Did it hit the ceiling? | `healthStatus` = `over_budget` | `models.py:500-502` | *Budget exhausted* (`i18n.py:100`) |
-| How many keys hit it? | `summarize` | `models.py:771-784` | header counter, `/api/status` |
-| Is the declared chain coherent? | `capValue`, `capLevel`, `severity` | `gateway.py:285-287` | *Limit findings* |
+| What did this key promise per minute? | `rpmLimit`, `tpmLimit` | `VirtualKeyRecord.to_dict` | *RPM limit*, *TPM limit* (`locales/en.json`) |
+| What is its ceiling in money? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Budget ceiling* (`locales/en.json`) |
+| How much has it burned? | `spend` | `VirtualKeyRecord.spend` | *Spend* (`locales/en.json`) |
+| Did it hit the ceiling? | `healthStatus` = `over_budget` | `VirtualKeyRecord.health` | *Budget exhausted* (`locales/en.json`) |
+| How many keys hit it? | `summarize` | `models.py` | header counter, `/api/status` |
+| Is the declared chain coherent? | `capValue`, `capLevel`, `severity` | `avaliar` (`gateway.py`) | *Limit findings* |
 
 Four readings that are easy to get wrong:
 
 **`over_budget` is the saturation signal, and it is a fact, not a forecast.** It
-fires when `spend >= max_budget` `[FONTE: src/litellm_rtksync/models.py:499-502]`,
-constant `HEALTH_OVER_BUDGET` `[FONTE: src/litellm_rtksync/models.py:40]`, badge
-rendered from `render.py:44`. A key that reaches it every budget period is
+fires when `spend >= max_budget` `[FONTE: src/litellm_rtksync/models.py, VirtualKeyRecord.budget_exhausted]`,
+constant `HEALTH_OVER_BUDGET` `[FONTE: src/litellm_rtksync/models.py]`, badge
+rendered from `HEALTH_PRESENTATION` in `render.py`. A key that reaches it every budget period is
 under-sized; a key that never comes close is slack you can hand to someone else.
 That count, per key per period, is the only evidence that closes the loop — the
 rest is projection.
 
-**A budget of `0` or absent reads *not declared*, never "unlimited."**
-`max_budget` returns `None` for anything not strictly positive
-`[FONTE: src/litellm_rtksync/models.py:83-90]` — the same reasoning as *zero is
-not a ceiling of zero* in [Rate Limit Coherence](Rate-Limit-Coherence.md). An absent
-value is missing data, not a promise.
+**An absent budget reads *not declared*, never "unlimited."** An absent value is
+missing data, not a promise. A budget of `0` is a different thing: a limit of
+zero, as *Zero is a limit of zero* in
+[Rate Limit Coherence](Rate-Limit-Coherence.md) explains.
 
 **`SEVERIDADE_SEM_TETO` says *this key* has nothing above it — read it precisely.**
 A key's cap level is its team when it has one, and the platform default only when
-it has none `[FONTE: src/litellm_rtksync/gateway.py:361-369]`; the finding fires
+it has none `[FONTE: src/litellm_rtksync/gateway.py, avaliar]`; the finding fires
 when that level declares nothing for the field
-`[FONTE: src/litellm_rtksync/gateway.py:376-382]`. A key inside a capped team will
+`[FONTE: src/litellm_rtksync/gateway.py, avaliar]`. A key inside a capped team will
 **not** raise it, however empty `PLATFORM_*` is. The real cost of an empty
 platform level is quieter, and it is in the second loop: a team is compared
 against the platform only when **both** values exist, otherwise the field is
-skipped `[FONTE: src/litellm_rtksync/gateway.py:390-401]`. With `PLATFORM_*` unset,
+skipped `[FONTE: src/litellm_rtksync/gateway.py, avaliar]`. With `PLATFORM_*` unset,
 a team declaring 5,000 RPM on a Start tier is never examined at all. Sizing a tier
 and not writing it into the environment does not merely omit a warning; it
 switches off the check that would have caught you.
 
 **And the boundary: the panel shows declared ceilings and cumulative spend — it
 does not show `R_h` or `T_in`.** The client reads `/key/list`, `/team/list`,
-`/model/info`, `/health`, `/credentials` and `/health/liveliness`, and nothing
-else `[FONTE: src/litellm_rtksync/gateway.py:114-201]`; see
+`/model/info`, `/health`, `/router/settings` and `/health/liveliness`, and nothing
+else `[FONTE: src/litellm_rtksync/gateway.py, GatewayClient]`; see
 [Architecture](Architecture.md) for why the administrative API is the only surface it
 touches. For per-hour rate and per-request tokens, query LiteLLM's own spend log
 grouped by hour — each entry already carries key, model and tokens — or run
@@ -331,8 +330,8 @@ declaring is what you do after measuring.
 
 | | Key validity | Capacity |
 | :--- | :--- | :--- |
-| Field | `expiresAt`, `remainingSeconds` (`models.py:567-572`) | `max_budget`, `rpm_limit`, `tpm_limit` |
-| State | `expiring_soon`, `expired` (`models.py:36-37`) | `over_budget` (`models.py:40`) |
+| Field | `expiresAt`, `remainingSeconds` (`VirtualKeyRecord`) | `max_budget`, `rpm_limit`, `tpm_limit` |
+| State | `expiring_soon`, `expired` (`models.py`) | `over_budget` (`models.py`) |
 | Symptom | the request is refused as unauthenticated | 429, or spend frozen at the ceiling |
 | Fix | reissue the key | wait for the budget period, or raise the ceiling |
 | Scales with team size? | **No** | **Yes** |
@@ -362,9 +361,13 @@ organisation, split into virtual keys per team and per developer, is exactly the
 arrangement described — and the chain above is how you keep the split honest.
 
 One line on egress, because it is the siblings' shape and not this one's: what
-draws attention is many accounts leaving through one address, and a LiteLLM
-instance has one egress address for one credential. [Egress Testing](Egress-Testing.md)
-is the bench that proves where the traffic actually leaves from.
+draws attention is many accounts leaving through one address. Here the
+arrangement is one organisation key, and on LiteLLM v1.115.0 the proxy came from
+the container's environment and held for the whole instance: with both proxy
+variables set, every provider request used it except to the hosts named in
+`NO_PROXY`, and none of the five per-model settings tried changed that.
+[Egress Testing](Egress-Testing.md) is how you check where the traffic actually
+leaves from.
 
 ## Reproducing all of it
 
@@ -392,7 +395,7 @@ and `timestamp`. No conversation content is read, aggregated or printed.
 
 And to inspect what was actually injected into the service, always run
 `docker compose config` with `--no-interpolate` — without it the command prints
-`LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` and `DASHBOARD_PASSWORD` to your
+`LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`, `DASHBOARD_PASSWORD` and `LITELLM_UI_PASSWORD` to your
 terminal:
 
 ```bash
@@ -450,9 +453,9 @@ salto brusco de uso aciona **acceleration limits** (429). O tier escolhido abaix
 
 **Essa tabela é da Anthropic, e o LiteLLM é multi-provedor de propósito** — cada
 entrada de `/model/info` carrega o seu `provider`
-`[FONTE: src/litellm_rtksync/models.py:638]`. Para cada outro provedor do seu
+`[FONTE: src/litellm_rtksync/models.py, RegisteredModelRecord.provider]`. Para cada outro provedor do seu
 catálogo, o topo da cadeia é a página de rate limits *daquele* provedor,
-`[A VERIFICAR: leia e cite URL + data, como esta página cita a da Anthropic]`. Não
+que você precisa ler e citar com URL e data, como esta página cita a da Anthropic. Não
 presuma simetria entre fornecedores: aqui só a Anthropic foi lida.
 
 ## A regra que muda a conta inteira
@@ -606,7 +609,7 @@ Três leituras:
 
 É o ponto da página. O tier escolhido é o topo da cadeia, e o LiteLLM não tem
 campo para ele — então vem do ambiente
-`[FONTE: src/litellm_rtksync/config.py:89-91]`:
+`[FONTE: src/litellm_rtksync/config.py, Settings.from_env]`:
 
 ```bash
 PLATFORM_RPM_LIMIT=1000
@@ -640,14 +643,14 @@ do proxy que você roda. Verificado lendo o upstream do LiteLLM vendorizado em
   diferem pelos **23,6×** inteiros da razão de cache, e um `PLATFORM_TPM_LIMIT`
   copiado direto do tier estrangula você em cerca de 4% do que foi pago.
 
-Confira qual dos dois o seu proxy roda antes de copiar o número.
-`[A VERIFICAR: a sua versão do LiteLLM e essa flag na sua implantação]`
+Confira qual dos dois o seu proxy roda antes de copiar o número: a sua versão do
+LiteLLM e essa flag, na sua implantação.
 
 Depois reparta para baixo — teto de time abaixo da plataforma, teto de chave
 abaixo do time — e use `--status` como gate:
 
 ```bash
-litellmrtksync --status --url http://127.0.0.1:8083 || echo "revisar limites"
+litellmrtksync --status --url http://127.0.0.1:8083
 ```
 
 **Declarar `PLATFORM_*` acima do seu tier é escrever ficção no ambiente** — o
@@ -655,10 +658,10 @@ mesmo erro que o projeto existe para pegar, um nível acima. Chave que declara 6
 sob um time de 60 recebe 60; plataforma que declara 5.000 RPM sobre um tier Start
 recebe 1.000 — e nos dois casos o cadastro diz outra coisa e nada reclama. Os
 quatro campos comparados estão em `CAMPOS_DE_TETO`
-`[FONTE: src/litellm_rtksync/gateway.py:246]`.
+`[FONTE: src/litellm_rtksync/gateway.py]`.
 
-Deixar `PLATFORM_*` vazio é **uma escolha, não um erro**: o painel reporta *sem
-teto declarado* e segue comparando chave contra time. Mas plataforma vazia
+Deixar `PLATFORM_*` vazio é **uma escolha, não um erro**: o `--status` lista a chave
+sem nada acima como `[SEM TETO  ]` e segue comparando chave contra time. Mas plataforma vazia
 significa que o dimensionamento acima não foi anotado em lugar nenhum que a
 ferramenta possa conferir. Variáveis em [Configuração](Configuration.md).
 
@@ -670,46 +673,45 @@ campo, com o nome que o código escreve:
 
 | Pergunta | Campo | Onde é lido | Rótulo no painel |
 | :--- | :--- | :--- | :--- |
-| O que a chave prometeu por minuto? | `rpmLimit`, `tpmLimit` | `models.py:578-579` | *Limite RPM*, *Limite TPM* (`i18n.py:253-254`) |
-| Qual o teto em dinheiro? | `maxBudget` | `models.py:490-497` | *Teto de orçamento* (`i18n.py:255`) |
-| Quanto já queimou? | `spend` | `models.py:482-487` | *Gasto* (`i18n.py:250`) |
-| Bateu no teto? | `healthStatus` = `over_budget` | `models.py:500-502` | *Orçamento esgotado* (`i18n.py:240`) |
-| Quantas chaves bateram? | `summarize` | `models.py:771-784` | contador do cabeçalho, `/api/status` |
-| A cadeia declarada é coerente? | `capValue`, `capLevel`, `severity` | `gateway.py:285-287` | *Incoerências de limite* |
+| O que a chave prometeu por minuto? | `rpmLimit`, `tpmLimit` | `VirtualKeyRecord.to_dict` | *Limite RPM*, *Limite TPM* (`locales/pt.json`) |
+| Qual o teto em dinheiro? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Teto de orçamento* (`locales/pt.json`) |
+| Quanto já queimou? | `spend` | `VirtualKeyRecord.spend` | *Gasto* (`locales/pt.json`) |
+| Bateu no teto? | `healthStatus` = `over_budget` | `VirtualKeyRecord.health` | *Orçamento esgotado* (`locales/pt.json`) |
+| Quantas chaves bateram? | `summarize` | `models.py` | contador do cabeçalho, `/api/status` |
+| A cadeia declarada é coerente? | `capValue`, `capLevel`, `severity` | `avaliar` (`gateway.py`) | *Incoerências de limite* |
 
 Quatro leituras fáceis de errar:
 
 **`over_budget` é o sinal de saturação, e é fato, não previsão.** Dispara quando
-`spend >= max_budget` `[FONTE: src/litellm_rtksync/models.py:499-502]`, constante
-`HEALTH_OVER_BUDGET` `[FONTE: src/litellm_rtksync/models.py:40]`, selo montado em
-`render.py:44`. Chave que chega lá todo período está subdimensionada; chave que
+`spend >= max_budget` `[FONTE: src/litellm_rtksync/models.py, VirtualKeyRecord.budget_exhausted]`, constante
+`HEALTH_OVER_BUDGET` `[FONTE: src/litellm_rtksync/models.py]`, selo montado em
+`HEALTH_PRESENTATION`, em `render.py`. Chave que chega lá todo período está subdimensionada; chave que
 nunca chega perto é folga que dá para passar para outra pessoa. Essa contagem, por
 chave e por período, é a única evidência que fecha o laço — o resto é projeção.
 
-**Orçamento `0` ou ausente lê-se *não declarado*, nunca "ilimitado".**
-`max_budget` devolve `None` para qualquer coisa que não seja estritamente positiva
-`[FONTE: src/litellm_rtksync/models.py:83-90]` — o mesmo raciocínio do *zero não é
-teto de zero* em [Coerência de limites](Rate-Limit-Coherence.md). Valor ausente é
-dado que falta, não promessa.
+**Orçamento ausente lê-se *não declarado*, nunca "ilimitado".** Valor ausente é
+dado que falta, não promessa. Orçamento `0` é outra coisa: limite zero, como
+explica *Zero is a limit of zero* em
+[Coerência de limites](Rate-Limit-Coherence.md).
 
 **`SEVERIDADE_SEM_TETO` diz que *aquela chave* não tem nada acima dela — leia com
 precisão.** O nível de teto de uma chave é o time dela quando ela tem um, e o
 padrão da plataforma só quando ela não tem
-`[FONTE: src/litellm_rtksync/gateway.py:361-369]`; o achado dispara quando esse
+`[FONTE: src/litellm_rtksync/gateway.py, avaliar]`; o achado dispara quando esse
 nível não declara nada para o campo
-`[FONTE: src/litellm_rtksync/gateway.py:376-382]`. Uma chave dentro de um time com
+`[FONTE: src/litellm_rtksync/gateway.py, avaliar]`. Uma chave dentro de um time com
 teto **não** levanta esse achado, por mais vazio que `PLATFORM_*` esteja. O custo
 real de deixar a plataforma vazia é mais silencioso, e está no segundo laço: um
 time só é comparado com a plataforma quando **os dois** valores existem — caso
-contrário o campo é pulado `[FONTE: src/litellm_rtksync/gateway.py:390-401]`. Com
+contrário o campo é pulado `[FONTE: src/litellm_rtksync/gateway.py, avaliar]`. Com
 `PLATFORM_*` em branco, um time declarando 5.000 RPM sobre um tier Start nunca
 chega a ser examinado. Dimensionar um tier e não escrevê-lo no ambiente não deixa
 só de avisar: desliga a verificação que teria pegado o erro.
 
 **E o limite: o painel mostra teto declarado e gasto acumulado — ele não mostra
 `R_h` nem `T_in`.** O cliente lê `/key/list`, `/team/list`, `/model/info`,
-`/health`, `/credentials` e `/health/liveliness`, e nada além disso
-`[FONTE: src/litellm_rtksync/gateway.py:114-201]`; veja [Arquitetura](Architecture.md)
+`/health`, `/router/settings` e `/health/liveliness`, e nada além disso
+`[FONTE: src/litellm_rtksync/gateway.py, GatewayClient]`; veja [Arquitetura](Architecture.md)
 para o porquê de a API administrativa ser a única superfície tocada. Para ritmo
 por hora e tokens por requisição, consulte o log de gasto do próprio LiteLLM
 agrupado por hora — cada entrada já traz chave, modelo e tokens — ou rode
@@ -725,8 +727,8 @@ faz depois de medir.
 
 | | Validade da chave | Capacidade |
 | :--- | :--- | :--- |
-| Campo | `expiresAt`, `remainingSeconds` (`models.py:567-572`) | `max_budget`, `rpm_limit`, `tpm_limit` |
-| Estado | `expiring_soon`, `expired` (`models.py:36-37`) | `over_budget` (`models.py:40`) |
+| Campo | `expiresAt`, `remainingSeconds` (`VirtualKeyRecord`) | `max_budget`, `rpm_limit`, `tpm_limit` |
+| Estado | `expiring_soon`, `expired` (`models.py`) | `over_budget` (`models.py`) |
 | Sintoma | requisição recusada por autenticação | 429, ou gasto congelado no teto |
 | Solução | reemitir a chave | esperar o período, ou subir o teto |
 | Escala com o time? | **Não** | **Sim** |
@@ -756,10 +758,13 @@ organização, repartida em chaves virtuais por time e por dev, é exatamente o
 arranjo descrito — e a cadeia acima é como se mantém a repartição honesta.
 
 Uma linha sobre saída de rede, porque é a forma dos irmãos e não desta: o que
-chama atenção é várias contas saindo pelo mesmo endereço, e uma instância do
-LiteLLM tem um endereço de saída para uma credencial.
-[Teste de saída de rede](Egress-Testing.md) é a bancada que prova por onde o tráfego
-realmente sai.
+chama atenção é várias contas saindo pelo mesmo endereço. Aqui o arranjo é uma
+chave da organização, e no LiteLLM v1.115.0 o proxy veio do ambiente do
+container e valeu para a instância inteira: com as duas variáveis de proxy
+declaradas, todo pedido a provedor passou por ele, menos os destinados aos hosts
+nomeados no `NO_PROXY`, e nenhum dos cinco ajustes por modelo tentados mudou
+isso. [Teste de saída de rede](Egress-Testing.md) é como se confere por onde o
+tráfego realmente sai.
 
 ## Reproduzindo tudo
 
@@ -787,7 +792,7 @@ impresso.
 
 E para conferir o que foi de fato injetado no serviço, rode sempre
 `docker compose config` com `--no-interpolate` — sem ele o comando despeja
-`LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY` e `DASHBOARD_PASSWORD` no seu
+`LITELLM_MASTER_KEY`, `LITELLM_SALT_KEY`, `DASHBOARD_PASSWORD` e `LITELLM_UI_PASSWORD` no seu
 terminal:
 
 ```bash

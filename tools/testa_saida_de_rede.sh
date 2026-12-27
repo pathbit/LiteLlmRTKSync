@@ -10,12 +10,17 @@
 # que enxergou. Nao ha palpite -- ele diz se a requisicao chegou pelo proxy A,
 # pelo B ou direto. Nada toca a internet.
 #
+# Quem faz as requisicoes aqui e o curl: os seis passos verificam a bancada, nao
+# o gateway. O que o LiteLLM v1.115.0 fez com o proxy no ar e fora do ar esta em
+# docs/wiki/Egress-Testing.md, medido em 2026-12-25.
+#
 # Uso:
 #   docker compose -f docker-compose.egress-test.yml up -d
 #   tools/testa_saida_de_rede.sh
 #
 # Variaveis (todas com padrao):
 #   ECHO_URL    destino visto de dentro da rede de teste  (10.77.33.20:8080)
+#   ECHO_HOST   destino, do host (linha de base, passo 2) (127.0.0.1:18100)
 #   PROXY_A     proxy A, do host                          (127.0.0.1:18101)
 #   PROXY_B     proxy B, do host                          (127.0.0.1:18102)
 #   IP_HOST     o que o destino ve numa saida direta      (10.77.33.1)

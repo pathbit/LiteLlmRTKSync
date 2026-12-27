@@ -13,7 +13,7 @@ Implemented in [`src/litellm_rtksync/logs.py`](https://github.com/pathbit/LiteLl
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `LOG_DIR` | `<DATA_DIR>/logs` | Destination directory. Falls back to `~/.litellmrtksync/logs` when the data directory is not writable |
+| `LOG_DIR` | `<DATA_DIR>/logs` | Destination directory. Falls back to `~/.litellmrtksync/logs` when the data directory is not writable; when `DATA_DIR` cannot be created, the base becomes the home directory and the log goes to `~/logs` |
 | `LOG_RETENTION_DAYS` | `30` | Days a rotated file is kept. Minimum `1`; an unparseable value falls back to 30 |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
 | `LOG_TO_STDOUT` | `1` | `0` stops mirroring on stdout. The file keeps receiving everything |
@@ -48,7 +48,7 @@ obvious and was not: when every line was emitted at `INFO` regardless of prefix,
   *file* that holds it, never its contents:
 
 ```
-[AUTH] Recovery credential generated at /app/data/.dashboard_recovery (mode 0600)
+[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
 ```
 
 Log lines get shipped to aggregators, pasted into tickets and read by people who should not hold

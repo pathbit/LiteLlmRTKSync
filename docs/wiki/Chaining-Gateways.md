@@ -28,7 +28,7 @@ and it was fragile in a way that only shows up on a bad day:
   was still holding.
 
 So the stack grew its own gateway, `litellmrtk-9router` — same image
-(`decolua/9router:latest`), its own volume, its own key, its own lifecycle, named
+(`decolua/9router:0.6.5`), its own volume, its own key, its own lifecycle, named
 in this stack's pattern (`litellmrtk-<role>`, service = container_name =
 hostname, like `litellmrtk-db` and `litellmrtk-router`):
 
@@ -235,7 +235,7 @@ that only knows how to redirect pass as healthy:
 
 ```
 $ docker ps --filter name=litellmrtk-9router
-litellmrtk-9router  decolua/9router:latest  127.0.0.1:8383->20128/tcp  Up 11 seconds (healthy)
+litellmrtk-9router  decolua/9router:0.6.5  127.0.0.1:8383->20128/tcp  Up 11 seconds (healthy)
 
 $ curl -s http://127.0.0.1:8383/api/health
 {"ok":true}
@@ -265,10 +265,11 @@ conta gemini criada -> HTTP 201; chave AQ.Ab8*** (len=53)
 
 ### 3.4 Emit one key per gateway
 
-Both gateways require their own key on `/v1/*`, validated against each one's own
-local database. They are not interchangeable, which is why there are two
-variables. This is the only manual step in the whole path, so it is worth being
-precise about it.
+Each gateway validates its key against its own local database. They are not
+interchangeable, which is why there are two variables. 9Router 0.6.5 answered the
+proxy `401` without its key; OmniRoute 3.8.56 served chat without one while
+`REQUIRE_API_KEY` was `false` (§5.3). Its example compose sets `true`. This is the
+only manual step in the whole path, so it is worth being precise about it.
 
 The key routes need a **panel session cookie**, not a bearer header:
 
@@ -318,8 +319,8 @@ OMNIROUTE_API_KEY=sk-...
 Do it with a script that reads and writes the file, not with `sed` on the command
 line — an argument lands in `ps` and in shell history.
 
-[A MEDIR: se o OmniRoute mostra o valor da chave uma vez só — comportamento de
-painel, não conferido aqui. Na dúvida, grave no `.env` antes de fechar a tela.]
+Not checked here: whether the OmniRoute panel shows the key value only once. When in
+doubt, save it to `.env` before closing the screen.
 
 ### 3.5 Find a model id that the gateway actually serves
 
@@ -414,10 +415,10 @@ python3 tools/registra_gateways.py --testar
 ```
 
 ```
-[9router] chamando 'gateway-9router-gemini-flash' …
+[9router] chamando 'gateway-9router-gemini' …
   ✓ HTTP 200 · conteúdo: 'PROVA-9ROUTER'
     tokens: entrada=2132 saída=6
-    confira no gateway:  docker logs 9rtk-router --since 2m | tail -20
+    confira no gateway:  docker logs litellmrtk-9router --since 2m | tail -20
 
 [omniroute] chamando 'gateway-omniroute-granite' …
   ✓ HTTP 200 · conteúdo: 'PROVA-OMNIROUTE'
@@ -571,7 +572,7 @@ because it answered three out of three times, exactly.
 9router  /v1/chat/completions  chave BOGUS -> 401
 ```
 
-OmniRoute does not — inference is open:
+OmniRoute, with `REQUIRE_API_KEY=false`, does not — inference is open:
 
 ```
 omniroute /v1/chat/completions SEM chave -> HTTP 200
@@ -600,18 +601,31 @@ omniroute /v1/models sem chave -> 401     com chave BOGUS -> 401      com a chav
 
 Use that, not a chat call, whenever the question is "is this key good?".
 
-### 5.3 `REQUIRE_API_KEY=false` does not mean "no key needed"
+### 5.3 `REQUIRE_API_KEY=false`: nothing on 9Router, no key needed on OmniRoute
 
-The flag sits in both gateway composes and reads like permission to skip the key.
-It is not. 9Router authorises by **peer**: loopback is trusted, a neighbour on a
-Docker network is remote. The message says so — *remote*:
+The flag reads like permission to skip the key. On 9Router it is not, and on 0.6.5
+it is nothing at all: the variable changed no answer. A neighbour on a Docker network was taken for remote on the paths the proxy
+calls and answered `401` without a valid key in every state of the gateway's
+settings. The message says so — *remote*:
 
 ```
 401  {"error":"API key required for remote API access"}
 ```
 
 The proxy reaches the gateway as a container neighbour, so it is always remote and
-always needs a key, whatever that flag says.
+always needs a key, whatever that flag says. What exists is the gateway's own
+`Require API key` setting, on in a fresh volume. Leave it on: with it off, chat was
+served without a key on the gateway's own loopback.
+
+On OmniRoute the variable is real, unless the same flag was saved in the gateway's
+database, which wins over it. On 3.8.56, with `REQUIRE_API_KEY=false`, chat was
+served to a neighbour container with no key, and with an invalid one, while
+`/v1/models`, with the gateway's login on as it starts, went on answering `401`.
+The proxy presents its key either way, but every other container on the shared
+network reaches that gateway too: make it require the key. How to, and both
+measurements, are in the Remote Access pages of
+[9RTKSync](https://github.com/pathbit/9RTKSync/blob/main/docs/wiki/Remote-Access.md)
+and [OmniRTKSync](https://github.com/pathbit/OmniRTKSync/blob/main/docs/wiki/Remote-Access.md).
 
 ### 5.4 A rotated key never reaches the proxy on its own
 
@@ -728,7 +742,7 @@ compartilhada. Funcionava, e era frágil de um jeito que só aparece em dia ruim
   guardando.
 
 Então a stack ganhou o gateway dela, `litellmrtk-9router` — mesma imagem
-(`decolua/9router:latest`), volume próprio, chave própria, ciclo de vida próprio,
+(`decolua/9router:0.6.5`), volume próprio, chave própria, ciclo de vida próprio,
 nomeado no padrão desta stack (`litellmrtk-<papel>`, serviço = container_name =
 hostname, como `litellmrtk-db` e `litellmrtk-router`):
 
@@ -851,7 +865,7 @@ Nunca foi, nem antes nem depois. Os dois routers publicam só em `127.0.0.1`.
    e deixaria passar por saudável um gateway que só sabe redirecionar):
 
    ```
-   litellmrtk-9router  decolua/9router:latest  127.0.0.1:8383->20128/tcp  Up 11 seconds (healthy)
+   litellmrtk-9router  decolua/9router:0.6.5  127.0.0.1:8383->20128/tcp  Up 11 seconds (healthy)
    $ curl -s http://127.0.0.1:8383/api/health
    {"ok":true}
    ```
@@ -872,8 +886,11 @@ Nunca foi, nem antes nem depois. Os dois routers publicam só em `127.0.0.1`.
    ```
 
 4. **Emitir uma chave em cada gateway.** As duas são validadas contra o banco
-   local de cada um: não são intercambiáveis, por isso são duas variáveis. As
-   rotas de chave exigem **sessão de painel**, não header — sem sessão,
+   local de cada um: não são intercambiáveis, por isso são duas variáveis. O
+   9Router 0.6.5 respondeu `401` ao proxy sem a chave dele; o OmniRoute 3.8.56
+   atendeu chat sem chave enquanto `REQUIRE_API_KEY` estava em `false` (§5.3).
+   O compose de exemplo dele traz `true`. As rotas de chave exigem
+   **sessão de painel**, não header — sem sessão,
    `/api/keys` responde 401 nos dois. Grave em `LiteLlmRTKSync/.env` no mesmo
    passo: a do OmniRoute aparece uma vez só. Grave com um script que lê e
    escreve o arquivo, não com `sed` na linha de comando — argumento aparece em
@@ -989,8 +1006,8 @@ the active live catalog for provider 'groq'`, com chave válida ou sem. Anúncio
 serviço são listas diferentes: **mande uma chamada real antes de fixar um id.**
 
 **5.2 No OmniRoute, HTTP 200 não quer dizer que sua chave funcionou.** O 9Router
-recusa chamada anônima ou com chave falsa (401 nos dois casos). O OmniRoute não —
-a inferência é aberta. Numa janela de log limpa, uma chamada sem chave deixou a
+recusa chamada anônima ou com chave falsa (401 nos dois casos). O OmniRoute, com
+`REQUIRE_API_KEY=false`, não — a inferência é aberta. Numa janela de log limpa, uma chamada sem chave deixou a
 linha de requisição e **nenhum rastro de credencial**: `POST chat na janela: 1`,
 `apiKeyId na janela: 0`. Com `OMNIROUTE_API_KEY` vazia, trocada ou revogada, o
 `--testar` imprimiria `✓ HTTP 200` do mesmo jeito. **Quem prova a chave é
@@ -998,12 +1015,25 @@ linha de requisição e **nenhum rastro de credencial**: `POST chat na janela: 1
 gateways. Use ele, não uma chamada de chat, quando a pergunta for "esta chave
 presta?".
 
-**5.3 `REQUIRE_API_KEY=false` não quer dizer "não precisa de chave".** A flag está
-nos composes dos dois gateways e parece permissão para pular a chave. Não é. O
-9Router autoriza por **peer**: loopback é confiado, vizinho de rede Docker é
-remoto — e a mensagem diz isso, *remote*:
-`{"error":"API key required for remote API access"}`. O proxy chega como vizinho
-de container, então é sempre remoto e sempre precisa de chave.
+**5.3 `REQUIRE_API_KEY=false`: nada no 9Router, sem chave no OmniRoute.** A flag
+parece permissão para pular a chave. No 9Router não é, e no 0.6.5 ela não é nada: a variável não mudou resposta nenhuma. O vizinho
+de rede Docker foi tratado como remoto nos caminhos que o proxy chama e recebeu
+`401` sem chave válida em todo estado dos ajustes do gateway — e a mensagem diz
+isso, *remote*: `{"error":"API key required for remote API access"}`. O proxy chega
+como vizinho de container, então é sempre remoto e sempre precisa de chave, diga a
+flag o que disser. O que existe é o ajuste `Require API key` do próprio gateway,
+ligado num volume novo. Deixe-o ligado: com ele desligado, o chat foi atendido sem
+chave no loopback do próprio gateway.
+
+No OmniRoute a variável vale, a não ser que a mesma flag tenha sido gravada no banco
+do gateway, que vence a variável. No 3.8.56, com `REQUIRE_API_KEY=false`, o chat foi
+atendido a um container vizinho sem chave nenhuma, e com chave inválida, enquanto o
+`/v1/models`, com o login do gateway ligado, que é como ele sobe, continuou
+respondendo `401`. O proxy apresenta a chave dele de qualquer jeito, mas todo outro
+container da rede compartilhada também alcança esse gateway: faça-o exigir a chave.
+O como e as duas medições estão nas páginas Remote Access
+do [9RTKSync](https://github.com/pathbit/9RTKSync/blob/main/docs/wiki/Remote-Access.md)
+e do [OmniRTKSync](https://github.com/pathbit/OmniRTKSync/blob/main/docs/wiki/Remote-Access.md).
 
 **5.4 Chave rotacionada não chega ao proxy sozinha.** O script pula credencial
 existente pelo nome (`= credencial 'gateway-cred-omniroute' já existe`). Troque a

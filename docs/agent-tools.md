@@ -46,7 +46,7 @@ Se preferir outro gerenciador, instale [pnpm](https://pnpm.io/installation) ou [
 ### pnpm
 
 ```console
-pnpm dlx @pathbit/agentdevkit@0.0.42 --version
+pnpm dlx @pathbit/agentdevkit@0.0.45 --version
 pnpm dlx @pathbit/agentmodelkit@0.0.3 --version
 ```
 
@@ -64,7 +64,7 @@ Uma versão recém-publicada pode estar em quarentena no Yarn. Nesse intervalo, 
 Use o arquivo `.tgz` de uma release específica. Com Git instalado, também é possível testar o código em desenvolvimento da branch `main`. O npm 12 ou posterior precisa de `--allow-remote=root` para o arquivo remoto e de `--allow-git=root` para a origem Git. No npm 11 ou anterior, omita essas opções. [Opções de origem do npm](https://docs.npmjs.com/cli/v12/commands/npm-install/#allow-remote)
 
 ```console
-npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.0.42/agentdevkit-0.0.42.tgz --version
+npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.0.45/agentdevkit-0.0.45.tgz --version
 npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
 
 npx --yes --ignore-scripts --allow-git=root "git+https://github.com/pathbit/AgentDevKit.git#main" --version

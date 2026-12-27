@@ -12,8 +12,9 @@ Regra de validação, nesta ordem:
 4. Qualquer outra combinação é inválida.
 
 O hash de recuperação vem de DASHBOARD_RECOVERY_HASH. Quando a variável não é
-definida, um hash aleatório é gerado no primeiro boot, gravado em disco com
-permissão 0600 e registrado uma única vez no log — é lá que o operador vai buscá-lo.
+definida, um hash aleatório é gerado no primeiro boot e gravado em disco com
+permissão 0600. O valor nunca vai para o log: o log diz só onde o arquivo está, e
+é no arquivo que o operador vai buscá-lo.
 
 Todas as comparações usam hmac.compare_digest para não vazar informação por tempo
 de resposta.
@@ -153,11 +154,9 @@ def read_db_credentials(prefs_path: str) -> Optional[Tuple[str, str]]:
 
 def write_db_credentials(prefs_path: str, user: str, password: str) -> bool:
     """Grava usuario e hash da senha no SQLite do painel."""
-    from .prefs import set_preference
+    from .prefs import set_preferences
 
-    ok_user = set_preference(prefs_path, AUTH_USER_KEY, user)
-    ok_pass = set_preference(prefs_path, AUTH_PASSWORD_KEY, hash_password(password))
-    return bool(ok_user and ok_pass)
+    return set_preferences(prefs_path, {AUTH_USER_KEY: user, AUTH_PASSWORD_KEY: hash_password(password)})
 
 
 def resolve_recovery_hash(recovery_file: str) -> str:
@@ -202,6 +201,16 @@ def ensure_recovery_hash(recovery_file: str) -> Tuple[str, bool]:
     return generated, True
 
 
+def is_recovery_credential(user: str, password: str, recovery_hash: str) -> bool:
+    """A credencial de recuperação: `admin` com o hash de recuperação como senha."""
+    return bool(
+        recovery_hash
+        and password
+        and constant_time_equals(user, RECOVERY_USER)
+        and constant_time_equals(password, recovery_hash)
+    )
+
+
 def verify_credentials(
     user: str,
     password: str,
@@ -216,20 +225,22 @@ def verify_credentials(
         return False
 
     # 3. Saída de emergência: admin + hash de recuperação entra sempre.
-    if recovery_hash and constant_time_equals(user, RECOVERY_USER):
-        if constant_time_equals(password, recovery_hash):
-            return True
+    if is_recovery_credential(user, password, recovery_hash):
+        return True
 
     if stored is not None:
         # 1. Já houve troca de senha: só as credenciais salvas valem.
         # password_matches entende tanto o hash PBKDF2 gravado no SQLite quanto
         # o texto puro herdado do arquivo antigo.
         stored_user, stored_password = stored
-        return constant_time_equals(user, stored_user) and password_matches(
-            stored_password, password
-        )
+        # As duas metades são sempre calculadas. Com um `and` direto, o usuário
+        # errado pulava a derivação da senha e a resposta voltava dezenas de
+        # vezes mais rápido: o tempo dizia se o nome de usuário existe.
+        usuario_confere = constant_time_equals(user, stored_user)
+        senha_confere = password_matches(stored_password, password)
+        return usuario_confere and senha_confere
 
     # 2. Primeiro acesso: valem as credenciais de fábrica.
-    return constant_time_equals(user, factory_user) and constant_time_equals(
-        password, factory_password
-    )
+    usuario_confere = constant_time_equals(user, factory_user)
+    senha_confere = constant_time_equals(password, factory_password)
+    return usuario_confere and senha_confere
