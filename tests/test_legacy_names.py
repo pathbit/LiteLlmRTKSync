@@ -9,8 +9,7 @@ import json
 import os
 import pathlib
 import re
-import unittest
-from unittest import mock
+from unittest import TestCase, main, mock
 from urllib.parse import urlencode
 
 from test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, basic, module, web
@@ -199,7 +198,7 @@ class TestOldLoginFailureLines(_Dashboard):
         self.assertEqual(module("legacy").LOGIN_FAILURE_LINES, LOGIN_LINES)
 
 
-class TestOldSpellingsOutsideThePages(unittest.TestCase):
+class TestOldSpellingsOutsideThePages(TestCase):
     def test_old_log_tags_still_classify(self):
         owners = [module(name) for name in ("daemon", "cli", "gateway")
                   if (ROOT / "src" / web.__package__ / f"{name}.py").is_file()]
@@ -219,4 +218,4 @@ class TestOldSpellingsOutsideThePages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    main()

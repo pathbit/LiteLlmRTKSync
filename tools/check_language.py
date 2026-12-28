@@ -1295,7 +1295,8 @@ def main():
         sys.stderr.write("check-language: %s\n" % problem)
         return 2
     except BrokenPipeError:
-        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
         return 1
 
 
