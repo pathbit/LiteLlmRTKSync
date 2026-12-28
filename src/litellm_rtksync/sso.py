@@ -1,9 +1,9 @@
-"""Federated sign-in to the dashboard: OIDC and SAML2, ONE provider at a time.
+"""Federated sign-in to the dashboard: OIDC and SAML2, separately or together.
 
 The dashboard still has its usual door — local username and password, plus the
-recovery credential. SSO is one MORE door, never the only one: if the identity
-provider goes down, whoever has the local password gets in just the same, and
-`SSO_DISABLED=1` turns it all off without touching the database.
+recovery credential. SSO is one MORE door. While local login is on, a dead
+identity provider locks nobody out; with it off, `SSO_DISABLED=1` brings the form
+back, turning SSO off without touching the database.
 
 Three drawers, separated by sensitivity:
 

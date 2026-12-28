@@ -879,8 +879,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         """A SINGLE message for every failure of the federated flow.
 
         Telling "state swapped" from "email not on the list" tells the attacker at
-        which point of the flow they stopped. The local form comes along: whoever has a
-        password gets in even with the provider refusing.
+        which point of the flow they stopped. The local form, while local login is on,
+        comes along: whoever has a password gets in even with the provider refusing.
 
         The state cookie is single-use: once the return is refused, it goes too, so
         that a second attempt with the same `state` finds nothing to compare with.
