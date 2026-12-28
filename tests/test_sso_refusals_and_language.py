@@ -15,6 +15,7 @@ import tempfile
 import threading
 import types
 import unittest
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
@@ -22,6 +23,7 @@ from unittest import mock
 from litellm_rtksync import protection, session, sso
 from litellm_rtksync.config import Settings
 from litellm_rtksync.i18n import LANGUAGES, translate
+from litellm_rtksync.logs import get_logger
 from litellm_rtksync.resources import SSO_TEST_SCRIPT
 from litellm_rtksync.render import esc, render_sso_modal
 from litellm_rtksync.web import DashboardHandler, start_web
@@ -314,6 +316,35 @@ class ConnectionTestLanguage(_Dashboard):
                     self.assertIn(f"getAttribute('data-{name}')", SSO_TEST_SCRIPT)
         for word in ("Testando", "Falha", "Erro"):
             self.assertNotIn(word, SSO_TEST_SCRIPT)
+
+
+class IssuerThatDoesNotResolve(_Dashboard):
+    def test_the_start_route_logs_why_it_refused(self):
+        self.assertTrue(sso.save_config(self.prefs, {
+            "enabled": "oidc",
+            "base_url": self.base_url,
+            "issuer": "https://idp.invalid",
+            "client_id": "dashboard",
+            "allowed_domains": "example.test",
+        }))
+        sso.forget_discoveries()
+        self.addCleanup(sso.forget_discoveries)
+        unresolved = urllib.error.URLError("Name or service not known")
+        with mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": "placeholder"}), \
+                mock.patch.object(sso, "_http_request", side_effect=unresolved), \
+                self.assertLogs(get_logger(), "WARNING") as logged:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
+            try:
+                connection.request("GET", "/sso/oidc/start")
+                answer = connection.getresponse()
+                page = answer.read().decode("utf-8")
+            finally:
+                connection.close()
+        self.assertEqual(answer.status, 200)
+        self.assertIn('name="password"', page)
+        refusals = [line for line in logged.output if "[SSO] flow refused" in line]
+        self.assertEqual(len(refusals), 1, logged.output)
+        self.assertIn("discovery", refusals[0])
 
 
 if __name__ == "__main__":
