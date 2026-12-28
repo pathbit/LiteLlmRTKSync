@@ -15,7 +15,7 @@ provider's policy we cannot verify.
 `rpm_limit=60`. The key is created, the API returns it, the UI shows 600. Every request is
 measured against 60.
 
-**Why it matters.** The most restrictive ceiling on the path always wins, which is correct. What
+**Why it matters.** The most restrictive cap on the path always wins, which is correct. What
 is missing is any signal that the two numbers disagree. Whoever configured the key believes they
 provisioned 600, and the difference only surfaces as unexplained throttling — at which point the
 record and the behaviour say different things and nobody knows which to trust.

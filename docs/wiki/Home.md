@@ -2,7 +2,7 @@
 
 **LiteLLM Universal Token & Connection Synchronizer** — the read-only health guardian for
 [LiteLLM](https://github.com/BerriAI/litellm) proxies. It reports virtual keys about to expire,
-provider keys the catalogue still trusts but the provider has revoked, and rate-limit ceilings
+provider keys the catalogue still trusts but the provider has revoked, and rate-limit caps
 that contradict each other.
 
 The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmRTKSync/tree/main/docs/wiki) in the main repository. Open a pull request there to update the guides. GitHub Actions republishes them when changes reach `main` after the Wiki has been initialized.
@@ -14,10 +14,10 @@ The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmR
 | Page | What it covers |
 | :--- | :--- |
 | [Installation](Installation.md) | Docker Compose and local virtual environment |
-| [Docker Deployment](Docker-Deployment.md) | Docker run, Compose, Headroom, Caveman, Tunnel, Tailscale |
-| [Configuration](Configuration.md) | Every environment variable — the full headless contract |
+| [Docker Deployment](Docker-Deployment.md) | Docker run, Compose, Headroom, Tunnel, Tailscale |
+| [Configuration](Configuration.md) | Every environment variable |
 | [Gateway Variants](Gateway-Variants.md) | Which LiteLLM deployments and Rust gateways work, and what to set for each |
-| [Dashboard](Dashboard.md) | The server-rendered panel, language switcher, findings |
+| [Dashboard](Dashboard.md) | The server-rendered dashboard, language switcher, findings |
 | [Authentication](Authentication.md) | Credentials, headless mode, break-glass recovery |
 | [Single Sign-On](Single-Sign-On.md) | OpenID Connect and SAML 2.0 for the dashboard |
 | [Logging](Logging.md) | Persistent file log, rotation, 30-day retention |
@@ -68,7 +68,7 @@ writing to the table would skip the invariants the proxy enforces.
 
 ## The sibling projects
 
-| Project | Gateway | Panel port (host) |
+| Project | Gateway | Dashboard port (host) |
 | :--- | :--- | :--- |
 | [9RTKSync](https://github.com/pathbit/9RTKSync) | [9Router](https://github.com/decolua/9router) | `9091` |
 | [OmniRTKSync](https://github.com/pathbit/OmniRTKSync) | [OmniRoute](https://github.com/cheaper-inference/OmniRoute) | `9092` |
@@ -79,12 +79,6 @@ three can run side by side. They share the dashboard, logging, authentication an
 contract; the data layer and what each one checks are what differ.
 
 ---
-
-## Signing in to the dashboard
-
-**http://localhost:9093**, user `admin` (or `DASHBOARD_USER`). There is no factory
-password: set `DASHBOARD_PASSWORD` in `.env`, or sign in with the recovery credential generated on
-first boot. See [Authentication](Authentication.md).
 
 ## License
 

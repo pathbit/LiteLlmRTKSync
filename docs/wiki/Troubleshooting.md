@@ -16,14 +16,14 @@ healthcheck:
   disable: true
 ```
 
-**With the dashboard enabled.** Then `/healthz` is answering `LITELLM_UNREACHABLE`: the panel is
+**With the dashboard enabled.** Then `/healthz` is answering `LITELLM_UNREACHABLE`: the dashboard is
 up and the proxy could not be read. See the next entry.
 
 ---
 
 ## `/healthz` answers `LITELLM_UNREACHABLE`
 
-The panel is running and answers 503. The answer is cached for up to 30 s and dropped at the end
+The dashboard is running and answers 503. The answer is cached for up to 30 s and dropped at the end
 of every cycle, so it never outlives what the cycle has just read. It has two causes.
 
 **The proxy answered, but the most recent read of `/key/list` or `/team/list` failed**: master key
@@ -97,7 +97,7 @@ each section degrades on its own, so the key and team checks keep working.
 
 Read the message: it names both values and which one applies. The most common surprise is that
 **a key *below* its team is never reported** — that is a deliberate tightening. Only a value
-*above* the applicable ceiling is a finding.
+*above* the applicable cap is a finding.
 
 The second most common: `0` is a **limit of zero**, not "no limit". A key or a team that declares
 `0` in a limit field is reported, because the gateway refuses every request of that key.
@@ -114,7 +114,7 @@ report without the gate, ignore the exit code: `litellmrtksync --status || true`
 
 ---
 
-## `[ERRO] Configuração inválida: SYNC_INTERVAL='<valor>' ...`
+## `[ERROR] Configuração inválida: SYNC_INTERVAL='<valor>' ...`
 
 `SYNC_INTERVAL` is zero, negative or not an integer. The process stops at start with exit `2`, in
 any mode. Set it to a whole number of seconds greater than zero; `--interval` follows the same
@@ -125,10 +125,10 @@ with a line break, common when a secret is mounted from a file. Remove it from t
 
 ---
 
-## The panel refuses to change the password
+## The dashboard refuses to change the password
 
 `DASHBOARD_PASSWORD` is set in the environment, which makes the environment the source of truth.
-The panel says so explicitly rather than accepting a change it would lose on the next recreate.
+The dashboard says so explicitly rather than accepting a change it would lose on the next recreate.
 Change the variable and recreate the container:
 
 ```bash
@@ -139,7 +139,7 @@ See [Authentication](Authentication.md).
 
 ---
 
-## I lost the panel password
+## I lost the dashboard password
 
 The **recovery credential** stays valid after a normal password is set, precisely for this:
 
@@ -156,9 +156,9 @@ line at startup names the file.
 
 ## The stored password disappeared after recreating the container
 
-`DATA_DIR` is pointing somewhere outside the volume. Everything the panel stores — preferences,
+`DATA_DIR` is pointing somewhere outside the volume. Everything the dashboard stores — preferences,
 the hashed password, the recovery file — lives there. The directory is created at startup if it
-does not exist, which means a typo produces a working panel that forgets everything on restart,
+does not exist, which means a typo produces a working dashboard that forgets everything on restart,
 rather than an error.
 
 Check that the path in `DATA_DIR` is the one the volume mounts.
@@ -180,6 +180,5 @@ Expiry watching and limit coherence keep working — neither needs the internet.
 
 ## A log line I need is missing
 
-Check `LOG_LEVEL`. The level of each line follows its prefix: `[FALHA]` is `ERROR`, `[AVISO]` is
-`WARNING`, `[INFO]` is `INFO`. Setting `LOG_LEVEL=WARNING` keeps failures and warnings and drops
-the rest.
+Check `LOG_LEVEL`. A `[FAILURE]` line is written at `ERROR`; setting `LOG_LEVEL=WARNING` keeps
+failures and warnings and drops the rest.

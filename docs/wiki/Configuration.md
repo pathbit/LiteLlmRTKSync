@@ -1,12 +1,8 @@
 # Configuration
 
 Everything is configured by environment variable. There is no configuration file to mount and no
-interactive setup step — the container is fully headless, and the panel is a view over that
+interactive setup step — the container is fully headless, and the dashboard is a view over that
 configuration, never a second source of truth for it.
-
-A regression test compares this contract against what the code actually reads: a variable added
-to the code and not to [`.env.example`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/.env.example)
-fails the build.
 
 ---
 
@@ -26,7 +22,7 @@ an example file, never in a compose default, never in a log line.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `SYNC_INTERVAL` | `300` | Seconds between cycles: an integer greater than zero. Zero, a negative number or text stops the start with `[ERRO] Configuração inválida: SYNC_INTERVAL='<valor>' ...` and exit `2`. A cycle stops reading after `SYNC_INTERVAL` seconds (never less than 300), and a response over 32 MiB is refused |
+| `SYNC_INTERVAL` | `300` | Seconds between cycles: an integer greater than zero. Zero, a negative number or text stops the start with `[ERROR] Configuração inválida: SYNC_INTERVAL='<valor>' ...` and exit `2`. A cycle stops reading after `SYNC_INTERVAL` seconds (never less than 300), and a response over 32 MiB is refused |
 | `REFRESH_MARGIN` | `900` | How far ahead a virtual key starts being reported as expiring |
 | `CRON_ENABLED` | `1` | Internal scheduler (`1`/`0`) |
 | `CRON_INTERVAL` | inherits `SYNC_INTERVAL` | Scheduler interval, when it should differ from the cycle |
@@ -37,7 +33,7 @@ to issue a replacement.
 
 ---
 
-## 3. Platform ceiling
+## 3. Platform cap
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
@@ -46,22 +42,22 @@ to issue a replacement.
 | `PLATFORM_MAX_BUDGET` | *(empty)* | Platform-wide budget |
 
 No team and no key may declare above these. LiteLLM accepts the incoherent configuration without
-complaint, so this is where the ceiling is declared. Empty means *no cap declared* — reported as
+complaint, so this is where the cap is declared. Empty means *no cap declared* — reported as
 a choice, not as an error. See [Rate Limit Coherence](Rate-Limit-Coherence.md).
 
 ---
 
-## 4. Panel
+## 4. Dashboard
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `ENABLE_WEB_DASHBOARD` | `1` | Serve the dashboard (`1`/`0`) |
 | `WEB_HOST` | `0.0.0.0` | Binding interface |
 | `WEB_PORT` | `9090` | HTTP port inside the container |
-| `ALLOWED_HOSTS` | *(empty)* | Extra names the panel answers to, comma separated (`*` accepts any). IP addresses, names without a dot and the single sign-on public address are always accepted; any other `Host` receives `421`. |
-| `TRUSTED_PROXIES` | *(empty)* | Reverse proxies whose `X-Forwarded-For` is believed, as addresses or networks (`172.18.0.0/16`), so the attempt ceiling counts the visitor and not the proxy. |
-| `DASHBOARD_USER` | `admin` | Panel user |
-| `DASHBOARD_PASSWORD` | *(empty)* | Panel password. Empty means the recovery credential is used for the first sign-in |
+| `ALLOWED_HOSTS` | *(empty)* | Extra names the dashboard answers to, comma separated (`*` accepts any). IP addresses, names without a dot and the single sign-on public address are always accepted; any other `Host` receives `421`. |
+| `TRUSTED_PROXIES` | *(empty)* | Reverse proxies whose `X-Forwarded-For` is believed, as addresses or networks (`172.18.0.0/16`), so the attempt cap counts the visitor and not the proxy. |
+| `DASHBOARD_USER` | `admin` | Dashboard user |
+| `DASHBOARD_PASSWORD` | *(empty)* | Dashboard password. Empty means the recovery credential is used for the first sign-in |
 | `DASHBOARD_RECOVERY_HASH` | auto | Break-glass credential (user `admin`); generated on first boot when omitted |
 | `OIDC_CLIENT_SECRET` | *(empty)* | OIDC client secret for [Single Sign-On](Single-Sign-On.md). When set, it overrides the value stored from the settings screen |
 | `SSO_DISABLED` | `0` | `1` turns single sign-on off and brings the local form back |
@@ -82,7 +78,7 @@ publication — keep it on `127.0.0.1` unless you have a reason not to.
 
 ### When the password comes from the environment
 
-Setting `DASHBOARD_PASSWORD` makes the environment the source of truth. The panel then **refuses**
+Setting `DASHBOARD_PASSWORD` makes the environment the source of truth. The dashboard then **refuses**
 a password change on screen and says so, instead of accepting it and losing it on the next
 restart. Change it in the environment and recreate the container.
 

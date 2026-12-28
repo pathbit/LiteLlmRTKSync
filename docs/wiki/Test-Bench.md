@@ -1,7 +1,7 @@
 # Test Bench
 
 A fresh LiteLLM proxy has nothing worth looking at. No key carries an expiry, no model carries a
-readable credential, no team sits above a ceiling. Open the dashboard against it and every
+readable credential, no team sits above a cap. Open the dashboard against it and every
 interesting cell is honest and empty:
 
 ```
@@ -13,30 +13,30 @@ Status       Not checked
 None of that is a dashboard defect. It is the absence of data on the other side — and it makes
 the synchronizer impossible to exercise, because there is nothing for it to find.
 
-`tools/popula_bancada.py` creates the other side.
+`tools/seed_test_bench.py` creates the other side.
 
 ## What it builds
 
 | Object | Name | Why it exists |
 | :--- | :--- | :--- |
-| Team | `bancada-time-estrito` | rpm 60 / tpm 20 000 / budget 5 — sits under the platform ceiling |
-| Team | `bancada-time-folgado` | rpm 300 / tpm 400 000 / budget 250 — **above** it, in all three fields |
-| Key | `bancada-chave-ativa` | 30 days of validity → `Active` |
-| Key | `bancada-chave-renovando` | 14 minutes against a 15-minute margin → `Expiring` |
-| Key | `bancada-chave-vencida` | one second of validity → `Expired`, and still registered |
-| Key | `bancada-chave-incoerente` | rpm 600 inside a team capped at 60 → a limit finding |
-| Key | `bancada-chave-bloqueada` | created blocked → `Blocked` |
-| Credential | `bancada-cred-<provider>` | named credential, value read from the environment |
-| Model | `bancada-<provider>-<model>` | real provider, bound to the named credential |
+| Team | `bench-team-strict` | rpm 60 / tpm 20 000 / budget 5 — sits under the platform cap |
+| Team | `bench-team-relaxed` | rpm 300 / tpm 400 000 / budget 250 — **above** it, in all three fields |
+| Key | `bench-key-active` | 30 days of validity → `Active` |
+| Key | `bench-key-renewing` | 14 minutes against a 15-minute margin → `Expiring` |
+| Key | `bench-key-expired` | one second of validity → `Expired`, and still registered |
+| Key | `bench-key-incoherent` | rpm 600 inside a team capped at 60 → a limit finding |
+| Key | `bench-key-blocked` | created blocked → `Blocked` |
+| Credential | `bench-cred-<provider>` | named credential, value read from the environment |
+| Model | `bench-<provider>-<model>` | real provider, bound to the named credential |
 
-Every object carries the `bancada-` prefix. That prefix is the contract with `--limpar`: nothing
-without it is ever deleted, and nothing with it is assumed to belong to somebody else.
+Every object carries the `bench-` prefix. That prefix is the contract with `--cleanup`: it deletes
+`bench-` objects, and the `bancada-` ones of version 1.1.0 and earlier, and nothing else.
 
 ## Running it
 
 ```bash
 docker compose -f docker-compose.example.yml --env-file .env up -d
-python3 tools/popula_bancada.py
+python3 tools/seed_test_bench.py
 docker compose -f docker-compose.example.yml --env-file .env restart litellmrtk-sync
 ```
 
@@ -47,10 +47,10 @@ they had before the bench existed.
 | Flag | Effect |
 | :--- | :--- |
 | *(none)* | creates whatever is missing; running twice creates nothing the second time |
-| `--conferir` | prints the current state and writes nothing |
-| `--limpar` | deletes everything with the `bancada-` prefix, and only that |
-| `--aposentar-demo` | also removes the hand-made demo objects the bench supersedes, named one by one |
-| `--referencia-ambiente` | stores the credential as `os.environ/NAME` — see the limitation below |
+| `--check` | prints the current state and writes nothing |
+| `--cleanup` | deletes the bench's objects (`bench-` and `bancada-` prefixes), and only those |
+| `--retire-demo` | also removes the hand-made demo objects the bench supersedes, named one by one |
+| `--env-reference` | stores the credential as `os.environ/NAME` — see the limitation below |
 | `--url` | the proxy address, when it is not `http://127.0.0.1:8083` |
 
 ## Where the secrets come from
@@ -73,11 +73,10 @@ does not arrive at all. Neither the secret nor an `os.environ/NAME` reference su
 Two consequences:
 
 * a model with a perfectly valid inline key reads, from the API, exactly like a model with no
-  credential at all. The dashboard used to call that **"None declared"**, which sent operators
-  looking for configuration that was already there. It now says **"Not exposed by the gateway"** —
-  the honest statement of what happened;
+  credential at all. The dashboard says **"Not exposed by the gateway"**, the honest statement of
+  what happened;
 * the credential cannot be validated from the record, because the record has no credential. The
-  verdict now comes from `GET /health` on the proxy itself, which makes a real call to each
+  verdict comes from `GET /health` on the proxy itself, which makes a real call to each
   provider with the key it actually holds. `Accepted`, `Rejected`, `Rate limited` and `Unreachable`
   on the model table are that answer, translated. It runs under `CREDENTIAL_CHECK_ENABLED`, and it
   costs one real provider call per model per cycle.
@@ -101,18 +100,18 @@ So the two goals are mutually exclusive in LiteLLM 1.100.1:
 | Named credential holding the value | yes | yes — `Named credential` |
 | Named credential holding `os.environ/NAME` | **no** | yes |
 
-The bench takes the middle row by default. `--referencia-ambiente` takes the bottom one, and exists
+The bench takes the middle row by default. `--env-reference` takes the bottom one, and exists
 for the day upstream fixes it.
 
 ## Transient states
 
-`bancada-chave-renovando` is born one minute inside the current renewal window, so it reads
+`bench-key-renewing` is born one minute inside the current renewal window, so it reads
 `Expiring` until the window closes and `Expired` after that. That is the point — the state is real,
 not simulated. It is also the only cell of the bench that decays on its own, so it is the only object
 the script re-evaluates instead of skipping by alias:
 
 ```bash
-python3 tools/popula_bancada.py      # rearms the key if it left the renewal window
+python3 tools/seed_test_bench.py      # rearms the key if it left the renewal window
 ```
 
 The key carries `"ephemeral": True` in its design. On every run the script reads the live `expires`
@@ -126,32 +125,16 @@ is honoured rather than silently replaced by the 900s default.
 Every other object is skipped while its alias exists, so a second run still writes nothing:
 
 ```
-= time 'bancada-time-estrito' já existe
-= chave 'bancada-chave-ativa' já existe
+= time 'bench-team-strict' já existe
+= chave 'bench-key-active' já existe
 ```
 
 Without this, idempotency by alias would skip the expired key forever and the screen would lose the
 `Expiring` state permanently — the one state the renewal margin exists to show.
 
-## The team column shows an alias, and where it comes from
-
-`/key/list` serializes `team_alias` and returns it **null every time** — measured against the live
-proxy, including with `include_team_keys=true`. The only route that carries the readable name is
-`/team/list`.
-
-So the dashboard joins the two: `collect_dashboard_state` builds a `{team_id: team_alias}` map from
-`/team/list` and hands it to the keys table. Before that join the screen contradicted itself — the
-limit finding said `bancada-time-estrito` while the table beside it showed
-`da2aa25d-5461-4dbe-b6d4-285d29802894`, the same team under two names.
-
-The UUID is not thrown away: it stays in the cell's `title`, so an operator matching the screen
-against the API still has it. A key whose team is missing from `/team/list` falls back to showing the
-id, and a proxy version without the route degrades to the same fallback rather than taking the page
-down.
-
 ## Exercising the limit detector
 
-The team-versus-platform comparison is skipped entirely while the platform ceilings are empty. Set
+The team-versus-platform comparison is skipped entirely while the platform caps are empty. Set
 them in the `.env` and recreate the synchronizer:
 
 ```
@@ -160,7 +143,7 @@ PLATFORM_TPM_LIMIT=200000
 PLATFORM_MAX_BUDGET=100
 ```
 
-`bancada-time-folgado` then exceeds all three, and `bancada-chave-incoerente` exceeds its own team
+`bench-team-relaxed` then exceeds all three, and `bench-key-incoherent` exceeds its own team
 on two more — six findings where an empty proxy produces none. See
 [Rate Limit Coherence](Rate-Limit-Coherence.md) for the rule itself.
 

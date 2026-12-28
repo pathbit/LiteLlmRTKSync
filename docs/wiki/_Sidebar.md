@@ -19,6 +19,16 @@
 - [Troubleshooting](Troubleshooting.md)
 - [Upstream Fixes](Upstream-Fixes.md)
 
+### Português (Brasil)
+
+- [Implantação com Docker](Docker-Deployment-pt-BR.md)
+- [Variantes de gateway](Gateway-Variants-pt-BR.md)
+- [Entrada federada (SSO)](Single-Sign-On-pt-BR.md)
+- [Licenciamento e capacidade](Licensing-And-Capacity-pt-BR.md)
+- [Acesso remoto](Remote-Access-pt-BR.md)
+- [Testar a saída de rede](Egress-Testing-pt-BR.md)
+- [Encadear gateways](Chaining-Gateways-pt-BR.md)
+
 ---
 
 Edited in [`docs/wiki/`](https://github.com/pathbit/LiteLlmRTKSync/tree/main/docs/wiki)
