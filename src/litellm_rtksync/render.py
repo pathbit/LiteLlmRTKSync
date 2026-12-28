@@ -1,28 +1,28 @@
-"""Renderização server-side do dashboard.
+"""Server-side rendering of the dashboard.
 
-Todo o HTML é montado aqui, no servidor, com os dados já embutidos. O navegador
-nunca consulta o gateway: ele recebe a página pronta. Isso mantém a credencial
-inteiramente do lado do servidor e faz o painel funcionar mesmo com JavaScript
-desabilitado — o jQuery serve só para conforto.
+All the HTML is built here, on the server, with the data already embedded. The
+browser never queries the gateway: it receives the finished page. That keeps the
+credential entirely on the server side and makes the dashboard work even with
+JavaScript disabled — jQuery is only there for comfort.
 
-A casca é a mesma dos projetos irmãos, de propósito: cabeçalho, cartões de
-métrica, seletor de idioma, modais e rodapé são idênticos, e o que muda são os
-tokens de cor e o CONTEÚDO das tabelas de domínio.
+The shell is the same as in the sibling projects, on purpose: header, metric
+cards, language selector, modals and footer are identical, and what changes are
+the color tokens and the CONTENT of the domain tables.
 
-Os seis cartões existem nos três painéis, sempre, e nesta ordem: conexão com o
-gateway, agendador, conexões monitoradas, chaves virtuais, modelos cadastrados
-e combos de resiliência. Quando um gateway não tem o conceito, o cartão aparece
-com o estado vazio explicando por quê — nunca some da tela. Assimetria entre os
-três é pior que um cartão vazio: quem abre as três telas lado a lado precisa
-encontrar as mesmas peças no mesmo lugar.
+The six cards exist in all three dashboards, always, and in this order: gateway
+connection, scheduler, monitored connections, virtual keys, registered models
+and resilience combos. When a gateway does not have the concept, the card
+appears with the empty state explaining why — it never vanishes from the screen.
+Asymmetry among the three is worse than an empty card: whoever opens the three
+screens side by side needs to find the same parts in the same place.
 
-Todo grid pagina de dez em dez, por `paginacao.py`: o catálogo de um gateway
-chega a centenas de modelos, e despejá-los de uma vez faz a tela rolar por
-minutos. O contador do cabeçalho do cartão continua mostrando o TOTAL — a
-paginação muda o que se vê, não o que existe.
+Every grid paginates ten at a time, through `pagination.py`: a gateway catalog
+reaches hundreds of models, and dumping them all at once makes the screen scroll
+for minutes. The counter in the card header keeps showing the TOTAL — pagination
+changes what is seen, not what exists.
 
-Ícones: Bootstrap Icons e flag-icons (fontes/CSS de ícones), nunca emoji.
-Idioma padrão: inglês, com português e espanhol no seletor de bandeiras.
+Icons: Bootstrap Icons and flag-icons (icon fonts/CSS), never emoji.
+Default language: English, with Portuguese and Spanish in the flag selector.
 """
 
 import html
@@ -30,41 +30,41 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, normalize_language, translate
-from .identidade import (
-    COR_DO_FAVICON,
-    GLIFO_DO_FAVICON,
-    ICONE_DO_PRODUTO,
-    NOME_DO_GATEWAY,
-    NOME_DO_PRODUTO,
-    PALETA,
+from .identity import (
+    FAVICON_COLOR,
+    FAVICON_GLYPH,
+    PRODUCT_ICON,
+    GATEWAY_NAME,
+    PRODUCT_NAME,
+    PALETTE,
 )
-from .paginacao import POR_PAGINA, recortar, render_paginacao
-from .recursos import (
+from .pagination import PER_PAGE, slice_page, render_pagination
+from .resources import (
     BOOTSTRAP_CSS,
     BOOTSTRAP_ICONS,
     BOOTSTRAP_JS,
     FLAG_ICONS,
     JQUERY_JS,
-    SCRIPT_DE_IDIOMA,
-    SCRIPT_DO_DESAFIO,
-    SCRIPT_DO_PAINEL,
-    SCRIPT_DOS_TESTES_DE_SSO,
-    folha_do_cdn,
-    script_do_cdn,
-    script_na_pagina,
+    LANGUAGE_SCRIPT,
+    CHALLENGE_SCRIPT,
+    DASHBOARD_SCRIPT,
+    SSO_TEST_SCRIPT,
+    cdn_stylesheet,
+    cdn_script,
+    inline_script,
 )
 
-# Icone da aba, embutido como data URI: /favicon.ico responde 401 atras do
-# Basic Auth, entao um arquivo servido deixaria a aba sem icone ate o
-# operador autenticar -- e a pagina de erro nunca teria icone nenhum.
+# Tab icon, embedded as a data URI: /favicon.ico answers 401 behind Basic Auth,
+# so a served file would leave the tab with no icon until the operator
+# authenticated -- and the error page would never have any icon.
 FAVICON = (
     "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'>"
-    f"<rect width='32' height='32' rx='7' fill='{COR_DO_FAVICON}'/>"
+    f"<rect width='32' height='32' rx='7' fill='{FAVICON_COLOR}'/>"
     "<g transform='translate(6 6) scale(1.25)' fill='%23ffffff'>"
-    f"{GLIFO_DO_FAVICON}</g></svg>"
+    f"{FAVICON_GLYPH}</g></svg>"
 )
 
-# Tipografia: Google Fonts, com pilha de sistema como reserva se o CDN cair.
+# Typography: Google Fonts, with a system stack as fallback if the CDN goes down.
 GOOGLE_FONTS = (
     "https://fonts.googleapis.com/css2?"
     "family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
@@ -72,55 +72,55 @@ GOOGLE_FONTS = (
 FONT_STACK = "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 MONO_STACK = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace"
 
-# Papéis cromáticos na ordem em que o `:root` os declara, e o que cada um pinta.
-# Os VALORES vêm de identidade.py; a ORDEM e a explicação são comuns aos três
-# painéis — é nisto que a casca ser a mesma consiste.
-PAPEIS_DO_TEMA = (
-    ("--bg", "fundo da pagina"),
-    ("--surface", "cartao"),
-    ("--surface-2", "cabecalho de cartao, chip"),
-    ("--line", "borda"),
-    ("--accent", "acao primaria"),
-    ("--accent-2", "acao secundaria, realce"),
-    ("--brand-a", "marca, inicio do gradiente"),
-    ("--brand-b", "marca, fim do gradiente"),
-    ("--text-dim", "texto secundario"),
+# Color roles in the order `:root` declares them, and what each one paints.
+# The VALUES come from identity.py; the ORDER and the explanation are common to
+# all three dashboards — this is what a shared shell consists of.
+THEME_ROLES = (
+    ("--bg", "page background"),
+    ("--surface", "card"),
+    ("--surface-2", "card header, chip"),
+    ("--line", "border"),
+    ("--accent", "primary action"),
+    ("--accent-2", "secondary action, highlight"),
+    ("--brand-a", "brand, gradient start"),
+    ("--brand-b", "brand, gradient end"),
+    ("--text-dim", "secondary text"),
 )
 
-# Cor do texto: NÃO é papel cromático — vale o mesmo nos três painéis, e por
-# isso fica aqui e não na identidade.
-COR_DO_TEXTO = "#e6e8ee"
+# Text color: NOT a color role — it is the same in all three dashboards, and so
+# it stays here and not in the identity.
+TEXT_COLOR = "#e6e8ee"
 
-PAPEIS_ANTES_DO_LOGIN = (
+PRE_LOGIN_ROLES = (
     "--bg", "--surface", "--surface-2", "--line", "--accent", "--accent-2",
     "--brand-a", "--brand-b", "--text-dim"
 )
 
 
-def tokens_do_tema(recuo: str = "      ") -> str:
-    """Monta as linhas `--token: valor;` do bloco `:root` do painel."""
-    linhas = [
-        f"{recuo}{token}:{' ' * max(1, 12 - len(token))}{PALETA[token]};   /* {papel} */"
-        for token, papel in PAPEIS_DO_TEMA
+def theme_tokens(indent: str = "      ") -> str:
+    """Builds the `--token: value;` lines of the dashboard's `:root` block."""
+    lines = [
+        f"{indent}{token}:{' ' * max(1, 12 - len(token))}{PALETTE[token]};   /* {role} */"
+        for token, role in THEME_ROLES
     ]
-    linhas.append(f"{recuo}--text:      {COR_DO_TEXTO};")
-    return "\n".join(linhas)
+    lines.append(f"{indent}--text:      {TEXT_COLOR};")
+    return "\n".join(lines)
 
 
-def tokens_antes_do_login() -> str:
-    """A fatia do tema que as páginas anteriores ao login usam, em uma linha."""
-    valores = " ".join(f"{token}: {PALETA[token]};" for token in PAPEIS_ANTES_DO_LOGIN)
-    return f"{valores} --text: {COR_DO_TEXTO};"
+def pre_login_tokens() -> str:
+    """The slice of the theme that the pre-login pages use, in one line."""
+    values = " ".join(f"{token}: {PALETTE[token]};" for token in PRE_LOGIN_ROLES)
+    return f"{values} --text: {TEXT_COLOR};"
 
 
-# Estado semântico -> (classe do badge, ícone). O rótulo sai de `health.<estado>`
-# na hora de desenhar, e nunca fica guardado nesta tabela: um rótulo embutido
-# aqui ficaria preso a um idioma e nunca seria traduzido.
+# Semantic state -> (badge class, icon). The label comes from `health.<state>`
+# at draw time, and is never stored in this table: a label embedded here would
+# be stuck in one language and never translated.
 #
-# A tabela é a UNIÃO dos estados dos três gateways. Um estado que este gateway
-# nunca emite não custa nada e mantém a apresentação idêntica nos três; uma
-# tabela recortada por produto é como o mesmo estado passou a ser pintado de
-# cores diferentes em telas que deveriam ser a mesma.
+# The table is the UNION of the states of the three gateways. A state this
+# gateway never emits costs nothing and keeps the presentation identical in all
+# three; a table cut per product is how the same state came to be painted in
+# different colors on screens that should be the same.
 HEALTH_PRESENTATION = {
     "active": ("text-bg-success", "bi-check-circle-fill"),
     "valid": ("text-bg-success", "bi-check-circle-fill"),
@@ -132,7 +132,7 @@ HEALTH_PRESENTATION = {
     "no_expiration": ("text-bg-secondary", "bi-infinity"),
     "unknown_expiry": ("text-bg-warning", "bi-calendar-x"),
     "unknown": ("text-bg-secondary", "bi-question-circle-fill"),
-    # Estados vindos da validação viva da credencial.
+    # States coming from live validation of the credential.
     "invalid": ("text-bg-danger", "bi-shield-exclamation"),
     "unreachable": ("text-bg-warning", "bi-plug"),
     "not_checked": ("text-bg-secondary", "bi-dash-circle"),
@@ -141,12 +141,12 @@ HEALTH_PRESENTATION = {
 
 
 def esc(value: Any) -> str:
-    """Escapa qualquer valor para inserção segura no HTML."""
+    """Escapes any value for safe insertion into HTML."""
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
 def format_duration(seconds: Optional[int], lang: str = DEFAULT_LANGUAGE) -> str:
-    """Formata uma duração em segundos de forma legível."""
+    """Formats a duration in seconds in a readable way."""
     if seconds is None:
         return translate("duration.unlimited", lang)
     if seconds <= 0:
@@ -165,71 +165,71 @@ def format_duration(seconds: Optional[int], lang: str = DEFAULT_LANGUAGE) -> str
 
 
 def format_timestamp(value: Optional[str]) -> str:
-    """Normaliza um timestamp ISO para exibição.
+    """Normalizes an ISO timestamp for display.
 
-    Troca APENAS o "T" que separa data de hora, e não todo "T" da string. A
-    versão anterior fazia `.replace("T", " ")` no texto inteiro, o que a tornava
-    destrutiva ao ser aplicada duas vezes: a primeira passada produzia
-    "2026-09-13 19:08:48 UTC", e a segunda comia o "T" de "UTC" e escrevia
-    "19:08:48 U C" na tela. Um defeito que só aparece quando alguém formata um
-    valor já formatado -- e isso é fácil de acontecer sem ninguém notar.
+    Replaces ONLY the "T" that separates date from time, not every "T" in the
+    string. The previous version did `.replace("T", " ")` on the whole text, which
+    made it destructive when applied twice: the first pass produced
+    "2026-09-13 19:08:48 UTC", and the second ate the "T" of "UTC" and wrote
+    "19:08:48 U C" on the screen. A defect that only shows when someone formats an
+    already formatted value -- and that easily happens without anyone noticing.
     """
     if not value:
         return "—"
-    texto = str(value)
-    if texto.endswith("Z"):
-        texto = texto[:-1] + " UTC"
-    # O separador ISO é o "T" na posição 10 (AAAA-MM-DDTHH:MM:SS).
-    if len(texto) > 10 and texto[10] == "T":
-        texto = texto[:10] + " " + texto[11:]
-    return texto
+    text = str(value)
+    if text.endswith("Z"):
+        text = text[:-1] + " UTC"
+    # The ISO separator is the "T" at position 10 (YYYY-MM-DDTHH:MM:SS).
+    if len(text) > 10 and text[10] == "T":
+        text = text[:10] + " " + text[11:]
+    return text
 
 
-def format_timestamp_curto(value: Optional[str]) -> str:
-    """Data enxuta para a celula da tabela: dia/mes e hora, sem ano nem segundos.
+def format_short_timestamp(value: Optional[str], lang: str = DEFAULT_LANGUAGE) -> str:
+    """Compact date for the table cell: month, day and time, no year or seconds.
 
-    A forma completa ("2026-09-13 18:40:52 UTC") nao cabe na coluna e era
-    cortada no meio, o que deixava a informacao pior do que util. O carimbo
-    inteiro continua no modal de detalhe, a um clique da linha.
+    The full form ("2026-09-13 18:40:52 UTC") does not fit in the column and was cut
+    in half, which left the information worse than useless. The whole timestamp
+    stays in the detail modal, one click from the row.
     """
     if not value:
         return "—"
     try:
-        momento = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except (ValueError, TypeError):
         return format_timestamp(value)
-    return momento.strftime("%d/%m %H:%M")
+    return moment.strftime(translate("format.short_datetime", lang))
 
 
-def script_de_idioma() -> str:
-    """Script inline para sincronizar localStorage, sessionStorage e cookies."""
-    return f"\n  {script_na_pagina(SCRIPT_DE_IDIOMA)}"
+def language_script() -> str:
+    """Inline script to sync localStorage, sessionStorage and cookies."""
+    return f"\n  {inline_script(LANGUAGE_SCRIPT)}"
 
 
-def rodape_da_pathbit(lang: str = DEFAULT_LANGUAGE, com_seletor: bool = False) -> str:
-    """A assinatura da casa, igual nos três painéis e em TODA tela.
+def pathbit_footer(lang: str = DEFAULT_LANGUAGE, with_language_selector: bool = False) -> str:
+    """The house signature, the same in all three dashboards and on EVERY screen.
 
-    Fora do catálogo de tradução de propósito: é nome próprio e assinatura de
-    empresa, não texto de interface -- e a própria linha já mistura as duas
-    línguas, como no modelo. O ano vem do relógio: um ano escrito à mão
-    envelhece em silêncio, e ninguém revisa rodapé.
+    Outside the translation catalog on purpose: it is a proper name and company
+    signature, not interface text -- and the line itself already mixes the two
+    languages, as in the model. The year comes from the clock: a hand-written year
+    ages silently, and nobody reviews a footer.
 
-    O coração é `bi-heart-fill`, e não o emoji: o cabeçalho deste módulo fixa
-    "Bootstrap Icons, nunca emoji", e emoji muda de desenho conforme o sistema.
+    The heart is `bi-heart-fill`, not the emoji: this module's header fixes
+    "Bootstrap Icons, never emoji", and emoji change their drawing with the system.
     """
-    ano = datetime.now().year
-    if com_seletor:
+    year = datetime.now().year
+    if with_language_selector:
         lang = normalize_language(lang)
-        botoes = []
+        buttons = []
         for code, (label, flag) in LANGUAGES.items():
             active = " active" if code == lang else ""
-            botoes.append(
+            buttons.append(
                 f'<a href="?lang={esc(code)}" '
                 f'class="btn btn-outline-secondary btn-sm{active}" '
-                f'data-idioma="{esc(code)}" title="{esc(label)}">'
+                f'data-language="{esc(code)}" title="{esc(label)}">'
                 f'<span class="fi {esc(flag)} me-1"></span>{esc(label)}</a>'
             )
-        grade = "".join(botoes)
+        grade = "".join(buttons)
         return f"""
     <footer class="login-footer w-100 py-3 mt-auto" style="background: rgba(0, 0, 0, 0.45); border-top: 1px solid var(--line);">
       <div class="container-fluid px-4 d-flex flex-column flex-sm-row align-items-center justify-content-between gap-3">
@@ -241,43 +241,47 @@ def rodape_da_pathbit(lang: str = DEFAULT_LANGUAGE, com_seletor: bool = False) -
         </div>
         <div class="text-secondary small text-center text-sm-end">
           Made with <i class="bi bi-heart-fill" style="color: var(--bs-purple)" aria-hidden="true"></i>
-          by Pathbit - All rights reserved (c) {ano}
+          by Pathbit - All rights reserved (c) {year}
         </div>
       </div>
     </footer>"""
     return f"""
     <footer class="text-center text-secondary small py-3 w-100">
       Made with <i class="bi bi-heart-fill" style="color: var(--bs-purple)" aria-hidden="true"></i>
-      by Pathbit - All rights reserved (c) {ano}
+      by Pathbit - All rights reserved (c) {year}
     </footer>"""
 
 def render_notice_page(title: str, body: str, link_label: str = "",
-                       refresh_url: str = "", meta_refresh: str = "") -> bytes:
-    """Pagina autonoma para respostas fora do painel autenticado.
+                       refresh_url: str = "", meta_refresh: str = "",
+                       lang: str = DEFAULT_LANGUAGE) -> bytes:
+    """Standalone page for responses outside the authenticated dashboard.
 
-    E o que o navegador exibe quando o usuario aperta ESC no dialogo do Basic
-    Auth, entao nao pode conter nem credencial nem dica de credencial.
+    It is what the browser shows when the user presses ESC on the Basic Auth dialog,
+    so it cannot contain a credential or a credential hint.
 
-    O refresh instala um `<meta http-equiv="refresh">`, e existe para o pouso do
-    acesso federado: a volta do provedor NAO pode ser um 302 para "/", porque
-    numa cadeia de redirecionamento iniciada em outro site o navegador nao envia
-    o cookie `SameSite=Strict` no salto seguinte -- o operador cairia em
-    "/login" com uma sessao valida no bolso. Um 200 com refresh quebra a cadeia,
-    e a navegacao seguinte e de primeira parte.
+    The refresh installs a `<meta http-equiv="refresh">`, and exists for the landing
+    of federated access: the return from the provider CANNOT be a 302 to "/",
+    because in a redirect chain started on another site the browser does not send
+    the `SameSite=Strict` cookie on the next hop -- the operator would land on
+    "/login" with a valid session in their pocket. A 200 with refresh breaks the
+    chain, and the following navigation is first-party.
 
-    `refresh_url` recebe o DESTINO; `meta_refresh`, o conteudo bruto do `<meta>`
-    -- a grafia que o `web.py` de um dos irmaos ainda usa. As duas convivem ate
-    `web.py` convergir, e quem passar as duas ve `refresh_url` ganhar.
+    `refresh_url` receives the DESTINATION; `meta_refresh`, the raw content of the
+    `<meta>` -- the spelling one sibling's `web.py` still uses. Both coexist until
+    `web.py` converges, and whoever passes both sees `refresh_url` win.
+
+    `lang` is the language of `title`, `body` and `link_label`: it goes to the
+    `<html lang>` attribute, which screen readers use to pick the voice.
     """
     link = (
         f'<p><a href="/">{esc(link_label)}</a></p>' if link_label else ""
     )
-    conteudo = f"0;url={refresh_url}" if refresh_url else meta_refresh
+    content = f"0;url={refresh_url}" if refresh_url else meta_refresh
     refresh = (
-        f'<meta http-equiv="refresh" content="{esc(conteudo)}">' if conteudo else ""
+        f'<meta http-equiv="refresh" content="{esc(content)}">' if content else ""
     )
     return f"""<!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="{esc(normalize_language(lang))}" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -285,9 +289,9 @@ def render_notice_page(title: str, body: str, link_label: str = "",
   {refresh}
   <link rel="icon" href="{FAVICON}">
   <title>{esc(title)}</title>
-  {folha_do_cdn(BOOTSTRAP_CSS)}
-  {folha_do_cdn(BOOTSTRAP_ICONS)}
-  <style>body {{ background: {PALETA['--bg']}; }}</style>
+  {cdn_stylesheet(BOOTSTRAP_CSS)}
+  {cdn_stylesheet(BOOTSTRAP_ICONS)}
+  <style>body {{ background: {PALETTE['--bg']}; }}</style>
 </head>
 <body class="d-flex flex-column min-vh-100 justify-content-between">
   <div class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
@@ -305,15 +309,16 @@ def render_notice_page(title: str, body: str, link_label: str = "",
 
 
 def render_landing_page(lang: str = DEFAULT_LANGUAGE) -> bytes:
-    """Pouso do retorno do provedor de identidade: "Entrando..." e vai para "/".
+    """Landing page for the identity provider return: "Signing in..." and on to "/".
 
-    NAO e um 302. Uma cadeia de redirecionamento iniciada em outro site nao
-    carrega o cookie `SameSite=Strict` no salto seguinte, e o operador cairia na
-    tela de login com a sessao valida no bolso -- o sintoma pareceria senha
-    errada. Esta pagina e navegacao nova, e o cookie viaja nela.
+    It is NOT a 302. A redirect chain started on another site does not carry the
+    `SameSite=Strict` cookie on the next hop, and the operator would land on the
+    sign-in screen with a valid session in their pocket -- the symptom would look
+    like a wrong password. This page is a new navigation, and the cookie travels in
+    it.
 
-    O destino e SEMPRE "/": nenhum parametro da volta vira destino, ou o login
-    federado viraria um redirecionamento aberto autenticado.
+    The destination is ALWAYS "/": no parameter of the return becomes a destination,
+    or federated sign-in would become an authenticated open redirect.
     """
     lang = normalize_language(lang)
     return f"""<!DOCTYPE html>
@@ -324,10 +329,10 @@ def render_landing_page(lang: str = DEFAULT_LANGUAGE) -> bytes:
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="refresh" content="0;url=/">
   <link rel="icon" href="{FAVICON}">
-  <title>{NOME_DO_PRODUTO}</title>
-  {folha_do_cdn(BOOTSTRAP_CSS)}
-  {folha_do_cdn(BOOTSTRAP_ICONS)}
-  <style>body {{ background: {PALETA['--bg']}; color: {COR_DO_TEXTO}; }}</style>
+  <title>{PRODUCT_NAME}</title>
+  {cdn_stylesheet(BOOTSTRAP_CSS)}
+  {cdn_stylesheet(BOOTSTRAP_ICONS)}
+  <style>body {{ background: {PALETTE['--bg']}; color: {TEXT_COLOR}; }}</style>
 </head>
 <body class="d-flex flex-column min-vh-100 justify-content-between">
   <div class="flex-grow-1 d-flex align-items-center justify-content-center p-3">
@@ -340,159 +345,159 @@ def render_landing_page(lang: str = DEFAULT_LANGUAGE) -> bytes:
       </div>
     </div>
   </div>
-  {rodape_da_pathbit()}
+  {pathbit_footer()}
 </body>
 </html>""".encode("utf-8")
 
 
 def render_login_page(
     lang: str = DEFAULT_LANGUAGE,
-    erro: str = "",
-    desafio: str = "",
-    dificuldade: int = 4,
-    sso_nome: str = "",
-    sso_indisponivel: bool = False,
+    error: str = "",
+    challenge: str = "",
+    difficulty: int = 4,
+    sso_name: str = "",
+    sso_unavailable: bool = False,
     sso: Any = None,
-    mensagem: str = "",
+    message: str = "",
     *,
-    oidc_nome: str = "",
-    saml_nome: str = "",
-    senha_habilitada: bool = True,
+    oidc_label_name: str = "",
+    saml_label_name: str = "",
+    password_enabled: bool = True,
 ) -> bytes:
-    """Formulario de entrada, com a mesma casca e a mesma paleta do painel.
+    """Sign-in form, with the same shell and the same palette as the dashboard.
 
-    Existe porque o dialogo do Basic Auth e uma janela do NAVEGADOR: nao se
-    traduz, nao se estiliza, nao oferece logout e nao e HTML -- qualquer
-    ferramenta que dirija um navegador para no dialogo, porque nao ha nada na
-    pagina para preencher. Esta pagina resolve os quatro de uma vez.
+    It exists because the Basic Auth dialog is a BROWSER window: it cannot be
+    translated or styled, offers no sign-out and is not HTML -- any tool that drives
+    a browser stops at the dialog, because there is nothing on the page to fill in.
+    This page solves all four at once.
     """
     lang = normalize_language(lang)
-    if sso_nome and not isinstance(sso_nome, str):
-        sso, sso_nome = sso_nome, ""
+    if sso_name and not isinstance(sso_name, str):
+        sso, sso_name = sso_name, ""
     if sso is not None:
-        senha_habilitada = sso.senha_esta_ligada()
-        if sso.oidc_esta_ligado():
-            oidc_nome = sso.nome_do_oidc()
-        if sso.saml_esta_ligado():
-            saml_nome = sso.nome_do_saml()
-    elif sso_nome and not oidc_nome and not saml_nome:
-        oidc_nome = sso_nome
+        password_enabled = sso.password_is_on()
+        if sso.oidc_is_on():
+            oidc_label_name = sso.oidc_name()
+        if sso.saml_is_on():
+            saml_label_name = sso.saml_name()
+    elif sso_name and not oidc_label_name and not saml_label_name:
+        oidc_label_name = sso_name
 
     info_html = (
         f'<div class="alert alert-info d-flex align-items-center gap-2 mb-3" role="alert">'
         f'<i class="bi bi-info-circle-fill" aria-hidden="true"></i>'
-        f'<span>{esc(mensagem)}</span></div>'
-        if mensagem
+        f'<span>{esc(message)}</span></div>'
+        if message
         else ""
     )
-    aviso = (
+    notice = (
         f'<div class="alert alert-danger d-flex align-items-center gap-2 mb-3" role="alert">'
         f'<i class="bi bi-exclamation-octagon-fill" aria-hidden="true"></i>'
-        f'<span>{esc(erro)}</span></div>'
-        if erro
+        f'<span>{esc(error)}</span></div>'
+        if error
         else ""
     )
-    desafio_html = ""
-    if desafio:
-        from . import protecao
+    challenge_html = ""
+    if challenge:
+        from . import protection
 
-        detalhes = protecao.detalhes_do_desafio(desafio)
-        if detalhes:
-            alvo_nome = translate(f"auth.item_{detalhes['alvo']}", lang)
-            instrucao = translate("auth.challenge_prompt", lang, item=alvo_nome)
-            botoes = []
-            for item in detalhes["opcoes"]:
-                icone = protecao.icone_do_item(item)
+        details = protection.challenge_details(challenge)
+        if details:
+            target_name = translate(f"auth.item_{details['target']}", lang)
+            instruction = translate("auth.challenge_prompt", lang, item=target_name)
+            buttons = []
+            for item in details["options"]:
+                icon = protection.item_icon(item)
                 label = translate(f"auth.item_{item}", lang)
-                botoes.append(
+                buttons.append(
                     f'<button type="button" class="btn btn-outline-secondary btn-sm d-flex flex-column '
-                    f'align-items-center justify-content-center p-2 flex-grow-1 desafio-btn" '
+                    f'align-items-center justify-content-center p-2 flex-grow-1 challenge-btn" '
                     f'data-val="{esc(item)}" title="{esc(label)}" aria-label="{esc(label)}" style="min-width:44px">'
-                    f'<i class="bi {icone} fs-5 mb-1" aria-hidden="true"></i>'
+                    f'<i class="bi {icon} fs-5 mb-1" aria-hidden="true"></i>'
                     f'<span class="small" style="font-size:0.75rem">{esc(label)}</span>'
                     f'</button>'
                 )
-            grade_botoes = "".join(botoes)
-            desafio_html = f"""
-        <div id="box-desafio" class="mb-3 p-3 rounded" style="background:var(--bg);border:1px solid var(--line);transition:border-color .2s">
+            button_grid = "".join(buttons)
+            challenge_html = f"""
+        <div id="challenge-box" class="mb-3 p-3 rounded" style="background:var(--bg);border:1px solid var(--line);transition:border-color .2s">
           <label class="form-label small d-flex align-items-center gap-2 mb-2 text-warning fw-semibold">
             <i class="bi bi-shield-check" aria-hidden="true"></i>
-            <span>{esc(instrucao)}</span>
+            <span>{esc(instruction)}</span>
           </label>
-          <input type="hidden" name="desafio" value="{esc(desafio)}">
-          <input type="hidden" name="resposta" id="resposta" value="">
+          <input type="hidden" name="challenge" value="{esc(challenge)}">
+          <input type="hidden" name="answer" id="answer" value="">
           <div class="d-flex gap-2 justify-content-between my-1" role="group" aria-label="{esc(translate("auth.challenge", lang))}">
-            {grade_botoes}
+            {button_grid}
           </div>
-          <div id="desafio-feedback" class="small mt-2 text-center text-info fw-semibold" style="display:none"></div>
-          <div id="desafio-erro" class="small mt-2 text-danger fw-semibold" style="display:none">
+          <div id="challenge-feedback" class="small mt-2 text-center text-info fw-semibold" style="display:none"></div>
+          <div id="challenge-error" class="small mt-2 text-danger fw-semibold" style="display:none">
             <i class="bi bi-exclamation-octagon-fill me-1" aria-hidden="true"></i>{esc(translate("auth.select_challenge", lang))}
           </div>
         </div>
-        {script_na_pagina(SCRIPT_DO_DESAFIO)}"""
+        {inline_script(CHALLENGE_SCRIPT)}"""
         else:
-            desafio_html = (
-                f'<input type="hidden" name="desafio" value="{esc(desafio)}">'
-                f'<input type="hidden" name="resposta" id="resposta" value="">'
+            challenge_html = (
+                f'<input type="hidden" name="challenge" value="{esc(challenge)}">'
+                f'<input type="hidden" name="answer" id="answer" value="">'
             )
 
-    botoes_sso = []
-    if oidc_nome and saml_nome and oidc_nome == saml_nome:
-        rotulo_oidc = f"{oidc_nome} (OIDC)"
-        rotulo_saml = f"{saml_nome} (SAML 2.0)"
+    sso_buttons = []
+    if oidc_label_name and saml_label_name and oidc_label_name == saml_label_name:
+        oidc_label = f"{oidc_label_name} (OIDC)"
+        saml_label = f"{saml_label_name} (SAML 2.0)"
     else:
-        rotulo_oidc = f"{oidc_nome} (OIDC)" if oidc_nome and "oidc" not in oidc_nome.lower() else oidc_nome
-        rotulo_saml = f"{saml_nome} (SAML 2.0)" if saml_nome and "saml" not in saml_nome.lower() else saml_nome
+        oidc_label = f"{oidc_label_name} (OIDC)" if oidc_label_name and "oidc" not in oidc_label_name.lower() else oidc_label_name
+        saml_label = f"{saml_label_name} (SAML 2.0)" if saml_label_name and "saml" not in saml_label_name.lower() else saml_label_name
 
-    if rotulo_oidc:
-        botoes_sso.append(
+    if oidc_label:
+        sso_buttons.append(
             f'<a class="btn btn-outline-light w-100 d-inline-flex align-items-center '
-            f'justify-content-center gap-2 mb-2" href="/sso/oidc/iniciar" rel="nofollow">'
+            f'justify-content-center gap-2 mb-2" href="/sso/oidc/start" rel="nofollow">'
             f'<i class="bi bi-shield-check text-info" aria-hidden="true"></i>'
-            f'{esc(translate("sso.sign_in_with", lang, provider=rotulo_oidc))}</a>'
+            f'{esc(translate("sso.sign_in_with", lang, provider=oidc_label))}</a>'
         )
-    if rotulo_saml:
-        botoes_sso.append(
+    if saml_label:
+        sso_buttons.append(
             f'<a class="btn btn-outline-light w-100 d-inline-flex align-items-center '
-            f'justify-content-center gap-2 mb-2" href="/sso/saml/iniciar" rel="nofollow">'
+            f'justify-content-center gap-2 mb-2" href="/sso/saml/start" rel="nofollow">'
             f'<i class="bi bi-shield-lock text-warning" aria-hidden="true"></i>'
-            f'{esc(translate("sso.sign_in_with", lang, provider=rotulo_saml))}</a>'
+            f'{esc(translate("sso.sign_in_with", lang, provider=saml_label))}</a>'
         )
-    elif sso_indisponivel and not botoes_sso:
-        botoes_sso.append(
+    elif sso_unavailable and not sso_buttons:
+        sso_buttons.append(
             '<p class="text-secondary small mt-3 mb-0 d-flex align-items-start gap-2">'
             '<i class="bi bi-plug" aria-hidden="true"></i>'
             f'<span>{esc(translate("sso.unavailable", lang))}</span></p>'
         )
 
-    if senha_habilitada:
+    if password_enabled:
         form_html = f"""<form method="post" action="/login">
           <div class="mb-3">
-            <label class="form-label small" for="usuario">{esc(translate("auth.user", lang))}</label>
-            <input class="form-control" id="usuario" name="usuario" autocomplete="username" autofocus required>
+            <label class="form-label small" for="username">{esc(translate("auth.user", lang))}</label>
+            <input class="form-control" id="username" name="username" autocomplete="username" autofocus required>
           </div>
           <div class="mb-4">
-            <label class="form-label small" for="senha">{esc(translate("auth.password", lang))}</label>
-            <input class="form-control" id="senha" name="senha" type="password"
+            <label class="form-label small" for="password">{esc(translate("auth.password", lang))}</label>
+            <input class="form-control" id="password" name="password" type="password"
                    autocomplete="current-password" required>
           </div>
-          {desafio_html}
+          {challenge_html}
           <button class="btn btn-primary w-100 fw-semibold" type="submit">
             <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>{esc(translate("auth.enter", lang))}
           </button>
         </form>"""
-        if botoes_sso:
-            bloco_sso = (
+        if sso_buttons:
+            sso_block = (
                 f'<div class="d-flex align-items-center gap-2 my-3 text-secondary small">'
                 f'<hr class="flex-grow-1 my-0"><span>{esc(translate("sso.or", lang))}</span>'
                 f'<hr class="flex-grow-1 my-0"></div>'
-                + "".join(botoes_sso)
+                + "".join(sso_buttons)
             )
         else:
-            bloco_sso = ""
+            sso_block = ""
     else:
         form_html = ""
-        bloco_sso = "".join(botoes_sso)
+        sso_block = "".join(sso_buttons)
 
     return f"""<!DOCTYPE html>
 <html lang="{esc(lang)}" data-bs-theme="dark">
@@ -501,13 +506,13 @@ def render_login_page(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="{FAVICON}">
-  <title>{NOME_DO_PRODUTO}</title>
-  {folha_do_cdn(BOOTSTRAP_CSS)}
-  {folha_do_cdn(BOOTSTRAP_ICONS)}
-  {folha_do_cdn(FLAG_ICONS)}
-  {script_de_idioma()}
+  <title>{PRODUCT_NAME}</title>
+  {cdn_stylesheet(BOOTSTRAP_CSS)}
+  {cdn_stylesheet(BOOTSTRAP_ICONS)}
+  {cdn_stylesheet(FLAG_ICONS)}
+  {language_script()}
   <style>
-    :root {{ {tokens_antes_do_login()} }}
+    :root {{ {pre_login_tokens()} }}
     body {{ background: var(--bg); color: var(--text); font-family: {FONT_STACK}; }}
     .card {{ background: var(--surface); border: 1px solid var(--line); border-radius: .5rem; }}
     .brand-mark {{ width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem;
@@ -522,8 +527,8 @@ def render_login_page(
     .form-control {{ background: var(--bg); border-color: var(--line); color: var(--text); }}
     .form-control:focus {{ background: var(--bg); color: var(--text);
                            border-color: var(--accent); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--accent) 25%, transparent); }}
-    .barra-acoes {{ display: flex; align-items: center; gap: .5rem; }}
-    .barra-acoes .btn {{ height: 2rem; padding: 0 .65rem; display: inline-flex; align-items: center; }}
+    .action-bar {{ display: flex; align-items: center; gap: .5rem; }}
+    .action-bar .btn {{ height: 2rem; padding: 0 .65rem; display: inline-flex; align-items: center; }}
     .dropdown-menu {{ background: var(--surface); border: 1px solid var(--line); }}
     .dropdown-item {{ color: var(--text); }}
     .dropdown-item:hover, .dropdown-item:focus {{ background: var(--surface-2); color: var(--text); }}
@@ -533,13 +538,13 @@ def render_login_page(
 <body class="d-flex flex-column min-vh-100 justify-content-between">
   <header class="d-flex align-items-center justify-content-between px-3 px-sm-4 py-3 border-bottom" style="border-color: var(--line) !important;">
     <div class="d-flex align-items-center gap-3">
-      <span class="brand-mark"><i class="bi {ICONE_DO_PRODUTO}" aria-hidden="true"></i></span>
+      <span class="brand-mark"><i class="bi {PRODUCT_ICON}" aria-hidden="true"></i></span>
       <div>
-        <h1 class="h5 mb-0 fw-bold">{NOME_DO_PRODUTO}</h1>
-        <span class="text-secondary small font-monospace">{NOME_DO_GATEWAY}</span>
+        <h1 class="h5 mb-0 fw-bold">{PRODUCT_NAME}</h1>
+        <span class="text-secondary small font-monospace">{GATEWAY_NAME}</span>
       </div>
     </div>
-    <div class="barra-acoes">
+    <div class="action-bar">
       {render_language_switcher(lang)}
     </div>
   </header>
@@ -554,20 +559,20 @@ def render_login_page(
           </div>
         </div>
         {info_html}
-        {aviso}
+        {notice}
         {form_html}
-        {bloco_sso}
+        {sso_block}
       </div>
     </main>
   </div>
-  {rodape_da_pathbit(lang, com_seletor=False)}
-  {script_do_cdn(BOOTSTRAP_JS)}
+  {pathbit_footer(lang, with_language_selector=False)}
+  {cdn_script(BOOTSTRAP_JS)}
 </body>
 </html>""".encode("utf-8")
 
 
 def health_badge(status: str, lang: str) -> str:
-    """Monta o badge de saúde com ícone de fonte."""
+    """Builds the health badge with a font icon."""
     css, icon = HEALTH_PRESENTATION.get(status, HEALTH_PRESENTATION["unknown"])
     label = translate(f"health.{status}", lang)
     return (
@@ -577,7 +582,7 @@ def health_badge(status: str, lang: str) -> str:
 
 
 def render_language_switcher(current: str) -> str:
-    """Seletor de idioma com bandeiras reais (flag-icons), não emoji."""
+    """Language selector with real flags (flag-icons), not emoji."""
     current = normalize_language(current)
     _, current_flag = LANGUAGES[current]
     items = []
@@ -585,7 +590,7 @@ def render_language_switcher(current: str) -> str:
         active = " active" if code == current else ""
         items.append(
             f'<li><a class="dropdown-item d-flex align-items-center gap-2{active}" '
-            f'href="?lang={esc(code)}" data-idioma="{esc(code)}">'
+            f'href="?lang={esc(code)}" data-language="{esc(code)}">'
             f'<span class="fi {esc(flag)}"></span>{esc(label)}</a></li>'
         )
     return f"""
@@ -624,18 +629,18 @@ def render_security_banner(is_default_password: bool, lang: str) -> str:
           <div><strong>{esc(translate("security.title", lang))}</strong>
             {translate("security.body", lang)}</div>
         </div>
-        <button class="btn btn-warning btn-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#modalCredenciais">
+        <button class="btn btn-warning btn-sm text-nowrap" data-bs-toggle="modal" data-bs-target="#credentialsModal">
           <i class="bi bi-key-fill me-1" aria-hidden="true"></i>{esc(translate("action.change_credentials", lang))}
         </button>
       </div>"""
 
 
-def render_credentials_modal(auth_from_env: bool, lang: str, pede_senha_atual: bool = True) -> str:
-    """Corpo do modal de troca de credenciais.
+def render_credentials_modal(auth_from_env: bool, lang: str, asks_current_password: bool = True) -> str:
+    """Body of the credential change modal.
 
-    Nenhum valor vem preenchido: um usuário sugerido na tela é uma metade da
-    credencial entregue de graça a quem abrir a página. `pede_senha_atual` é
-    falso só na sessão aberta com a credencial de recuperação.
+    No value comes prefilled: a username suggested on screen is half of the
+    credential handed for free to whoever opens the page. `asks_current_password` is
+    false only in a session opened with the recovery credential.
     """
     if auth_from_env:
         return f"""
@@ -643,25 +648,25 @@ def render_credentials_modal(auth_from_env: bool, lang: str, pede_senha_atual: b
             <i class="bi bi-lock-fill" aria-hidden="true"></i>
             <div>{translate("auth.env_managed", lang)}</div>
           </div>"""
-    campo_da_senha_atual = (
+    current_password_field = (
         f"""
             <div class="mb-3">
-              <label class="form-label" for="senhaAtual">{esc(translate("sso.current_password", lang))}</label>
-              <input type="password" class="form-control" id="senhaAtual" name="senha_atual"
+              <label class="form-label" for="currentPassword">{esc(translate("sso.current_password", lang))}</label>
+              <input type="password" class="form-control" id="currentPassword" name="current_password"
                      autocomplete="current-password" required>
             </div>"""
-        if pede_senha_atual
+        if asks_current_password
         else ""
     )
     return f"""
-          <form method="post" action="/acoes/credenciais">
+          <form method="post" action="/actions/credentials">
             <div class="mb-3">
-              <label class="form-label" for="novoUsuario">{esc(translate("auth.user", lang))}</label>
-              <input class="form-control" id="novoUsuario" name="user" autocomplete="username" required>
-            </div>{campo_da_senha_atual}
+              <label class="form-label" for="newUser">{esc(translate("auth.user", lang))}</label>
+              <input class="form-control" id="newUser" name="user" autocomplete="username" required>
+            </div>{current_password_field}
             <div class="mb-3">
-              <label class="form-label" for="novaSenha">{esc(translate("auth.new_password", lang))}</label>
-              <input type="password" class="form-control" id="novaSenha" name="password"
+              <label class="form-label" for="newPassword">{esc(translate("auth.new_password", lang))}</label>
+              <input type="password" class="form-control" id="newPassword" name="password"
                      minlength="8" maxlength="20" autocomplete="new-password" required
                      pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{{8,20}}"
                      title="{esc(translate("password.policy", lang))}">
@@ -684,30 +689,30 @@ def render_flash(flash: Optional[Dict[str, str]]) -> str:
         "info": "bi-info-circle-fill",
     }.get(tone, "bi-info-circle-fill")
     return f"""
-      <div class="alert alert-{esc(tone)} d-flex align-items-center gap-2" role="status" data-aviso>
+      <div class="alert alert-{esc(tone)} d-flex align-items-center gap-2" role="status" data-notice>
         <i class="bi {icon}" aria-hidden="true"></i>
         <div>{esc(flash.get("message", ""))}</div>
       </div>"""
 
 
-def estado_vazio(mensagem: str, dica: str = "") -> str:
-    """O bloco de estado vazio da familia: icone bi-inbox, uma frase e a dica.
+def empty_state(message: str, hint: str = "") -> str:
+    """The family's empty-state block: bi-inbox icon, one sentence and the hint.
 
-    Os quatro cartoes de tabela usam exatamente este bloco. Cada um deles existe
-    nos tres paineis por contrato; quando o gateway deste produto nao tem aquele
-    conceito, ou ainda nao tem dado nenhum, o cartao continua na tela e a frase
-    diz por que esta vazio AQUI. Assimetria de cartoes e pior que estado vazio.
+    The four table cards use exactly this block. Each of them exists in all three
+    dashboards by contract; when this product's gateway does not have that concept,
+    or has no data yet, the card stays on the screen and the sentence says why it is
+    empty HERE. Asymmetry of cards is worse than an empty state.
     """
-    complemento = f'\n          <div class="small mt-2">{esc(dica)}</div>' if dica else ""
+    extra_line = f'\n          <div class="small mt-2">{esc(hint)}</div>' if hint else ""
     return f"""
         <div class="text-center text-secondary py-5">
           <i class="bi bi-inbox fs-1 d-block mb-2" aria-hidden="true"></i>
-          {esc(mensagem)}{complemento}
+          {esc(message)}{extra_line}
         </div>"""
 
 
 def detail_button(modal_id: str, lang: str) -> str:
-    """Botao (i) da linha, que abre o modal de detalhe daquele item."""
+    """(i) button of the row, which opens the detail modal of that item."""
     return f"""<button class="btn btn-outline-light btn-sm py-0 px-2" type="button"
                         data-bs-toggle="modal" data-bs-target="#{esc(modal_id)}"
                         title="{esc(translate("table.details", lang))}">
@@ -715,18 +720,18 @@ def detail_button(modal_id: str, lang: str) -> str:
                 </button>"""
 
 
-def render_detail_modal(modal_id: str, titulo: str, linhas: List[tuple], lang: str,
+def render_detail_modal(modal_id: str, title: str, lines: List[tuple], lang: str,
                         extra: str = "") -> str:
-    """Modal de detalhe no formato que a familia usa: titulo, pares e um extra.
+    """Detail modal in the family's format: title, pairs and one extra.
 
-    O modal e devolvido como bloco solto para ser emitido DEPOIS da tabela: um
-    `<div>` dentro de `<tbody>` e HTML invalido, e o navegador o move sozinho
-    para fora -- o que transforma cada linha da tabela numa surpresa de layout.
+    The modal is returned as a loose block to be emitted AFTER the table: a `<div>`
+    inside `<tbody>` is invalid HTML, and the browser moves it out on its own --
+    which turns every table row into a layout surprise.
     """
-    corpo = "".join(
-        f'<dt class="col-5 text-secondary fw-normal">{esc(rotulo)}</dt>'
-        f'<dd class="col-7 text-end">{valor}</dd>'
-        for rotulo, valor in linhas
+    body = "".join(
+        f'<dt class="col-5 text-secondary fw-normal">{esc(label)}</dt>'
+        f'<dd class="col-7 text-end">{value}</dd>'
+        for label, value in lines
     )
     return f"""
   <div class="modal fade" id="{esc(modal_id)}" tabindex="-1" aria-hidden="true">
@@ -734,13 +739,13 @@ def render_detail_modal(modal_id: str, titulo: str, linhas: List[tuple], lang: s
       <div class="modal-content">
         <div class="modal-header">
           <h2 class="modal-title h6 d-inline-flex align-items-center gap-2">
-            <i class="bi bi-info-circle" aria-hidden="true"></i>{esc(titulo)}
+            <i class="bi bi-info-circle" aria-hidden="true"></i>{esc(title)}
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="{esc(translate("action.close", lang))}"></button>
         </div>
         <div class="modal-body">
-          <dl class="row mb-0 small">{corpo}</dl>
+          <dl class="row mb-0 small">{body}</dl>
           {extra}
         </div>
       </div>
@@ -748,21 +753,21 @@ def render_detail_modal(modal_id: str, titulo: str, linhas: List[tuple], lang: s
   </div>"""
 
 
-def cabecalho_de_dominio(rows: List[str], lang: str) -> str:
-    """A casca das tabelas de dominio: SEMPRE as mesmas sete colunas.
+def domain_table_header(rows: List[str], lang: str) -> str:
+    """The shell of the domain tables: ALWAYS the same seven columns.
 
-    Conexoes, chaves virtuais e modelos sao coisas diferentes lidas do mesmo
-    jeito -- quem serve, como se chama, de que tipo e, como esta, quanto tempo
-    resta, quando foi renovado, e o (i) que abre o resto. Uma casca so mantem a
-    largura das colunas identica entre os cartoes e entre os tres paineis.
+    Connections, virtual keys and models are different things read the same way --
+    who serves it, what it is called, what type it is, how it is, how much time is
+    left, when it was refreshed, and the (i) that opens the rest. A single shell
+    keeps the column widths identical across the cards and the three dashboards.
     """
     return f"""
         <div class="table-responsive">
-          <table class="table table-dark table-hover align-middle mb-0 tabela-dominio">
+          <table class="table table-dark table-hover align-middle mb-0 domain-table">
             <colgroup>
-              <col class="c-provedor"><col class="c-nome"><col class="c-tipo">
-              <col class="c-status"><col class="c-validade"><col class="c-renovacao">
-              <col class="c-detalhe">
+              <col class="c-provider"><col class="c-name"><col class="c-type">
+              <col class="c-status"><col class="c-expiry"><col class="c-renewal">
+              <col class="c-detail">
             </colgroup>
             <thead>
               <tr>
@@ -781,53 +786,53 @@ def cabecalho_de_dominio(rows: List[str], lang: str) -> str:
         </div>"""
 
 
-def grid_paginado(nome: str, tabela: str, estado: Dict[str, Any], consulta: Any,
-                  lang: str, detalhes: str = "") -> str:
-    """Envelope de um grid: a tabela, a barra de paginas e os modais das linhas.
+def paginated_grid(name: str, table_html: str, state: Dict[str, Any], query: Any,
+                  lang: str, details: str = "") -> str:
+    """Envelope of a grid: the table, the page bar and the row modals.
 
-    Todo grid do painel passa por aqui, e e o que garante as dez linhas por
-    pagina em todos eles -- um grid que nao passasse seria justamente o que
-    despejaria o catalogo inteiro na tela.
+    Every grid of the dashboard goes through here, and it is what guarantees ten
+    rows per page in all of them -- a grid that did not go through would be exactly
+    the one dumping the whole catalog on the screen.
 
-    O `id` do envelope e o destino do link da barra (`#grid-<nome>`): sem ele,
-    trocar de pagina recarrega a tela no topo e o operador perde de vista a
-    tabela que estava lendo.
+    The envelope `id` is the target of the bar link (`#grid-<name>`): without it,
+    changing pages reloads the screen at the top and the operator loses sight of the
+    table they were reading.
 
-    Os modais saem DEPOIS do envelope, e nunca de dentro da tabela: um `<div>`
-    em `<tbody>` e HTML invalido, e o navegador o move sozinho para fora.
+    The modals come out AFTER the envelope, never from inside the table: a `<div>`
+    in `<tbody>` is invalid HTML, and the browser moves it out on its own.
     """
     return f"""
-        <div id="grid-{esc(nome)}">{tabela}{render_paginacao(estado, consulta, translate, lang)}
-        </div>""" + detalhes
+        <div id="grid-{esc(name)}">{table_html}{render_pagination(state, query, translate, lang)}
+        </div>""" + details
 
 
-def render_remaining_seconds(remaining: Optional[int], lang: str, ilegivel: bool = False) -> str:
-    """Validade restante de um item que nao e conexao (chave virtual, modelo).
+def render_remaining_seconds(remaining: Optional[int], lang: str, unreadable: bool = False) -> str:
+    """Remaining validity of an item that is not a connection (virtual key, model).
 
-    Sem prazo declarado a chave e estatica: vale ate ser desativada, e isso e
-    "sem expiracao" de verdade -- nao o dado ausente que render_remaining trata
-    com cautela no caso do OAuth.
+    With no declared deadline the key is static: valid until disabled, and that is
+    a true "no expiry" -- not the missing data that render_remaining treats with
+    caution in the OAuth case.
     """
     if remaining is not None:
         return esc(format_duration(remaining, lang))
-    chave = "health.unknown_expiry" if ilegivel else "duration.no_expiry_short"
-    return f'<span class="text-secondary">{esc(translate(chave, lang))}</span>'
+    key = "health.unknown_expiry" if unreadable else "duration.no_expiry_short"
+    return f'<span class="text-secondary">{esc(translate(key, lang))}</span>'
 
 
-def render_timestamp_cell(carimbo: Optional[str], lang: str, icone: str) -> str:
-    """Celula de carimbo de tempo curto, com o valor inteiro guardado no modal."""
-    if not carimbo:
+def render_timestamp_cell(timestamp: Optional[str], lang: str, icon: str) -> str:
+    """Short timestamp cell, with the full value kept in the modal."""
+    if not timestamp:
         return f'<span class="text-secondary">{esc(translate("table.never_refreshed", lang))}</span>'
-    return (f'<i class="bi {icone} me-1 text-secondary" aria-hidden="true"></i>'
-            f'<span class="font-monospace">{esc(format_timestamp_curto(carimbo))}</span>')
+    return (f'<i class="bi {icon} me-1 text-secondary" aria-hidden="true"></i>'
+            f'<span class="font-monospace">{esc(format_short_timestamp(timestamp, lang))}</span>')
 
 
 def render_remaining(remaining: Optional[int], lang: str) -> str:
-    """Validade restante, sem chamar de ilimitado o que só está faltando.
+    """Remaining validity, without calling unlimited what is merely missing.
 
-    Uma chave virtual sem `expires` legível é validade **não declarada**, e não
-    uma credencial eterna. Dizer "ilimitada" afirmaria algo que o dado não
-    sustenta, e é justamente a afirmação que faz o operador parar de olhar.
+    A virtual key with no readable `expires` has an **undeclared** expiry, not an
+    eternal credential. Saying "unlimited" would assert something the data does not
+    support, and it is precisely the assertion that makes the operator stop looking.
     """
     if remaining is None:
         return (
@@ -838,91 +843,91 @@ def render_remaining(remaining: Optional[int], lang: str) -> str:
     return esc(format_duration(remaining, lang))
 
 
-def render_optional_number(valor: Any, lang: str) -> str:
-    """Número que pode não ter sido declarado.
+def render_optional_number(value: Any, lang: str) -> str:
+    """A number that may not have been declared.
 
-    Ausência é **não declarado**, nunca "ilimitado": dizer ilimitado afirmaria
-    uma decisão que ninguém tomou, e é justamente a afirmação que faz o operador
-    parar de olhar.
+    Absence is **not declared**, never "unlimited": saying unlimited would assert a
+    decision nobody made, and it is precisely the assertion that makes the operator
+    stop looking.
     """
-    if valor in (None, ""):
+    if value in (None, ""):
         return f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
-    return f'<span class="font-monospace">{esc(valor)}</span>'
+    return f'<span class="font-monospace">{esc(value)}</span>'
 
 
 def team_chip(team_id: Optional[str], team_aliases: Optional[Dict[str, str]], lang: str) -> str:
-    """Célula do time: o apelido quando ele existe, o id quando não existe.
+    """Team cell: the alias when there is one, the id when there is not.
 
-    O `/key/list` do gateway devolve `team_alias` SEMPRE nulo — o apelido só
-    existe no `/team/list`. Por isso o rótulo legível chega aqui de fora, num
-    mapa `{team_id: team_alias}`; sem ele a tela mostraria o UUID cru, que é
-    correto mas ilegível. O id fica no `title` mesmo quando há apelido: quem
-    precisa casar a tela com a API continua conseguindo.
+    The gateway's `/key/list` ALWAYS returns `team_alias` null — the alias only
+    exists in `/team/list`. So the readable label arrives here from outside, in a
+    `{team_id: team_alias}` map; without it the screen would show the raw UUID,
+    which is correct but unreadable. The id stays in the `title` even when there is
+    an alias: whoever needs to match the screen with the API still can.
     """
     if not team_id:
         return f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
-    apelido = (team_aliases or {}).get(team_id)
-    if not apelido or apelido == team_id:
+    display_alias = (team_aliases or {}).get(team_id)
+    if not display_alias or display_alias == team_id:
         return f'<span class="provider-chip" title="{esc(team_id)}">{esc(team_id)}</span>'
-    return f'<span class="provider-chip" title="{esc(team_id)}">{esc(apelido)}</span>'
+    return f'<span class="provider-chip" title="{esc(team_id)}">{esc(display_alias)}</span>'
 
 
 def render_key_details(key: Any, modal_id: str, refresh_margin: int, lang: str,
                        team_aliases: Optional[Dict[str, str]] = None) -> str:
-    """Modal com o que não cabe na linha da chave virtual.
+    """Modal with what does not fit in the virtual key row.
 
-    Limites, teto de orçamento, instante de expiração e lista de modelos são
-    dado de diagnóstico: espremidos na tabela, empurravam as colunas úteis para
-    fora da tela. O token NUNCA entra aqui — o apelido já chega mascarado.
+    Limits, budget cap, expiry instant and model list are diagnostic data: squeezed
+    into the table, they pushed the useful columns off the screen. The token NEVER
+    goes in here — the alias already arrives masked.
     """
-    dados = key.to_dict(refresh_margin)
-    linhas = [
-        (translate("table.team", lang), team_chip(dados.get("teamId"), team_aliases, lang)),
-        (translate("table.status", lang), health_badge(dados["healthStatus"], lang)),
-        (translate("table.remaining", lang), render_remaining(dados["remainingSeconds"], lang)),
+    data = key.to_dict(refresh_margin)
+    lines = [
+        (translate("table.team", lang), team_chip(data.get("teamId"), team_aliases, lang)),
+        (translate("table.status", lang), health_badge(data["healthStatus"], lang)),
+        (translate("table.remaining", lang), render_remaining(data["remainingSeconds"], lang)),
         (translate("table.expires_at", lang),
-         f'<span class="font-monospace">{esc(format_timestamp(dados["expiresAt"]))}</span>'
-         if dados.get("expiresAt")
+         f'<span class="font-monospace">{esc(format_timestamp(data["expiresAt"]))}</span>'
+         if data.get("expiresAt")
          else f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'),
-        (translate("table.rpm_limit", lang), render_optional_number(dados.get("rpmLimit"), lang)),
-        (translate("table.tpm_limit", lang), render_optional_number(dados.get("tpmLimit"), lang)),
-        (translate("table.max_budget", lang), render_optional_number(dados.get("maxBudget"), lang)),
+        (translate("table.rpm_limit", lang), render_optional_number(data.get("rpmLimit"), lang)),
+        (translate("table.tpm_limit", lang), render_optional_number(data.get("tpmLimit"), lang)),
+        (translate("table.max_budget", lang), render_optional_number(data.get("maxBudget"), lang)),
         (translate("table.spend", lang), f'<span class="font-monospace">{esc(f"{key.spend:.4f}")}</span>'),
     ]
     extra = ""
-    modelos = dados.get("models") or []
-    if modelos:
-        itens = "".join(f'<li class="font-monospace small">{esc(m)}</li>' for m in modelos)
+    models = data.get("models") or []
+    if models:
+        items = "".join(f'<li class="font-monospace small">{esc(m)}</li>' for m in models)
         extra = (f'<p class="text-secondary small mb-1 mt-3">{esc(translate("table.models", lang))}</p>'
-                 f'<ul class="mb-0">{itens}</ul>')
-    return render_detail_modal(modal_id, dados["alias"], linhas, lang, extra)
+                 f'<ul class="mb-0">{items}</ul>')
+    return render_detail_modal(modal_id, data["alias"], lines, lang, extra)
 
 
 def render_key_issued(key: Any, lang: str) -> str:
-    """Quando a chave foi emitida -- o unico carimbo de tempo que ela tem.
+    """When the key was issued -- the only timestamp it has.
 
-    Chave virtual nao se renova: ela nasce com prazo e vence. A coluna existe
-    para casar com a dos irmaos, e o que cabe nela aqui e a emissao.
+    A virtual key does not renew: it is born with a deadline and expires. The column
+    exists to match the siblings', and what fits in it here is the issue date.
     """
     return render_timestamp_cell(getattr(key, "created_at", None), lang, "bi-clock")
 
 
 def render_keys_table(keys: List[Any], refresh_margin: int, lang: str,
                       team_aliases: Optional[Dict[str, str]] = None,
-                      consulta: Any = None) -> str:
-    """Chaves virtuais emitidas pelo gateway, uma por linha, nas sete colunas."""
+                      query: Any = None) -> str:
+    """Virtual keys issued by the gateway, one per row, in the seven columns."""
     if not keys:
-        return estado_vazio(translate("keys.empty", lang))
+        return empty_state(translate("keys.empty", lang))
 
-    visiveis, estado = recortar(keys, "chaves", consulta)
+    visible, state = slice_page(keys, "keys", query)
     rows = []
-    detalhes = []
-    # Id do modal pelo INDICE, nunca pelo apelido: um apelido aceita espaco,
-    # acento e barra, e nada disso vale como id de elemento HTML.
-    for indice, key in enumerate(visiveis):
-        modal_id = f"detalhe-chave-{indice}"
-        # O apelido já chega mascarado quando a chave não tem nome: quem monta a
-        # identificação é o modelo, para que a máscara valha em toda saída.
+    details = []
+    # Modal id by INDEX, never by alias: an alias accepts spaces, accents and
+    # slashes, and none of that is valid as an HTML element id.
+    for index, key in enumerate(visible):
+        modal_id = f"key-detail-{index}"
+        # The alias already arrives masked when the key has no name: the model builds
+        # the identification, so that the mask holds in every output.
         rows.append(f"""
             <tr>
               <td>{team_chip(key.team_id, team_aliases, lang)}</td>
@@ -935,27 +940,28 @@ def render_keys_table(keys: List[Any], refresh_margin: int, lang: str,
               <td class="text-nowrap small">{render_key_issued(key, lang)}</td>
               <td class="text-end">{detail_button(modal_id, lang)}</td>
             </tr>""")
-        detalhes.append(render_key_details(key, modal_id, refresh_margin, lang, team_aliases))
+        details.append(render_key_details(key, modal_id, refresh_margin, lang, team_aliases))
 
-    return grid_paginado("chaves", cabecalho_de_dominio(rows, lang), estado, consulta,
-                         lang, "".join(detalhes))
+    return paginated_grid("keys", domain_table_header(rows, lang), state, query,
+                         lang, "".join(details))
 
 
 def credential_label(model: Any, lang: str) -> str:
-    """De ONDE vem a credencial do modelo — nunca qual é ela.
+    """WHERE the model credential comes from — never what it is.
 
-    A chave declarada no cadastro é um segredo e não aparece em lugar nenhum da
-    página; o que o operador precisa saber é se há credencial e onde ela mora.
+    The key declared in the registry is a secret and appears nowhere on the page;
+    what the operator needs to know is whether there is a credential and where it
+    lives.
 
-    Sobre o último caso, que é o mais comum e o menos óbvio: o `/model/info` do
-    gateway **remove** `api_key` da resposta — `pop("api_key", None)`, antes de
-    qualquer mascaramento. Um modelo com chave perfeitamente válida chega aqui
-    sem campo nenhum, e chamar isso de "nenhuma credencial declarada" afirmaria
-    algo falso sobre o cadastro: manda o operador procurar uma configuração que
-    já existe. O que houve foi outra coisa — o gateway não expôs o campo — e é
-    isso que a tela diz. `credential.env` e `credential.inline` continuam aqui
-    porque descrevem o cadastro corretamente se um dia a rota voltar a devolvê-lo;
-    hoje, por esse caminho, são inalcançáveis.
+    About the last case, which is the most common and least obvious: the gateway's
+    `/model/info` **removes** `api_key` from the response — `pop("api_key", None)`,
+    before any masking. A model with a perfectly valid key arrives here with no
+    field at all, and calling that "no declared credential" would assert something
+    false about the registry: it sends the operator looking for a configuration
+    that already exists. What happened was something else — the gateway did not
+    expose the field — and that is what the screen says. `credential.env` and
+    `credential.inline` remain here because they describe the registry correctly if
+    one day the route returns it again; today, by this path, they are unreachable.
     """
     if model.key_is_env_reference:
         return translate("credential.env", lang)
@@ -967,83 +973,84 @@ def credential_label(model: Any, lang: str) -> str:
 
 
 def render_model_details(model: Any, modal_id: str, state: Optional[str], lang: str) -> str:
-    """Modal com o que não cabe na linha do modelo.
+    """Modal with what does not fit in the model row.
 
-    A `api_base` é um endereço inteiro e o nome do provedor é um identificador
-    longo sem espaço: na célula, os dois ou estouram a coluna ou forçam a tabela
-    a rolar inteira. A CHAVE do modelo nunca aparece — só de onde ela vem.
+    `api_base` is a whole address and the provider name is a long identifier with
+    no spaces: in the cell, the two either overflow the column or force the whole
+    table to scroll. The model KEY never appears — only where it comes from.
     """
-    nao_declarado = f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
-    linhas = [
+    not_declared = f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
+    lines = [
         (translate("table.provider", lang),
          f'<span class="provider-chip">{esc(model.provider)}</span>' if model.provider
-         else nao_declarado),
+         else not_declared),
         (translate("credential.title", lang), esc(credential_label(model, lang))),
         (translate("table.status", lang),
          health_badge(state, lang) if state
          else f'<span class="text-secondary">{esc(translate("health.not_checked", lang))}</span>'),
         (translate("table.api_base", lang),
          f'<span class="font-monospace">{esc(model.api_base)}</span>' if model.api_base
-         else nao_declarado),
+         else not_declared),
     ]
-    return render_detail_modal(modal_id, model.name, linhas, lang)
+    return render_detail_modal(modal_id, model.name, lines, lang)
 
 
 def render_models_table(models: List[Any], states: Dict[str, str], lang: str,
-                        estado_do_catalogo: str = "ok", consulta: Any = None) -> str:
-    """Modelos cadastrados, nas mesmas sete colunas dos irmaos.
+                        catalog_state: str = "ok", query: Any = None) -> str:
+    """Registered models, in the same seven columns as the siblings.
 
-    Duas colunas ficam em travessao de proposito: um cadastro de modelo no
-    gateway nao tem validade nem renovacao -- quem expira e a credencial no
-    provedor, e isso o gateway nao conta. Travessao com a explicacao no modal e
-    honesto; inventar uma data nao seria.
+    Two columns show a dash on purpose: a model registry entry in the gateway has
+    no expiry or refresh -- what expires is the credential at the provider, and the
+    gateway does not tell that. A dash with the explanation in the modal is honest;
+    making up a date would not be.
 
-    `estado_do_catalogo` carrega POR QUE a lista veio vazia. Sem isso, "nenhum
-    modelo" e "nao deu para perguntar" desenham a mesma tela, e o operador vai
-    procurar um cadastro faltando quando o problema era o gateway nao ter
-    respondido.
+    `catalog_state` carries WHY the list came back empty. Without it, "no model"
+    and "it could not be asked" draw the same screen, and the operator goes looking
+    for a missing registry entry when the problem was that the gateway had not
+    responded.
     """
     if not models:
-        motivo = {
+        reason = {
             "no_key": "models.no_key",
             "unreachable": "models.unreachable",
-        }.get(estado_do_catalogo, "models.empty")
-        return estado_vazio(translate(motivo, lang))
+        }.get(catalog_state, "models.empty")
+        return empty_state(translate(reason, lang))
 
-    visiveis, estado = recortar(models, "modelos", consulta)
+    visible, state = slice_page(models, "models", query)
     rows = []
-    detalhes = []
-    for indice, model in enumerate(visiveis):
-        modal_id = f"detalhe-modelo-{indice}"
-        provedor = (f'<span class="provider-chip">{esc(model.provider)}</span>'
+    details = []
+    for index, model in enumerate(visible):
+        modal_id = f"model-detail-{index}"
+        provider = (f'<span class="provider-chip">{esc(model.provider)}</span>'
                     if model.provider else '<span class="text-secondary">—</span>')
-        # Sem validação viva ligada não há estado a mostrar: um badge cinza
-        # dizendo "desconhecido" seria inventar um veredito que ninguém emitiu.
-        veredito = states.get(model.id or model.name)
-        estado_cell = (health_badge(veredito, lang) if veredito
+        # With live validation off there is no state to show: a gray badge saying
+        # "unknown" would be making up a verdict nobody issued.
+        verdict = states.get(model.id or model.name)
+        status_cell = (health_badge(verdict, lang) if verdict
                        else '<span class="text-secondary">—</span>')
         rows.append(f"""
             <tr>
-              <td>{provedor}</td>
+              <td>{provider}</td>
               <td class="fw-semibold font-monospace">{esc(model.name)}</td>
               <td class="text-nowrap">
                 <i class="bi bi-cpu me-1 text-secondary" aria-hidden="true"></i>{esc(credential_label(model, lang))}
               </td>
-              <td>{estado_cell}</td>
+              <td>{status_cell}</td>
               <td class="text-secondary">—</td>
               <td class="text-secondary">—</td>
               <td class="text-end">{detail_button(modal_id, lang)}</td>
             </tr>""")
-        detalhes.append(render_model_details(model, modal_id, veredito, lang))
+        details.append(render_model_details(model, modal_id, verdict, lang))
 
-    return grid_paginado("modelos", cabecalho_de_dominio(rows, lang), estado, consulta,
-                         lang, "".join(detalhes))
+    return paginated_grid("models", domain_table_header(rows, lang), state, query,
+                         lang, "".join(details))
 
 
-# Gravidade dos vereditos de modelo, do PIOR para o melhor. A conexão agrega os
-# modelos que ela serve, e agregar pela média esconderia justamente o caso que
-# importa: um destino com nove modelos aceitos e um recusado está com problema.
-GRAVIDADE_DO_ESTADO = (
+# Severity of the model verdicts, from WORST to best. The connection aggregates
+# the models it serves, and aggregating by average would hide exactly the case
+# that matters: a destination with nine accepted models and one refused has a
+# problem.
+STATUS_SEVERITY = (
     "invalid",
     "unreachable",
     "rate_limited",
@@ -1055,39 +1062,39 @@ GRAVIDADE_DO_ESTADO = (
 
 
 def worst_state(states: List[str]) -> Optional[str]:
-    """O pior veredito de um conjunto, ou None quando ninguém emitiu veredito."""
-    presentes = [e for e in states if e]
-    if not presentes:
+    """The worst verdict of a set, or None when nobody issued a verdict."""
+    present = [e for e in states if e]
+    if not present:
         return None
-    for estado in GRAVIDADE_DO_ESTADO:
-        if estado in presentes:
-            return estado
-    # Estado fora do vocabulário conhecido não pode ser promovido a "ok": o
-    # badge já cai em "desconhecido", e é isso que a tela deve dizer.
-    return presentes[0]
+    for state in STATUS_SEVERITY:
+        if state in present:
+            return state
+    # A state outside the known vocabulary cannot be promoted to "ok": the badge
+    # already falls back to "unknown", and that is what the screen should say.
+    return present[0]
 
 
 def render_connection_details(connection: Any, state: Optional[str], lang: str,
                               modal_id: str) -> str:
-    """Modal com o que não cabe na linha da conexão.
+    """Modal with what does not fit in the connection row.
 
-    O endereço do destino é uma URL inteira e a lista de modelos servidos pode
-    ter dezenas de nomes: os dois estouram a coluna. A CREDENCIAL nunca aparece
-    por valor — só o nome que o operador deu a ela no gateway.
+    The destination address is a whole URL and the list of served models can have
+    dozens of names: both overflow the column. The CREDENTIAL never appears by
+    value — only the name the operator gave it in the gateway.
     """
-    nao_declarado = f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
-    linhas = [
+    not_declared = f'<span class="text-secondary">{esc(translate("table.not_declared", lang))}</span>'
+    lines = [
         (translate("table.provider", lang),
          f'<span class="provider-chip">{esc(connection.provider)}</span>' if connection.provider
-         else nao_declarado),
+         else not_declared),
         (translate("table.api_base", lang),
          f'<span class="font-monospace">{esc(connection.api_base)}</span>' if connection.api_base
-         else nao_declarado),
+         else not_declared),
         (translate("credential.title", lang),
          f'<span class="font-monospace">{esc(connection.credential_name)}</span>'
          if connection.credential_name
          else esc(credential_label(connection.models[0], lang)) if connection.models
-         else nao_declarado),
+         else not_declared),
         (translate("table.status", lang),
          health_badge(state, lang) if state
          else f'<span class="text-secondary">{esc(translate("health.not_checked", lang))}</span>'),
@@ -1095,93 +1102,93 @@ def render_connection_details(connection: Any, state: Optional[str], lang: str,
          f'<span class="text-secondary">{esc(translate("connections.lifecycle_note", lang))}</span>'),
     ]
     extra = ""
-    nomes = connection.model_names
-    if nomes:
-        itens = "".join(f'<li class="font-monospace small">{esc(n)}</li>' for n in nomes)
+    names = connection.model_names
+    if names:
+        items = "".join(f'<li class="font-monospace small">{esc(n)}</li>' for n in names)
         extra = (f'<p class="text-secondary small mb-1 mt-3">'
                  f'{esc(translate("connections.served_models", lang))}</p>'
-                 f'<ul class="mb-0">{itens}</ul>')
-    return render_detail_modal(modal_id, connection.name, linhas, lang, extra)
+                 f'<ul class="mb-0">{items}</ul>')
+    return render_detail_modal(modal_id, connection.name, lines, lang, extra)
 
 
 def render_connections_table(connections: List[Any], model_states: Dict[str, str],
-                             lang: str, consulta: Any = None) -> str:
-    """Conexões monitoradas: os destinos por trás dos modelos cadastrados.
+                             lang: str, query: Any = None) -> str:
+    """Monitored connections: the destinations behind the registered models.
 
-    As mesmas sete colunas dos irmãos. Duas delas ficam em travessão de
-    propósito: um destino do gateway não tem validade nem renovação — quem
-    expira é a credencial no provedor, e isso o gateway não conta. Travessão
-    com a explicação no modal é honesto; inventar uma data não seria.
+    The same seven columns as the siblings. Two of them show a dash on purpose: a
+    gateway destination has no expiry or refresh — what expires is the credential
+    at the provider, and the gateway does not tell that. A dash with the
+    explanation in the modal is honest; making up a date would not be.
     """
     if not connections:
-        return estado_vazio(translate("connections.empty", lang),
+        return empty_state(translate("connections.empty", lang),
                             translate("connections.empty_hint", lang))
 
-    visiveis, estado = recortar(connections, "conexoes", consulta)
+    visible, state = slice_page(connections, "connections", query)
     rows = []
-    detalhes = []
-    # Id do modal pelo ÍNDICE: o nome da conexão é uma URL ou um rótulo livre,
-    # e nada disso vale como id de elemento.
-    for indice, conexao in enumerate(visiveis):
-        modal_id = f"detalhe-conexao-{indice}"
-        veredito = worst_state([model_states.get(m.id or m.name) for m in conexao.models])
-        estado_cell = (health_badge(veredito, lang) if veredito
+    details = []
+    # Modal id by INDEX: the connection name is a URL or a free label,
+    # and none of that is valid as an element id.
+    for index, connection in enumerate(visible):
+        modal_id = f"connection-detail-{index}"
+        verdict = worst_state([model_states.get(m.id or m.name) for m in connection.models])
+        status_cell = (health_badge(verdict, lang) if verdict
                        else '<span class="text-secondary">—</span>')
-        provedor = (f'<span class="provider-chip">{esc(conexao.provider)}</span>'
-                    if conexao.provider else '<span class="text-secondary">—</span>')
-        tipo = (credential_label(conexao.models[0], lang) if conexao.models
+        provider = (f'<span class="provider-chip">{esc(connection.provider)}</span>'
+                    if connection.provider else '<span class="text-secondary">—</span>')
+        kind = (credential_label(connection.models[0], lang) if connection.models
                 else translate("credential.absent", lang))
         rows.append(f"""
             <tr>
-              <td>{provedor}</td>
-              <td class="fw-semibold">{esc(conexao.name)}
-                <div class="small text-secondary">{len(conexao.models)} {esc(translate("table.models", lang))}</div>
+              <td>{provider}</td>
+              <td class="fw-semibold">{esc(connection.name)}
+                <div class="small text-secondary">{len(connection.models)} {esc(translate("table.models", lang))}</div>
               </td>
               <td class="text-nowrap">
-                <i class="bi bi-hdd-network me-1 text-secondary" aria-hidden="true"></i>{esc(tipo)}
+                <i class="bi bi-hdd-network me-1 text-secondary" aria-hidden="true"></i>{esc(kind)}
               </td>
-              <td>{estado_cell}</td>
+              <td>{status_cell}</td>
               <td class="text-secondary">—</td>
               <td class="text-secondary">—</td>
               <td class="text-end">{detail_button(modal_id, lang)}</td>
             </tr>""")
-        detalhes.append(render_connection_details(conexao, veredito, lang, modal_id))
+        details.append(render_connection_details(connection, verdict, lang, modal_id))
 
-    return grid_paginado("conexoes", cabecalho_de_dominio(rows, lang), estado, consulta,
-                         lang, "".join(detalhes))
+    return paginated_grid("connections", domain_table_header(rows, lang), state, query,
+                         lang, "".join(details))
 
 
-def render_combos_table(combos: List[Dict[str, Any]], lang: str, consulta: Any = None) -> str:
-    """Combos de resiliencia: o combo e a cascata que ele aciona.
+def render_combos_table(combos: List[Dict[str, Any]], lang: str, query: Any = None) -> str:
+    """Resilience combos: the combo and the cascade it triggers.
 
-    O tipo do fallback vira um chip ao lado do nome quando o gateway o
-    classifica. Dois combos com o mesmo modelo principal e cascatas diferentes,
-    sem dizer por que disparam, confundiriam; um gateway que nao classifica nao
-    manda a chave, e a linha sai sem chip.
+    The fallback type becomes a chip next to the name when the gateway classifies
+    it. Two combos with the same main model and different cascades, without saying
+    why they fire, would be confusing; a gateway that does not classify does not
+    send the key, and the row comes out without a chip.
     """
     if not combos:
-        return estado_vazio(translate("combos.empty", lang),
+        return empty_state(translate("combos.empty", lang),
                             translate("combos.empty_hint", lang))
 
-    visiveis, estado = recortar(combos, "combos", consulta)
+    visible, state = slice_page(combos, "combos", query)
     rows = []
-    for combo in visiveis:
+    for combo in visible:
         models = combo.get("models") or []
         if isinstance(models, str):
             models = [models]
         preview = ", ".join(str(m) for m in models[:4])
         if len(models) > 4:
             preview += f" (+{len(models) - 4})"
-        chave_do_tipo = combo.get("kindLabelKey") or ""
-        chip = (f' <span class="provider-chip">{esc(translate(chave_do_tipo, lang))}</span>'
-                if chave_do_tipo else "")
+        kind_label_key = combo.get("kindLabelKey") or ""
+        chip = (f' <span class="provider-chip">{esc(translate(kind_label_key, lang))}</span>'
+                if kind_label_key else "")
         rows.append(f"""
             <tr>
               <td class="fw-semibold">{esc(combo.get("name", "—"))}{chip}</td>
               <td class="small text-secondary">{esc(preview) or "—"}</td>
             </tr>""")
 
-    tabela = f"""
+    table_html = f"""
         <div class="table-responsive">
           <table class="table table-dark table-hover align-middle mb-0">
             <thead>
@@ -1194,15 +1201,15 @@ def render_combos_table(combos: List[Dict[str, Any]], lang: str, consulta: Any =
             </tbody>
           </table>
         </div>"""
-    return grid_paginado("combos", tabela, estado, consulta, lang)
+    return paginated_grid("combos", table_html, state, query, lang)
 
 
 def render_cron_history(history: List[Dict[str, Any]], lang: str) -> str:
-    """Lista de execuções do agendador, cada uma com o log do que aconteceu.
+    """List of scheduler runs, each with the log of what happened.
 
-    O contador sozinho não distingue "nada a relatar" de "a inspeção falhou".
-    O log de cada ciclo é o que responde a essa pergunta sem obrigar ninguém a
-    abrir o arquivo de log do serviço.
+    The counter alone does not tell "nothing to report" from "the inspection
+    failed". The log of each cycle is what answers that question without forcing
+    anyone to open the service log file.
     """
     if not history:
         return f'<p class="text-secondary small mb-0">{esc(translate("cron.no_runs", lang))}</p>'
@@ -1226,71 +1233,72 @@ def render_cron_history(history: List[Dict[str, Any]], lang: str) -> str:
           <div class="accordion-item">
             <h3 class="accordion-header">
               <button class="accordion-button collapsed py-2" type="button"
-                      data-bs-toggle="collapse" data-bs-target="#ciclo{index}"
-                      aria-expanded="false" aria-controls="ciclo{index}">
+                      data-bs-toggle="collapse" data-bs-target="#cycle{index}"
+                      aria-expanded="false" aria-controls="cycle{index}">
                 <span class="d-flex align-items-center gap-2 w-100 pe-3">
                   <i class="bi {icon} text-{tone}" aria-hidden="true"></i>
                   <span class="font-monospace small">{esc(format_timestamp(entry.get("timestamp")))}</span>
                   <span class="ms-auto small text-secondary">
-                    {esc(linha_do_ciclo(entry, lang))}
+                    {esc(cycle_line(entry, lang))}
                   </span>
                 </span>
               </button>
             </h3>
-            <div id="ciclo{index}" class="accordion-collapse collapse">
+            <div id="cycle{index}" class="accordion-collapse collapse">
               <div class="accordion-body py-2">{body}</div>
             </div>
           </div>""")
 
-    # Cada ciclo carrega o indice da sua pagina: o script mostra uma de cada
-    # vez sem tocar no servidor. Dez por pagina, como em todo grid do painel.
-    por_pagina = POR_PAGINA
+    # Each cycle carries the index of its page: the script shows one at a time
+    # without touching the server. Ten per page, as in every grid of the dashboard.
+    per_page = PER_PAGE
     total = len(items)
-    ultima = max(1, (total + por_pagina - 1) // por_pagina)
-    blocos = []
+    last = max(1, (total + per_page - 1) // per_page)
+    blocks = []
     for i, item in enumerate(items):
-        blocos.append(f'<div class="ciclo-do-historico" data-pagina="{i // por_pagina + 1}">{item}</div>')
+        blocks.append(f'<div class="history-cycle" data-page="{i // per_page + 1}">{item}</div>')
 
-    if ultima == 1:
-        return f'''<div class="accordion accordion-flush" id="historicoCron">{"".join(blocos)}</div>'''
+    if last == 1:
+        return f'''<div class="accordion accordion-flush" id="cronHistory">{"".join(blocks)}</div>'''
 
-    botoes = "".join(
+    buttons = "".join(
         f'''<li class="page-item{" active" if n == 1 else ""}">
-             <button class="page-link pagina-do-historico" type="button" data-ir-para="{n}">{n}</button>
+             <button class="page-link history-page" type="button" data-goto="{n}">{n}</button>
            </li>'''
-        for n in range(1, ultima + 1)
+        for n in range(1, last + 1)
     )
-    return f'''<div class="accordion accordion-flush" id="historicoCron">{"".join(blocos)}</div>
+    return f'''<div class="accordion accordion-flush" id="cronHistory">{"".join(blocks)}</div>
       <nav class="d-flex justify-content-between align-items-center pt-3" aria-label="{esc(translate("pagination.label", lang))}">
-        <span class="text-secondary small" id="historicoContagem"
-              data-total="{total}" data-por-pagina="{por_pagina}"></span>
-        <ul class="pagination pagination-sm mb-0">{botoes}</ul>
+        <span class="text-secondary small" id="historyCount"
+              data-total="{total}" data-per-page="{per_page}"></span>
+        <ul class="pagination pagination-sm mb-0">{buttons}</ul>
       </nav>'''
 
 
-def linha_do_ciclo(resultado: Dict[str, Any], lang: str) -> str:
-    """O resumo de um ciclo: quantos foram olhados e o que o ciclo produziu.
+def cycle_line(result: Dict[str, Any], lang: str) -> str:
+    """The summary of a cycle: how many were looked at and what the cycle produced.
 
-    Os dois marcadores viajam juntos porque o trabalho do agendador muda com o
-    gateway -- um renova credencial, outro relata achado -- e a frase traduzida
-    usa o marcador do seu produto. `str.format` ignora o que sobra, entao passar
-    os dois deixa a MESMA chamada correta nos tres paineis; escolher um faria a
-    contagem do outro aparecer zerada na tela.
+    Both markers travel together because the scheduler's job changes with the
+    gateway -- one refreshes credentials, another reports findings -- and the
+    translated sentence uses the marker of its product. `str.format` ignores what
+    is left over, so passing both keeps the SAME call correct in all three
+    dashboards; choosing one would make the other's count show up as zero on the
+    screen.
     """
-    renovados = resultado.get("refreshedCount", resultado.get("findingsCount", 0))
-    achados = resultado.get("findingsCount", resultado.get("refreshedCount", 0))
+    renewed_count = result.get("refreshedCount", result.get("findingsCount", 0))
+    finding_count = result.get("findingsCount", result.get("refreshedCount", 0))
     return translate(
         "cron.result_line",
         lang,
-        inspected=resultado.get("totalInspected", 0),
-        refreshed=renovados,
-        findings=achados,
-        duration=resultado.get("durationMs", 0),
+        inspected=result.get("totalInspected", 0),
+        refreshed=renewed_count,
+        findings=finding_count,
+        duration=result.get("durationMs", 0),
     )
 
 
 def render_cron_card(cron: Dict[str, Any], lang: str) -> str:
-    """Cartão do agendador: o estado do ciclo e o resultado da última passada."""
+    """Scheduler card: the cycle state and the result of the last pass."""
     active = bool(cron.get("active"))
     state_icon = "bi-broadcast text-success" if active else "bi-pause-circle text-secondary"
     state_text = (
@@ -1301,14 +1309,14 @@ def render_cron_card(cron: Dict[str, Any], lang: str) -> str:
     last = cron.get("lastResult") or {}
     failed = bool(last) and (not last.get("success", True) or last.get("error"))
 
-    # O acumulado do agendador conta uma coisa em cada gateway: um soma
-    # credenciais renovadas, o outro soma achados da inspecao. Quem diz qual e o
-    # proprio estado, pelo contador que ele mantem -- rotular pelo produto faria
-    # a tela prometer um numero que aquele ciclo nunca produz.
+    # The scheduler total counts one thing in each gateway: one adds up refreshed
+    # credentials, the other adds up inspection findings. The state itself says
+    # which, through the counter it keeps -- labeling by product would make the
+    # screen promise a number that cycle never produces.
     if "totalFindings" in cron:
-        rotulo_do_total, total_do_ciclo = "cron.total_findings", cron.get("totalFindings", 0)
+        total_label, cycle_total = "cron.total_findings", cron.get("totalFindings", 0)
     else:
-        rotulo_do_total, total_do_ciclo = "cron.total_renewals", cron.get("totalRenewals", 0)
+        total_label, cycle_total = "cron.total_renewals", cron.get("totalRenewals", 0)
 
     return f"""
       <div class="card h-100">
@@ -1318,11 +1326,11 @@ def render_cron_card(cron: Dict[str, Any], lang: str) -> str:
           </span>
           <div class="d-flex gap-2">
             <button class="btn btn-outline-light btn-sm" type="button"
-                    data-bs-toggle="modal" data-bs-target="#modalHistorico">
+                    data-bs-toggle="modal" data-bs-target="#historyModal">
               <i class="bi bi-list-columns-reverse me-1" aria-hidden="true"></i>Logs
               {'<span class="badge text-bg-danger ms-1">!</span>' if failed else ""}
             </button>
-            <form method="post" action="/acoes/cron" class="m-0">
+            <form method="post" action="/actions/cron" class="m-0">
               <button class="btn btn-outline-light btn-sm" type="submit">
                 <i class="bi bi-play-fill me-1" aria-hidden="true"></i>{esc(translate("cron.run_now", lang))}
               </button>
@@ -1336,11 +1344,11 @@ def render_cron_card(cron: Dict[str, Any], lang: str) -> str:
           <dl class="row mb-0 small">
             <dt class="col-4 text-secondary fw-normal">{esc(translate("cron.next_run", lang))}</dt>
             <dd class="col-8 text-end font-monospace text-nowrap">{esc(format_timestamp(cron.get("nextRunAt")))}</dd>
-            <dt class="col-4 text-secondary fw-normal">{esc(translate(rotulo_do_total, lang))}</dt>
-            <dd class="col-8 text-end font-monospace">{esc(total_do_ciclo)}</dd>
+            <dt class="col-4 text-secondary fw-normal">{esc(translate(total_label, lang))}</dt>
+            <dd class="col-8 text-end font-monospace">{esc(cycle_total)}</dd>
             <dt class="col-4 text-secondary fw-normal mt-2">{esc(translate("cron.last_result", lang))}</dt>
             <dd class="col-8 text-end font-monospace small mb-0 mt-2 {'text-danger' if failed else ''}">
-              {esc(linha_do_ciclo(last, lang) if last else translate("cron.no_runs", lang))}
+              {esc(cycle_line(last, lang) if last else translate("cron.no_runs", lang))}
               {esc(last.get("error") or "")}
             </dd>
           </dl>
@@ -1349,30 +1357,29 @@ def render_cron_card(cron: Dict[str, Any], lang: str) -> str:
 
 
 def render_gateway_card(gateway: Dict[str, Any], db_path: str, lang: str) -> str:
-    """Cartão de liveness do gateway.
+    """Gateway liveness card.
 
-    Existe para que "o painel está de pé" e "o gateway está de pé" nunca sejam
-    confundidos: são dois processos distintos, e o painel responde mesmo com o
-    gateway fora.
+    It exists so that "the dashboard is up" and "the gateway is up" are never
+    confused: they are two separate processes, and the dashboard responds even with
+    the gateway down.
 
-    As linhas de banco e de diagnóstico só aparecem quando o estado TRAZ a
-    bandeira `dbOk`. Um gateway que não guarda banco próprio não tem o que dizer
-    ali, e desenhar "banco não encontrado" para ele afirmaria uma falha que não
-    existe.
+    The database and diagnosis lines only appear when the state BRINGS the `dbOk`
+    flag. A gateway that keeps no database of its own has nothing to say there, and
+    drawing "database not found" for it would assert a failure that does not exist.
     """
     online = bool(gateway.get("online"))
     tone = "text-success" if online else "text-danger"
     icon = "bi-plug-fill" if online else "bi-plug"
-    codigo = gateway.get("statusCode")
+    code = gateway.get("statusCode")
     label = (
-        (f'ONLINE (HTTP {esc(codigo)})' if codigo else "ONLINE")
+        (f'ONLINE (HTTP {esc(code)})' if code else "ONLINE")
         if online
         else f'{esc(translate("gateway.offline", lang))} — '
              f'{esc(gateway.get("error") or translate("gateway.no_response", lang))}'
     )
 
-    # Le a bandeira; o resumo textual nunca serve como booleano.
-    tem_banco = "dbOk" in gateway
+    # Reads the flag; the textual summary never serves as a boolean.
+    has_db_status = "dbOk" in gateway
     db_ok = bool(gateway.get("dbOk"))
     if online and db_ok:
         diagnosis = translate("gateway.diag_ok", lang)
@@ -1381,7 +1388,7 @@ def render_gateway_card(gateway: Dict[str, Any], db_path: str, lang: str) -> str
     else:
         diagnosis = translate("gateway.diag_gateway_failed", lang)
 
-    bloco_do_banco = f"""
+    db_block = f"""
             <dt class="col-5 text-secondary fw-normal">{esc(translate("gateway.database", lang))}</dt>
             <dd class="col-7 text-end font-monospace text-truncate" title="{esc(db_path)}">
               {esc(translate("gateway.db_summary", lang,
@@ -1390,7 +1397,7 @@ def render_gateway_card(gateway: Dict[str, Any], db_path: str, lang: str) -> str
                    if db_ok else translate("gateway.db_missing", lang))}
             </dd>
             <dt class="col-5 text-secondary fw-normal">{esc(translate("gateway.diagnostics", lang))}</dt>
-            <dd class="col-7 text-end font-monospace mb-0 {tone}">{esc(diagnosis)}</dd>""" if tem_banco else ""
+            <dd class="col-7 text-end font-monospace mb-0 {tone}">{esc(diagnosis)}</dd>""" if has_db_status else ""
 
     return f"""
       <div class="card h-100">
@@ -1398,7 +1405,7 @@ def render_gateway_card(gateway: Dict[str, Any], db_path: str, lang: str) -> str
           <span class="d-inline-flex align-items-center gap-2">
             <i class="bi bi-hdd-network" aria-hidden="true"></i>{esc(translate("gateway.title", lang))}
           </span>
-          <form method="post" action="/acoes/testar-gateway" class="m-0">
+          <form method="post" action="/actions/test-gateway" class="m-0">
             <button class="btn btn-outline-light btn-sm" type="submit">
               <i class="bi bi-activity me-1" aria-hidden="true"></i>{esc(translate("action.test_connection", lang))}
             </button>
@@ -1413,28 +1420,28 @@ def render_gateway_card(gateway: Dict[str, Any], db_path: str, lang: str) -> str
               <i class="bi {icon} me-1" aria-hidden="true"></i>{label}
             </dd>
             <dt class="col-5 text-secondary fw-normal">{esc(translate("gateway.latency", lang))}</dt>
-            <dd class="col-7 text-end font-monospace{'' if tem_banco else ' mb-0'}">{esc(gateway.get("latencyMs", "—"))} ms</dd>{bloco_do_banco}
+            <dd class="col-7 text-end font-monospace{'' if has_db_status else ' mb-0'}">{esc(gateway.get("latencyMs", "—"))} ms</dd>{db_block}
           </dl>
         </div>
       </div>"""
 
 
-def _campo_de_texto(nome: str, rotulo: str, valor: str, ajuda: str = "",
-                    placeholder: str = "", desabilitado: bool = False) -> str:
-    """Um campo de texto do formulario de SSO, com rotulo e ajuda traduzidos."""
-    trava = " disabled" if desabilitado else ""
-    dica = f'<div class="form-text">{esc(ajuda)}</div>' if ajuda else ""
+def _text_field(name: str, label: str, value: str, help_text: str = "",
+                    placeholder: str = "", disabled_field: bool = False) -> str:
+    """A text field of the SSO form, with translated label and help."""
+    disabled_attr = " disabled" if disabled_field else ""
+    hint = f'<div class="form-text">{esc(help_text)}</div>' if help_text else ""
     return f"""
               <div class="mb-3">
-                <label class="form-label small" for="sso_{esc(nome)}">{esc(rotulo)}</label>
-                <input class="form-control form-control-sm" id="sso_{esc(nome)}" name="{esc(nome)}"
-                       value="{esc(valor)}" placeholder="{esc(placeholder)}"
-                       autocomplete="off" spellcheck="false"{trava}>
-                {dica}
+                <label class="form-label small" for="sso_{esc(name)}">{esc(label)}</label>
+                <input class="form-control form-control-sm" id="sso_{esc(name)}" name="{esc(name)}"
+                       value="{esc(value)}" placeholder="{esc(placeholder)}"
+                       autocomplete="off" spellcheck="false"{disabled_attr}>
+                {hint}
               </div>"""
 
 
-_campo_sso = _campo_de_texto
+_sso_field = _text_field
 
 
 def render_sso_modal(
@@ -1443,42 +1450,42 @@ def render_sso_modal(
     *args,
     **kwargs,
 ) -> str:
-    """Corpo do modal de configuracao do SSO: abas OIDC e SAML2, controles de ativacao e teste.
+    """Body of the SSO configuration modal: OIDC and SAML2 tabs, enable and test controls.
 
-    O segredo do cliente NUNCA e reexibido. A tela diz apenas que existe um valor
-    guardado e oferece um campo para substitui-lo; salvar com o campo em branco
-    mantem o que ja esta la.
+    The client secret is NEVER redisplayed. The screen only says that a stored
+    value exists and offers a field to replace it; saving with the field blank
+    keeps what is already there.
     """
     lang = normalize_language(lang)
 
     if hasattr(sso_view, "base_url"):
         sso_obj = sso_view
-        prov = sso_obj.provedor
-        senha_hab = sso_obj.senha_habilitada
-        oidc_hab = sso_obj.oidc_habilitado
-        saml_hab = sso_obj.saml_habilitado
+        prov = sso_obj.provider
+        password_on = sso_obj.password_enabled
+        oidc_on = sso_obj.oidc_enabled
+        saml_on = sso_obj.saml_enabled
         base_url = sso_obj.base_url or ""
         issuer = sso_obj.issuer or ""
         client_id = sso_obj.client_id or ""
-        scopes = sso_obj.escopos or ""
-        allowed_domains = ", ".join(sso_obj.dominios)
+        scopes = sso_obj.scopes or ""
+        allowed_domains = ", ".join(sso_obj.domains)
         allowed_emails = ", ".join(sso_obj.emails)
         idp_entity_id = sso_obj.idp_entity_id or ""
         idp_sso_url = sso_obj.idp_sso_url or ""
         idp_cert = sso_obj.idp_cert or ""
-        tem_segredo = sso_obj.tem_segredo
-        do_ambiente = sso_obj.segredo_vem_do_ambiente
-        desligado = sso_obj.desligado_no_ambiente
-        from .sso import saml_disponivel
-        saml_ok = saml_disponivel()
-        callback = sso_obj.url_de_retorno() if base_url else ""
+        has_secret = sso_obj.has_secret
+        secret_from_env = sso_obj.secret_is_from_env
+        disabled_by_env = sso_obj.disabled_in_env
+        from .sso import saml_available
+        saml_ok = saml_available()
+        callback = sso_obj.callback_url() if base_url else ""
     elif isinstance(sso_view, dict) and "config" in sso_view:
-        dados = dict(sso_view)
-        config = dict(dados.get("config") or {})
+        data = dict(sso_view)
+        config = dict(data.get("config") or {})
         prov = config.get("enabled", "")
-        senha_hab = config.get("password_enabled", "1") != "0"
-        oidc_hab = config.get("oidc_enabled", "1" if prov in ("oidc", "both", "all") else "0") == "1"
-        saml_hab = config.get("saml_enabled", "1" if prov in ("saml", "both", "all") else "0") == "1"
+        password_on = config.get("password_enabled", "1") != "0"
+        oidc_on = config.get("oidc_enabled", "1" if prov in ("oidc", "both", "all") else "0") == "1"
+        saml_on = config.get("saml_enabled", "1" if prov in ("saml", "both", "all") else "0") == "1"
         base_url = config.get("base_url", "")
         issuer = config.get("issuer", "") or config.get("oidc_issuer", "")
         client_id = config.get("client_id", "") or config.get("oidc_client_id", "")
@@ -1488,17 +1495,17 @@ def render_sso_modal(
         idp_entity_id = config.get("saml_idp_entity_id", "") or config.get("idp_entity_id", "")
         idp_sso_url = config.get("saml_idp_sso_url", "") or config.get("idp_sso_url", "")
         idp_cert = config.get("saml_idp_cert", "") or config.get("idp_cert", "")
-        tem_segredo = bool(dados.get("tem_segredo"))
-        do_ambiente = bool(dados.get("segredo_do_ambiente"))
-        desligado = bool(dados.get("desligado_por_ambiente"))
-        saml_ok = bool(dados.get("saml_disponivel"))
-        callback = dados.get("callback_url") or ""
+        has_secret = bool(data.get("has_secret"))
+        secret_from_env = bool(data.get("secret_from_env"))
+        disabled_by_env = bool(data.get("disabled_by_env"))
+        saml_ok = bool(data.get("saml_available"))
+        callback = data.get("callback_url") or ""
     else:
         config = dict(sso_view or {})
         prov = config.get("enabled", "")
-        senha_hab = config.get("password_enabled", "1") != "0"
-        oidc_hab = config.get("oidc_enabled", "1" if prov in ("oidc", "both", "all") else "0") == "1"
-        saml_hab = config.get("saml_enabled", "1" if prov in ("saml", "both", "all") else "0") == "1"
+        password_on = config.get("password_enabled", "1") != "0"
+        oidc_on = config.get("oidc_enabled", "1" if prov in ("oidc", "both", "all") else "0") == "1"
+        saml_on = config.get("saml_enabled", "1" if prov in ("saml", "both", "all") else "0") == "1"
         base_url = config.get("base_url", "")
         issuer = config.get("issuer", "") or config.get("oidc_issuer", "")
         client_id = config.get("client_id", "") or config.get("oidc_client_id", "")
@@ -1508,34 +1515,34 @@ def render_sso_modal(
         idp_entity_id = config.get("saml_idp_entity_id", "") or config.get("idp_entity_id", "")
         idp_sso_url = config.get("saml_idp_sso_url", "") or config.get("idp_sso_url", "")
         idp_cert = config.get("saml_idp_cert", "") or config.get("idp_cert", "")
-        tem_segredo = bool(args[0]) if len(args) > 0 else bool(config.get("tem_segredo"))
-        do_ambiente = bool(args[1]) if len(args) > 1 else bool(config.get("segredo_do_ambiente"))
-        desligado = bool(args[2]) if len(args) > 2 else bool(config.get("desligado_pelo_ambiente"))
-        from .sso import saml_disponivel
-        saml_ok = bool(config.get("saml_disponivel", saml_disponivel()))
+        has_secret = bool(args[0]) if len(args) > 0 else bool(config.get("has_secret"))
+        secret_from_env = bool(args[1]) if len(args) > 1 else bool(config.get("secret_from_env"))
+        disabled_by_env = bool(args[2]) if len(args) > 2 else bool(config.get("disabled_by_env"))
+        from .sso import saml_available
+        saml_ok = bool(config.get("saml_available", saml_available()))
         callback = str(args[3]) if len(args) > 3 else (config.get("callback_url") or "")
 
-    aviso_ambiente = (
+    env_notice = (
         f"""
           <div class="alert alert-warning d-flex align-items-start gap-2" role="note">
             <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
             <div>{esc(translate("sso.disabled_by_env", lang))}</div>
           </div>"""
-        if desligado
+        if disabled_by_env
         else ""
     )
 
-    estado_do_segredo = (
+    secret_state = (
         translate("sso.secret_from_env", lang)
-        if do_ambiente
+        if secret_from_env
         else (
             translate("sso.secret_stored", lang)
-            if tem_segredo
+            if has_secret
             else translate("sso.secret_missing", lang)
         )
     )
 
-    bloco_callback = (
+    callback_block = (
         f"""
               <div class="mb-3">
                 <label class="form-label small">{esc(translate("sso.callback_url", lang))}</label>
@@ -1554,33 +1561,33 @@ def render_sso_modal(
         f' data-network-error="{esc(translate("sso.test_network_error", lang))}"'
     )
 
-    aba_oidc = f"""
-              {bloco_callback}
-              {_campo_de_texto("issuer", translate("sso.issuer", lang),
+    oidc_tab = f"""
+              {callback_block}
+              {_text_field("issuer", translate("sso.issuer", lang),
                                issuer, translate("sso.issuer_help", lang),
                                "https://accounts.google.com")}
-              {_campo_de_texto("client_id", translate("sso.client_id", lang),
+              {_text_field("client_id", translate("sso.client_id", lang),
                                client_id)}
               <div class="mb-3">
                 <label class="form-label small" for="sso_client_secret">{esc(translate("sso.client_secret", lang))}</label>
                 <input class="form-control form-control-sm" id="sso_client_secret" name="client_secret"
                        type="password" autocomplete="new-password"
-                       placeholder="{esc("••••••••" if tem_segredo else "")}"
-                       {"disabled" if do_ambiente else ""}>
-                <div class="form-text">{esc(estado_do_segredo)} {esc(translate("sso.secret_keep_help", lang))}</div>
+                       placeholder="{esc("••••••••" if has_secret else "")}"
+                       {"disabled" if secret_from_env else ""}>
+                <div class="form-text">{esc(secret_state)} {esc(translate("sso.secret_keep_help", lang))}</div>
               </div>
-              {_campo_de_texto("scopes", translate("sso.scopes", lang),
+              {_text_field("scopes", translate("sso.scopes", lang),
                                scopes, translate("sso.scopes_help", lang))}
               <div class="d-flex align-items-center gap-2 mt-3">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTestarOIDC">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTestOIDC">
                   <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{esc(translate("sso.test_oidc", lang))}
                 </button>
               </div>
-              <div id="resTestOIDC" class="mt-2" style="display:none"{test_labels}></div>"""
+              <div id="oidcTestResult" class="mt-2" style="display:none"{test_labels}></div>"""
 
     if saml_ok:
         base = base_url.rstrip("/") if base_url else ""
-        bloco_saml_endpoints = (
+        saml_endpoints_block = (
             f"""
               <div class="mb-3">
                 <label class="form-label small">{esc(translate("sso.saml_acs_url", lang))}</label>
@@ -1599,46 +1606,46 @@ def render_sso_modal(
         )
         saml_state = (
             translate("sso.saml_active_help", lang)
-            if saml_hab and not desligado
+            if saml_on and not disabled_by_env
             else translate("sso.saml_off_help", lang)
         )
-        aviso_saml = f"""
+        saml_notice = f"""
               <div class="alert alert-secondary d-flex align-items-start gap-2" role="note">
                 <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
                 <div>{esc(saml_state)}</div>
               </div>"""
     else:
-        bloco_saml_endpoints = ""
-        aviso_saml = f"""
+        saml_endpoints_block = ""
+        saml_notice = f"""
               <div class="alert alert-secondary d-flex align-items-start gap-2" role="note">
                 <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
                 <div>{esc(translate("sso.saml_unavailable", lang))}</div>
               </div>"""
 
-    aba_saml = f"""
-              {aviso_saml}
-              {bloco_saml_endpoints}
-              {_campo_de_texto("saml_idp_entity_id", translate("sso.idp_entity_id", lang),
-                               idp_entity_id, "", "", desabilitado=not saml_ok)}
-              {_campo_de_texto("saml_idp_sso_url", translate("sso.idp_sso_url", lang),
-                               idp_sso_url, "", "", desabilitado=not saml_ok)}
-              {_campo_de_texto("saml_idp_cert", translate("sso.idp_cert", lang),
-                               idp_cert, translate("sso.idp_cert_help", lang), "", desabilitado=not saml_ok)}
+    saml_tab = f"""
+              {saml_notice}
+              {saml_endpoints_block}
+              {_text_field("saml_idp_entity_id", translate("sso.idp_entity_id", lang),
+                               idp_entity_id, "", "", disabled_field=not saml_ok)}
+              {_text_field("saml_idp_sso_url", translate("sso.idp_sso_url", lang),
+                               idp_sso_url, "", "", disabled_field=not saml_ok)}
+              {_text_field("saml_idp_cert", translate("sso.idp_cert", lang),
+                               idp_cert, translate("sso.idp_cert_help", lang), "", disabled_field=not saml_ok)}
               <div class="d-flex align-items-center gap-2 mt-3">
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTestarSAML"{"" if saml_ok else " disabled"}>
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTestSAML"{"" if saml_ok else " disabled"}>
                   <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{esc(translate("sso.test_saml", lang))}
                 </button>
               </div>
-              <div id="resTestSAML" class="mt-2" style="display:none"{test_labels}></div>"""
+              <div id="samlTestResult" class="mt-2" style="display:none"{test_labels}></div>"""
 
     return f"""
-          {aviso_ambiente}
+          {env_notice}
           <p class="text-secondary small">{esc(translate("sso.intro", lang))}</p>
           <div class="alert alert-secondary d-flex align-items-start gap-2" role="note">
             <i class="bi bi-hdd-network" aria-hidden="true"></i>
             <div>{esc(translate("sso.tunnel_warning", lang))}</div>
           </div>
-          <form method="post" action="/acoes/sso">
+          <form method="post" action="/actions/sso">
             <input type="hidden" name="password_enabled" value="0">
             <input type="hidden" name="oidc_enabled" value="0">
             <input type="hidden" name="saml_enabled" value="0">
@@ -1646,50 +1653,50 @@ def render_sso_modal(
               <div class="card-body p-3">
                 <label class="form-label small fw-semibold text-secondary mb-2 d-block">{esc(translate("auth.authentication", lang))}</label>
                 <div class="form-check form-switch mb-2">
-                  <input class="form-check-input" type="checkbox" id="sso_password_enabled" name="password_enabled" value="1"{' checked' if senha_hab else ''}>
+                  <input class="form-check-input" type="checkbox" id="sso_password_enabled" name="password_enabled" value="1"{' checked' if password_on else ''}>
                   <label class="form-check-label small" for="sso_password_enabled">{esc(translate("sso.enable_password", lang))}</label>
                   <div class="form-text mt-0">{esc(translate("sso.enable_password_help", lang))}</div>
                 </div>
                 <div class="form-check form-switch mb-2">
-                  <input class="form-check-input" type="checkbox" id="sso_oidc_enabled" name="oidc_enabled" value="1"{' checked' if oidc_hab else ''}>
+                  <input class="form-check-input" type="checkbox" id="sso_oidc_enabled" name="oidc_enabled" value="1"{' checked' if oidc_on else ''}>
                   <label class="form-check-label small" for="sso_oidc_enabled">{esc(translate("sso.enable_oidc", lang))}</label>
                 </div>
                 <div class="form-check form-switch">
-                  <input class="form-check-input" type="checkbox" id="sso_saml_enabled" name="saml_enabled" value="1"{' checked' if saml_hab else ''}{'' if saml_ok else ' disabled'}>
+                  <input class="form-check-input" type="checkbox" id="sso_saml_enabled" name="saml_enabled" value="1"{' checked' if saml_on else ''}{'' if saml_ok else ' disabled'}>
                   <label class="form-check-label small" for="sso_saml_enabled">{esc(translate("sso.enable_saml", lang))}</label>
                 </div>
               </div>
             </div>
-            {_campo_de_texto("base_url", translate("sso.base_url", lang),
+            {_text_field("base_url", translate("sso.base_url", lang),
                              base_url, translate("sso.base_url_help", lang),
-                             "https://painel.exemplo.com")}
-            {_campo_de_texto("allowed_domains", translate("sso.allowed_domains", lang),
+                             translate("sso.base_url_placeholder", lang))}
+            {_text_field("allowed_domains", translate("sso.allowed_domains", lang),
                              allowed_domains,
-                             translate("sso.allowlist_help", lang), "empresa.com,filial.com")}
-            {_campo_de_texto("allowed_emails", translate("sso.allowed_emails", lang),
-                             allowed_emails, "", "chefe@empresa.com")}
+                             translate("sso.allowlist_help", lang), translate("sso.allowed_domains_placeholder", lang))}
+            {_text_field("allowed_emails", translate("sso.allowed_emails", lang),
+                             allowed_emails, "", translate("sso.allowed_emails_placeholder", lang))}
             <ul class="nav nav-tabs mb-3" role="tablist">
               <li class="nav-item" role="presentation">
                 <button class="nav-link active" type="button" role="tab"
-                        data-bs-toggle="tab" data-bs-target="#abaOIDC"
-                        aria-controls="abaOIDC" aria-selected="true">{esc(translate("sso.tab_oidc", lang))}</button>
+                        data-bs-toggle="tab" data-bs-target="#oidcTab"
+                        aria-controls="oidcTab" aria-selected="true">{esc(translate("sso.tab_oidc", lang))}</button>
               </li>
               <li class="nav-item" role="presentation">
                 <button class="nav-link" type="button" role="tab"
-                        data-bs-toggle="tab" data-bs-target="#abaSAML"
-                        aria-controls="abaSAML" aria-selected="false">{esc(translate("sso.tab_saml", lang))}</button>
+                        data-bs-toggle="tab" data-bs-target="#samlTab"
+                        aria-controls="samlTab" aria-selected="false">{esc(translate("sso.tab_saml", lang))}</button>
               </li>
             </ul>
             <div class="tab-content">
-              <div class="tab-pane fade show active" id="abaOIDC" role="tabpanel">{aba_oidc}
+              <div class="tab-pane fade show active" id="oidcTab" role="tabpanel">{oidc_tab}
               </div>
-              <div class="tab-pane fade" id="abaSAML" role="tabpanel">{aba_saml}
+              <div class="tab-pane fade" id="samlTab" role="tabpanel">{saml_tab}
               </div>
             </div>
             <hr>
             <div class="mb-3">
-              <label class="form-label small" for="sso_senha_atual">{esc(translate("sso.current_password", lang))}</label>
-              <input class="form-control form-control-sm" id="sso_senha_atual" name="senha_atual"
+              <label class="form-label small" for="sso_current_password">{esc(translate("sso.current_password", lang))}</label>
+              <input class="form-control form-control-sm" id="sso_current_password" name="current_password"
                      type="password" autocomplete="current-password" required>
               <div class="form-text">{esc(translate("sso.current_password_help", lang))}</div>
             </div>
@@ -1697,15 +1704,15 @@ def render_sso_modal(
               <i class="bi bi-save me-1" aria-hidden="true"></i>{esc(translate("sso.save", lang))}
             </button>
           </form>
-          {script_na_pagina(SCRIPT_DOS_TESTES_DE_SSO)}"""
+          {inline_script(SSO_TEST_SCRIPT)}"""
 
 
 
 def render_dashboard(
     *,
-    # Os seis cartoes, na ordem do contrato. Todos opcionais na assinatura: quem
-    # chama sem um deles -- um teste, um script -- continua desenhando a pagina,
-    # com o cartao no estado vazio, que e o comportamento correto.
+    # The six cards, in the contract order. All optional in the signature: whoever
+    # calls without one of them -- a test, a script -- still draws the page, with
+    # the card in the empty state, which is the correct behavior.
     connections: Optional[List[Any]] = None,
     combos: Optional[List[Dict[str, Any]]] = None,
     keys: Optional[List[Any]] = None,
@@ -1720,35 +1727,34 @@ def render_dashboard(
     auth_from_env: bool = False,
     flash: Optional[Dict[str, str]] = None,
     lang: str = DEFAULT_LANGUAGE,
-    # A query da requisicao, de onde sai a pagina de cada grid (`?pag_modelos=2`).
-    # Ausente, todo grid abre na primeira pagina -- que e o que acontece hoje,
-    # enquanto `web.py` ainda nao repassa a query.
-    consulta: Optional[Dict[str, List[str]]] = None,
-    # Estado que so um dos gateways produz. Chega por nome para que a MESMA
-    # assinatura sirva aos tres `web.py`; o que este painel nao usa fica em
-    # branco e nao aparece na tela.
+    # The request query, from which the page of each grid comes (`?page_models=2`).
+    # When absent, every grid opens on the first page.
+    query: Optional[Dict[str, List[str]]] = None,
+    # State that only one of the gateways produces. It arrives by name so that the
+    # SAME signature serves all three `web.py`; what this dashboard does not use
+    # stays blank and does not appear on the screen.
     models_state: str = "ok",
     unread: Any = (),
     model_states: Optional[Dict[str, str]] = None,
     team_aliases: Optional[Dict[str, str]] = None,
     findings: Optional[List[Dict[str, Any]]] = None,
     counters: Optional[Dict[str, Any]] = None,
-    # `proxy` e a grafia com que o `web.py` de um dos irmaos chama o gateway. As
-    # duas apontam para o mesmo estado, e a segunda sai quando `web.py` convergir.
+    # `proxy` is the spelling one sibling's `web.py` uses for the gateway. Both
+    # point to the same state, and the second one goes away when `web.py` converges.
     proxy: Optional[Dict[str, Any]] = None,
-    # Estado do SSO para a tela de configuracao, nas tres grafias que os
-    # `web.py` ainda usam. Todas opcionais: sem nenhuma, o modal aparece no
-    # estado desligado, que e o correto de um painel sem SSO configurado.
+    # SSO state for the configuration screen, in the three spellings the `web.py`
+    # files still use. All optional: with none of them, the modal appears in the
+    # off state, which is correct for a dashboard with no SSO configured.
     sso_view: Optional[Dict[str, Any]] = None,
     sso: Any = None,
     sso_config: Optional[Dict[str, str]] = None,
-    sso_tem_segredo: bool = False,
-    sso_segredo_do_ambiente: bool = False,
-    sso_desligado_pelo_ambiente: bool = False,
-    sso_endereco_de_retorno: str = "",
-    pede_senha_atual: bool = True,
+    sso_has_secret: bool = False,
+    sso_secret_from_env: bool = False,
+    sso_disabled_by_env: bool = False,
+    sso_callback_url: str = "",
+    asks_current_password: bool = True,
 ) -> str:
-    """Monta a página completa do dashboard, já com todos os dados embutidos."""
+    """Builds the full dashboard page, with all the data already embedded."""
     lang = normalize_language(lang)
     connections = connections or []
     combos = combos or []
@@ -1778,18 +1784,18 @@ def render_dashboard(
                     "bi-sliders", "text-danger"),
     ])
 
-    tabela_de_conexoes = render_connections_table(connections, model_states, lang, consulta)
-    tabela_de_chaves = render_keys_table(keys, refresh_margin, lang, team_aliases, consulta)
-    tabela_de_modelos = render_models_table(
-        models, model_states, lang, models_state, consulta)
-    tabela_de_combos = render_combos_table(combos, lang, consulta)
+    connections_table = render_connections_table(connections, model_states, lang, query)
+    keys_table = render_keys_table(keys, refresh_margin, lang, team_aliases, query)
+    models_table = render_models_table(
+        models, model_states, lang, models_state, query)
+    combos_table = render_combos_table(combos, lang, query)
     if models_state == "unreachable":  # connections are grouped from the models
-        tabela_de_conexoes = estado_vazio(translate("models.unreachable", lang))
+        connections_table = empty_state(translate("models.unreachable", lang))
     if "keys" in unread:  # "none issued" would be a claim about a list nobody read
-        tabela_de_chaves = estado_vazio(translate("keys.unreachable", lang))
+        keys_table = empty_state(translate("keys.unreachable", lang))
     if "combos" in unread:
-        tabela_de_combos = estado_vazio(translate("combos.unreachable", lang))
-    corpo_do_sso = render_sso_modal(sso, lang)
+        combos_table = empty_state(translate("combos.unreachable", lang))
+    sso_modal_body = render_sso_modal(sso, lang)
 
     return f"""<!DOCTYPE html>
 <html lang="{esc(lang)}" data-bs-theme="dark">
@@ -1798,23 +1804,23 @@ def render_dashboard(
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <link rel="icon" href="{FAVICON}">
-  <title>{NOME_DO_PRODUTO}</title>
-  {folha_do_cdn(BOOTSTRAP_CSS)}
-  {folha_do_cdn(BOOTSTRAP_ICONS)}
-  {folha_do_cdn(FLAG_ICONS)}
+  <title>{PRODUCT_NAME}</title>
+  {cdn_stylesheet(BOOTSTRAP_CSS)}
+  {cdn_stylesheet(BOOTSTRAP_ICONS)}
+  {cdn_stylesheet(FLAG_ICONS)}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="{GOOGLE_FONTS}">
-  {script_de_idioma()}
+  {language_script()}
   <style>
     /* ------------------------------------------------------------------
-       Identidade visual: os tres paineis da familia RTKSync tem a MESMA
-       estrutura e a MESMA folha de estilo. O que muda e o valor dos nove
-       papeis cromaticos, e eles vivem todos em identidade.py.
-       Trocar o produto e trocar aquele arquivo, nada mais.
+       Visual identity: the three dashboards of the RTKSync family have the
+       SAME structure and the SAME stylesheet. What changes is the value of
+       the nine color roles, and they all live in identity.py.
+       Swapping the product means swapping that file, nothing else.
        ------------------------------------------------------------------ */
     :root {{
-{tokens_do_tema()}
+{theme_tokens()}
     }}
     body {{ background: var(--bg); color: var(--text); }}
     .card {{ background: var(--surface); border: 1px solid var(--line); }}
@@ -1825,10 +1831,10 @@ def render_dashboard(
                       padding: .15rem .5rem; font-family: var(--bs-font-monospace); font-size: .78rem;
                       text-transform: uppercase; }}
     .table-dark {{ --bs-table-bg: transparent; --bs-table-border-color: var(--line); }}
-    /* A marca e icone BRANCO sobre um tom claro do proprio tema. O gradiente
-       de duas cores fazia as tres telas parecerem a mesma marca em cores
-       diferentes; com a forma do icone distinta e o fundo discreto, quem
-       identifica o produto e o desenho, e a cor fica por conta do tema. */
+    /* The brand is a WHITE icon over a light tone of the theme itself. The
+       two-color gradient made the three screens look like the same brand in
+       different colors; with a distinct icon shape and a discreet background,
+       the drawing identifies the product, and the color is left to the theme. */
     .brand-mark {{ width: 2.25rem; height: 2.25rem; display: grid; place-items: center; border-radius: .5rem;
                    background: color-mix(in srgb, var(--brand-b) 22%, transparent);
                    border: 1px solid color-mix(in srgb, var(--brand-b) 45%, transparent);
@@ -1838,28 +1844,28 @@ def render_dashboard(
     .accordion-button:not(.collapsed) {{ background: var(--surface-2); color: #fff; box-shadow: none; }}
     .cron-log {{ white-space: pre-wrap; word-break: break-word; font-size: .8rem; color: var(--text-dim);
                  background: var(--bg); border: 1px solid var(--line); border-radius: .35rem; padding: .6rem; }}
-    /* O botao primario segue o acento do produto, em vez do azul fixo do
-       Bootstrap: senao os tres mudam de fundo e ficam com o mesmo botao, o que
-       faz a identidade parecer acidental. */
+    /* The primary button follows the product accent, instead of Bootstrap's fixed
+       blue: otherwise the three change backgrounds and keep the same button, which
+       makes the identity look accidental. */
     .btn-primary {{ --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent);
                     --bs-btn-hover-bg: var(--accent-2); --bs-btn-hover-border-color: var(--accent-2);
                     --bs-btn-active-bg: var(--accent-2); --bs-btn-active-border-color: var(--accent-2);
                     --bs-btn-color: var(--bg); --bs-btn-hover-color: var(--bg); --bs-btn-active-color: var(--bg); }}
     a {{ color: var(--accent-2); }}
     a:hover {{ color: var(--accent); }}
-    /* Abas do modal de acesso federado: pintadas com os tokens que ja existem, e
-       nunca com tokens novos -- um token a mais aqui seria um componente que so
-       um painel sabe desenhar. O Bootstrap deixa a aba inativa quase invisivel
-       sobre superficie escura, e a ativa com a borda da propria pagina. */
+    /* Tabs of the federated access modal: painted with the tokens that already
+       exist, never with new ones -- one extra token here would be a component only
+       one dashboard knows how to draw. Bootstrap leaves the inactive tab almost
+       invisible on a dark surface, and the active one with the page's own border. */
     .nav-tabs {{ border-bottom-color: var(--line); }}
     .nav-tabs .nav-link {{ color: var(--text-dim); }}
     .nav-tabs .nav-link.active {{ background: var(--surface-2); color: var(--text);
                                   border-color: var(--line) var(--line) var(--surface-2); }}
     .form-control, .form-control:focus {{ background: var(--bg); color: var(--text);
                                           border-color: var(--line); box-shadow: none; }}
-    /* Barra de paginas de cada grid. O Bootstrap desenha a paginacao clara, que
-       sobre a superficie escura do painel fica ilegivel. */
-    .barra-paginas {{ border-top: 1px solid var(--line); }}
+    /* Page bar of each grid. Bootstrap draws a light pagination, which is
+       unreadable on the dashboard's dark surface. */
+    .pagination-bar {{ border-top: 1px solid var(--line); }}
     .pagination {{ --bs-pagination-bg: var(--surface); --bs-pagination-color: var(--accent-2);
                    --bs-pagination-border-color: var(--line);
                    --bs-pagination-hover-bg: var(--surface-2); --bs-pagination-hover-color: var(--accent);
@@ -1869,46 +1875,46 @@ def render_dashboard(
                    --bs-pagination-active-color: var(--bg);
                    --bs-pagination-disabled-bg: var(--surface); --bs-pagination-disabled-color: var(--text-dim);
                    --bs-pagination-disabled-border-color: var(--line); }}
-    /* Barra de acoes do cabecalho: todos os controles com a MESMA altura. O
-       seletor de idioma carrega so a bandeira, um elemento com altura propria;
-       sem texto ao lado para definir a linha, ele esticava o botao. */
-    .barra-acoes {{ display: flex; align-items: stretch; gap: .5rem; }}
-    .barra-acoes > * {{ display: flex; align-items: center; }}
-    .barra-acoes .btn {{ height: 2rem; padding-top: 0; padding-bottom: 0;
+    /* Header action bar: all controls with the SAME height. The language selector
+       carries only the flag, an element with its own height; with no text beside
+       it to define the line, it stretched the button. */
+    .action-bar {{ display: flex; align-items: stretch; gap: .5rem; }}
+    .action-bar > * {{ display: flex; align-items: center; }}
+    .action-bar .btn {{ height: 2rem; padding-top: 0; padding-bottom: 0;
                          display: inline-flex; align-items: center; line-height: 1; }}
-    .barra-acoes .fi {{ line-height: 1; }}
-    /* A tabela de dominio tem sete colunas, e sem largura declarada o navegador
-       as reparte pelo conteudo: a coluna com a frase mais longa recebia a menor
-       fatia e quebrava em quatro linhas, enquanto "Tipo" e "Status", de largura
-       fixa, sobravam espaco. Declarar a divisao resolve na origem, e
-       `table-layout: fixed` faz o navegador respeita-la em vez de recalcular. */
-    .tabela-dominio {{ table-layout: fixed; }}
-    .tabela-dominio th, .tabela-dominio td {{ padding: .6rem .5rem; vertical-align: top; }}
-    /* Com table-layout:fixed a largura da coluna e lei, e text-nowrap
-       (white-space:nowrap!important) sem overflow:hidden nao corta nem quebra:
-       o excesso se desenha POR CIMA da coluna vizinha. Foi assim que a validade
-       apareceu escrita sobre a data de renovacao. O corte com reticencias
-       mantem a linha legivel; o texto inteiro fica no botao (i) da linha. */
-    .tabela-dominio td, .tabela-dominio th {{ overflow: hidden; text-overflow: ellipsis; }}
-    /* O cabecalho nao pode quebrar no meio da palavra ("Detalhe" / "s"). */
-    .tabela-dominio th {{ white-space: nowrap; }}
-    .tabela-dominio col.c-provedor    {{ width: 8rem; }}
-    .tabela-dominio col.c-nome        {{ width: auto; }}
-    .tabela-dominio col.c-tipo        {{ width: 9.5rem; }}
-    .tabela-dominio col.c-status      {{ width: 9.5rem; }}
-    .tabela-dominio col.c-validade    {{ width: 11rem; }}
-    .tabela-dominio col.c-renovacao   {{ width: 10.5rem; }}
-    .tabela-dominio col.c-detalhe     {{ width: 5.5rem; }}
-    /* O nome do provedor e um identificador longo e sem espaco
-       (openai-compatible-chat-ollama-local): sem isto ele estoura a coluna ou
-       forca a tabela a rolar horizontalmente inteira. */
-    .tabela-dominio .provider-chip {{ display: inline-block; max-width: 100%;
+    .action-bar .fi {{ line-height: 1; }}
+    /* The domain table has seven columns, and with no declared width the browser
+       splits them by content: the column with the longest sentence got the smallest
+       slice and broke into four lines, while "Type" and "Status", of fixed width,
+       had space to spare. Declaring the split solves it at the source, and
+       `table-layout: fixed` makes the browser respect it instead of recalculating. */
+    .domain-table {{ table-layout: fixed; }}
+    .domain-table th, .domain-table td {{ padding: .6rem .5rem; vertical-align: top; }}
+    /* With table-layout:fixed the column width is law, and text-nowrap
+       (white-space:nowrap!important) without overflow:hidden neither cuts nor
+       wraps: the excess is drawn OVER the neighboring column. That is how the
+       expiry showed up written over the refresh date. Truncating with an ellipsis
+       keeps the line readable; the full text is in the (i) button of the row. */
+    .domain-table td, .domain-table th {{ overflow: hidden; text-overflow: ellipsis; }}
+    /* The header must not break mid-word ("Detail" / "s"). */
+    .domain-table th {{ white-space: nowrap; }}
+    .domain-table col.c-provider    {{ width: 8rem; }}
+    .domain-table col.c-name        {{ width: auto; }}
+    .domain-table col.c-type        {{ width: 9.5rem; }}
+    .domain-table col.c-status      {{ width: 9.5rem; }}
+    .domain-table col.c-expiry    {{ width: 11rem; }}
+    .domain-table col.c-renewal   {{ width: 10.5rem; }}
+    .domain-table col.c-detail     {{ width: 5.5rem; }}
+    /* The provider name is a long identifier with no spaces
+       (openai-compatible-chat-ollama-local): without this it overflows the column
+       or forces the whole table to scroll horizontally. */
+    .domain-table .provider-chip {{ display: inline-block; max-width: 100%;
                                        overflow-wrap: anywhere; white-space: normal; }}
-    .tabela-dominio .diagnostico {{ overflow-wrap: anywhere; }}
-    /* Em tela estreita a tabela rola sozinha, em vez de espremer as colunas
-       ate o texto virar uma palavra por linha. */
+    .domain-table .diagnostics {{ overflow-wrap: anywhere; }}
+    /* On a narrow screen the table scrolls on its own, instead of squeezing the
+       columns until the text becomes one word per line. */
     @media (max-width: 1200px) {{
-      .tabela-dominio {{ min-width: 68rem; }}
+      .domain-table {{ min-width: 68rem; }}
     }}
   </style>
 </head>
@@ -1920,17 +1926,17 @@ def render_dashboard(
 
     <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
       <div class="d-flex align-items-center gap-3">
-        <span class="brand-mark"><i class="bi {ICONE_DO_PRODUTO}" aria-hidden="true"></i></span>
+        <span class="brand-mark"><i class="bi {PRODUCT_ICON}" aria-hidden="true"></i></span>
         <div>
-          <h1 class="h4 mb-0">{NOME_DO_PRODUTO}</h1>
+          <h1 class="h4 mb-0">{PRODUCT_NAME}</h1>
           <p class="text-secondary small mb-0 font-monospace">
             {esc(router_url or translate("app.gateway_unset", lang))}
           </p>
         </div>
       </div>
-      <div class="barra-acoes">
+      <div class="action-bar">
         {render_language_switcher(lang)}
-        <form method="post" action="/acoes/cron" class="m-0">
+        <form method="post" action="/actions/cron" class="m-0">
           <button class="btn btn-primary btn-sm" type="submit">
             <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>{esc(translate("action.sync_now", lang))}
           </button>
@@ -1950,9 +1956,9 @@ def render_dashboard(
     <div class="row g-3 mb-4">{metrics}
     </div>
 
-    <!-- Os seis cartoes, na ordem acordada para os tres paineis:
-         1 conexao com o gateway - 2 agendador - 3 conexoes monitoradas
-         4 chaves virtuais - 5 modelos cadastrados - 6 combos de resiliencia -->
+    <!-- The six cards, in the order agreed for the three dashboards:
+         1 gateway connection - 2 scheduler - 3 monitored connections
+         4 virtual keys - 5 registered models - 6 resilience combos -->
     <div class="row g-3 mb-4">
       <div class="col-lg-6">{render_gateway_card(gateway, db_path, lang)}</div>
       <div class="col-lg-6">{render_cron_card(cron, lang)}</div>
@@ -1965,7 +1971,7 @@ def render_dashboard(
         </span>
         <span class="badge text-bg-dark">{len(connections)}</span>
       </div>
-      {tabela_de_conexoes}
+      {connections_table}
     </div>
 
     <div class="card mb-4">
@@ -1975,7 +1981,7 @@ def render_dashboard(
         </span>
         <span class="badge text-bg-dark">{len(keys)}</span>
       </div>
-      {tabela_de_chaves}
+      {keys_table}
     </div>
 
     <div class="card mb-4">
@@ -1985,7 +1991,7 @@ def render_dashboard(
         </span>
         <span class="badge text-bg-dark">{len(models)}</span>
       </div>
-      {tabela_de_modelos}
+      {models_table}
     </div>
 
     <div class="card mb-4">
@@ -1995,7 +2001,7 @@ def render_dashboard(
         </span>
         <span class="badge text-bg-dark">{len(combos)}</span>
       </div>
-      {tabela_de_combos}
+      {combos_table}
     </div>
 
     <footer class="d-flex flex-wrap justify-content-between gap-2 text-secondary small pb-3">
@@ -2003,7 +2009,7 @@ def render_dashboard(
         <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{esc(translate("footer.signed_in", lang))}
         <span class="font-monospace">{esc(current_user)}</span>
         <button class="btn btn-link btn-sm p-0 ms-2 align-baseline text-secondary"
-                data-bs-toggle="modal" data-bs-target="#modalCredenciais">
+                data-bs-toggle="modal" data-bs-target="#credentialsModal">
           <i class="bi bi-key me-1" aria-hidden="true"></i>{esc(translate("action.change_credentials", lang))}
         </button>
       </span>
@@ -2012,10 +2018,10 @@ def render_dashboard(
         <span class="font-monospace">{esc(generated_at)}</span>
       </span>
     </footer>
-    {rodape_da_pathbit()}
+    {pathbit_footer()}
   </div>
 
-  <div class="modal fade" id="modalHistorico" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="historyModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
@@ -2041,13 +2047,13 @@ def render_dashboard(
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="{esc(translate("action.close", lang))}"></button>
         </div>
-        <div class="modal-body">{corpo_do_sso}
+        <div class="modal-body">{sso_modal_body}
         </div>
       </div>
     </div>
   </div>
 
-  <div class="modal fade" id="modalCredenciais" tabindex="-1" aria-hidden="true">
+  <div class="modal fade" id="credentialsModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="modal-header">
@@ -2057,14 +2063,14 @@ def render_dashboard(
           <button type="button" class="btn-close" data-bs-dismiss="modal"
                   aria-label="{esc(translate("action.close", lang))}"></button>
         </div>
-        <div class="modal-body">{render_credentials_modal(auth_from_env, lang, pede_senha_atual)}
+        <div class="modal-body">{render_credentials_modal(auth_from_env, lang, asks_current_password)}
         </div>
       </div>
     </div>
   </div>
 
-  {script_do_cdn(JQUERY_JS)}
-  {script_do_cdn(BOOTSTRAP_JS)}
-  {script_na_pagina(SCRIPT_DO_PAINEL)}
+  {cdn_script(JQUERY_JS)}
+  {cdn_script(BOOTSTRAP_JS)}
+  {inline_script(DASHBOARD_SCRIPT)}
 </body>
 </html>"""

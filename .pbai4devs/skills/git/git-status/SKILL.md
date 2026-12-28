@@ -1,12 +1,11 @@
 ---
 name: git-status
-description: Inspeciona o estado do repositório e das branches locais e remotas.
+description: Inspects the state of the repository and of local and remote branches.
 ---
 
 # git-status
 
-Mostre branch, alterações preparadas e não preparadas, arquivos não rastreados e
-divergência do upstream. Use `GIT_OPTIONAL_LOCKS=0` nas consultas, sem presumir
-que isso garanta a preservação exata dos bytes do índice. Se ela for exigida,
-use apenas um método comprovadamente seguro para o repositório ou informe a
-limitação.
+Show the branch, staged and unstaged changes, untracked files and divergence
+from upstream. Use `GIT_OPTIONAL_LOCKS=0` in queries, without assuming that this
+guarantees exact preservation of the index bytes. If it is required, use only a
+method proven safe for the repository or state the limitation.

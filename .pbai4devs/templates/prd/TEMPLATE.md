@@ -1,30 +1,30 @@
 ---
-description: Requisitos de produto.
-status: rascunho
+description: Product requirements.
+status: draft
 ---
 
 # PRD
 
-## Problema e objetivo
+## Problem and goal
 
-A definir.
+TBD.
 
-## Público e necessidades
+## Audience and needs
 
-A definir.
+TBD.
 
-## Escopo e requisitos
+## Scope and requirements
 
-A definir.
+TBD.
 
-## Sucesso e validação
+## Success and validation
 
-A definir.
+TBD.
 
-## Dependências e questões pendentes
+## Dependencies and open questions
 
-A definir.
+TBD.
 
-## Aprovação
+## Approval
 
-Pendente.
+Pending.

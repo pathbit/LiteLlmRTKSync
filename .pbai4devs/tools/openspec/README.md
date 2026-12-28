@@ -1,35 +1,34 @@
 ---
-description: Validação e arquivamento de deltas com o CLI OpenSpec.
+description: Delta validation and archiving with the OpenSpec CLI.
 ---
 
 # OpenSpec
 
-O plugin instala o CLI [OpenSpec, da Fission AI][source], sob a
-[licença MIT][license]. O instalador obtém `@fission-ai/openspec` e verifica
-o binário `openspec` com `--version`. A instalação exige seleção explícita.
+The plugin installs the [OpenSpec CLI, from Fission AI][source], under the
+[MIT license][license]. The installer gets `@fission-ai/openspec` and checks the
+`openspec` binary with `--version`. Installation requires explicit selection.
 
-Na raiz do projeto com o AgentDevKit instalado:
+At the root of a project that has AgentDevKit installed:
 
 ```console
 npx @pathbit/agentdevkit plugins install openspec
 npx @pathbit/agentdevkit plugins check openspec
 ```
 
-Em um projeto com uma mudança OpenSpec concluída, substitua `entrega` pelo ID
-da mudança e revise o delta antes de executar o arquivamento.
+In a project with a completed OpenSpec change, replace `my-change` with the ID
+of the change and review the delta before running the archive.
 
 ```console
-node .pbai4devs/tools/bin/openspec.mjs validate entrega --type change --strict
-node .pbai4devs/tools/bin/openspec.mjs archive entrega --yes
+node .pbai4devs/tools/bin/openspec.mjs validate my-change --type change --strict
+node .pbai4devs/tools/bin/openspec.mjs archive my-change --yes
 ```
 
-O arquivamento aplica os deltas aprovados às specs vigentes e move a mudança
-para `openspec/changes/archive/`. O `--yes` confirma a escrita sem prompt.
-Para adotar OpenSpec em um projeto novo, escolha e execute seu fluxo de
-preparação separadamente. O plugin deixa a configuração de OpenSpec a cargo
-do projeto.
+Archiving applies the approved deltas to the current specs and moves the change
+to `openspec/changes/archive/`. `--yes` confirms the write without a prompt.
+To adopt OpenSpec in a new project, choose and run its setup flow separately.
+The plugin leaves the OpenSpec configuration up to the project.
 
-[Documentação do CLI][cli] · [Ferramentas](../README.md)
+[CLI documentation][cli] · [Tools](../README.md)
 
 [source]: https://github.com/Fission-AI/OpenSpec
 [license]: https://github.com/Fission-AI/OpenSpec/blob/v2.1.1/LICENSE

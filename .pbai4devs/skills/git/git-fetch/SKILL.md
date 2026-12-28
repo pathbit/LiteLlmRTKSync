@@ -1,10 +1,10 @@
 ---
 name: git-fetch
-description: Busca atualizações do remoto sem integrar alterações locais.
+description: Fetches updates from the remote without integrating local changes.
 ---
 
 # git-fetch
 
-Confira o remoto solicitado e busque suas referências sem alterar arquivos de
-trabalho ou integrar branches. Informe atualizações e divergências relevantes;
-não descarte alterações.
+Check the requested remote and fetch its refs without changing working tree
+files or integrating branches. Report relevant updates and divergences; do not discard
+changes.

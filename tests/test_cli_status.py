@@ -68,56 +68,56 @@ class StatusCommandTests(unittest.TestCase):
         code, output, error = self.run_status(key_status=401)
         self.assertEqual(code, 2)
         self.assertEqual(output, "")
-        self.assertIn("master key recusada", error)
+        self.assertIn("master key refused", error)
         self.assertNotIn("Traceback", error)
         self.assertNotIn("synthetic-key", error)
 
     def test_a_malformed_answer_is_an_operational_error_not_a_limit_finding(self):
-        """Saída 1 quer dizer "há limite incoerente": um traceback não pode sair com ela."""
-        # Um total de páginas ilegível levantava ValueError; hoje o cliente o
-        # relata pelo nome, e aqui a leitura é posta para levantar de propósito.
+        """Exit code 1 means "there is an incoherent limit": a traceback must not exit with it."""
+        # An unreadable page total used to raise ValueError; today the client reports it
+        # by name, and here the read is made to raise on purpose.
         for health_status in (200, 503):
             with self.subTest(health_status=health_status), patch.object(
-                GatewayClient, "list_keys", side_effect=ValueError("resposta malformada")
+                GatewayClient, "list_keys", side_effect=ValueError("malformed response")
             ):
                 code, output, error = self.run_status(health_status=health_status)
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
-                self.assertIn("[ERRO] LiteLLM: erro inesperado (ValueError)", error)
+                self.assertIn("[ERROR] LiteLLM: unexpected error (ValueError)", error)
                 self.assertNotIn("Traceback", error)
                 self.assertNotIn("synthetic-key", error)
 
     def test_a_total_of_pages_that_is_not_a_number_is_named_in_the_error(self):
         for health_status in (200, 503):
             with self.subTest(health_status=health_status):
-                code, output, error = self.run_status(total_pages="muitas", health_status=health_status)
+                code, output, error = self.run_status(total_pages="many", health_status=health_status)
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
-                self.assertIn("[ERRO] LiteLLM: /key/list: o proxy devolveu um total_pages que não é um número", error)
-                self.assertNotIn("erro inesperado", error)
-                self.assertNotIn("muitas", error)
+                self.assertIn("[ERROR] LiteLLM: /key/list: the proxy returned a total_pages that is not a number", error)
+                self.assertNotIn("unexpected error", error)
+                self.assertNotIn("many", error)
 
     def test_an_unavailable_proxy_remains_an_operational_error(self):
         code, output, error = self.run_status(health_status=503)
         self.assertEqual(code, 2)
         self.assertEqual(output, "")
-        self.assertIn("inacessível", error)
+        self.assertIn("unreachable", error)
 
     def test_an_inconsistent_limit_keeps_its_own_exit_code(self):
         code, output, error = self.run_status(rpm_limit=100)
         self.assertEqual(code, 1)
-        self.assertIn("[INCOERENTE]", output)
+        self.assertIn("[INCOHERENT]", output)
         self.assertEqual(error, "")
 
     def test_a_zero_limit_is_reported_as_a_key_that_passes_nothing(self):
         code, output, error = self.run_status(rpm_limit=0)
         self.assertEqual(code, 1)
-        self.assertIn("[INCOERENTE] rpm_limit: a chave 'example' declara 0", output)
-        self.assertIn("o gateway recusa toda requisição desta chave", output)
+        self.assertIn("[INCOHERENT] rpm_limit: key 'example' declares 0", output)
+        self.assertIn("the gateway refuses every request of this key", output)
         self.assertEqual(error, "")
 
     def test_consistent_limits_pass(self):
         code, output, error = self.run_status()
         self.assertEqual(code, 0)
-        self.assertIn("Nenhuma incoerência", output)
+        self.assertIn("No incoherence", output)
         self.assertEqual(error, "")

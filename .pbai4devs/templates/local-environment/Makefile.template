@@ -1,0 +1,48 @@
+# TEMPLATE: fill in the stack commands; missing values fail.
+COMPOSE_FILE ?= infra/compose/compose.local.yml
+COMPOSE = docker compose -f $(COMPOSE_FILE)
+BUILD_COMMAND ?=
+TEST_COMMAND ?=
+LINT_COMMAND ?=
+SETUP_COMMAND ?=
+
+define DOCTOR_COMMANDS
+docker version
+docker compose version
+$(COMPOSE) config --quiet
+endef
+
+.PHONY: help doctor setup up down logs test lint build
+.DEFAULT_GOAL := help
+
+help:
+	@printf '%s\n' 'doctor setup up down logs test lint build'
+
+doctor:
+	$(DOCTOR_COMMANDS)
+
+setup:
+	$(if $(strip $(SETUP_COMMAND)),,$(error Set SETUP_COMMAND to the real setup of the project))
+	$(SETUP_COMMAND)
+	$(DOCTOR_COMMANDS)
+
+up: doctor
+	$(COMPOSE) up -d --wait
+
+down:
+	$(COMPOSE) down
+
+logs:
+	$(COMPOSE) logs --follow --tail=100
+
+test:
+	$(if $(strip $(TEST_COMMAND)),,$(error Set TEST_COMMAND to the real tests))
+	$(TEST_COMMAND)
+
+lint:
+	$(if $(strip $(LINT_COMMAND)),,$(error Set LINT_COMMAND to the real lint command))
+	$(LINT_COMMAND)
+
+build:
+	$(if $(strip $(BUILD_COMMAND)),,$(error Set BUILD_COMMAND to the real build))
+	$(BUILD_COMMAND)

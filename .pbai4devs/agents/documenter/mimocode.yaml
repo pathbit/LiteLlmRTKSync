@@ -1,0 +1,8 @@
+---
+description: Documents systems in use and keeps text and examples consistent with the evidence.
+mode: subagent
+permission:
+  edit: ask
+  bash: ask
+  webfetch: deny
+---

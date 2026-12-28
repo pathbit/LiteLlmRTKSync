@@ -1,6 +1,6 @@
 // Coordinate cooperating CLI and direct-sync writers using the same journal.
-import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { closeSync, constants, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { assertNoNestedGit } from './git-environment.mjs';
 import { assertPrivateStorageIgnored, planUntrack } from './gitignore.mjs';
@@ -165,6 +165,16 @@ function syncDirectory(path) {
   try { fsyncSync(fd); } finally { closeSync(fd); }
 }
 
+// Records the current path in a store whose folder was moved or copied while the journal was idle.
+function reanchor(store, layout) {
+  try {
+    const temporary = join(store, 'journal', 'staging', `${randomUUID()}.origin`);
+    writeOrigin(temporary, layout);
+    renameSync(temporary, join(store, 'origin.json'));
+    syncDirectory(store);
+  } catch (cause) { throw failure('E_RECOVERY_STORE', { cause, store }); }
+}
+
 function initialize(layout) {
   const store = layout.missing.length ? join(layout.anchor, externalName(layout.target)) : internalStore(layout, true);
   if (!layout.missing.length) protectLocalStorage(layout.target, internalStorePath);
@@ -193,11 +203,15 @@ function inspectLocated(layout, store) {
   const currentInfo = originalInfo ? infoAt(layout.target) : null;
   const sameTarget = originalRoot.target === layout.target || (originalInfo?.isDirectory() && currentInfo?.isDirectory()
     && originalInfo.ino !== 0n && currentInfo.ino === originalInfo.ino && currentInfo.dev === originalInfo.dev);
-  if (!sameTarget || !expected.some(path => pathKey(path) === pathKey(store))) {
-    throw failure('E_RECOVERY_STORE', { store });
-  }
   const state = inspectRecoveryJournal(journal, { includeManifest: true });
-  const location = { target: layout.target, store, journal, storeOrigin: originalRoot };
+  // The store sits inside this folder but records another path: the folder was moved or copied.
+  // An idle journal has nothing bound to the old path, so the store follows the folder.
+  const movedFrom = !sameTarget && !originalRoot.missing.length
+    && [internalStorePath, legacyStorePath].some(path => store === join(layout.target, path)) ? originalRoot.target : undefined;
+  if (movedFrom ? state.status !== 'ready' : !sameTarget || !expected.some(path => pathKey(path) === pathKey(store))) {
+    throw failure('E_RECOVERY_STORE', { store, ...(movedFrom && state.status === 'pending' ? { movedFrom } : {}) });
+  }
+  const location = { target: layout.target, store, journal, storeOrigin: originalRoot, ...(movedFrom ? { movedFrom } : {}) };
   if (state.status !== 'pending') return { ...state, ...location };
   const paths = operationPaths(store, state.id), operationInfo = infoAt(paths.operation);
   let operationRoot = null;
@@ -246,7 +260,8 @@ export function inspectProjectRecovery(target) {
     return store ? inspectLocated(located.layout, store) : { status: 'ready', generation: 0, head: null };
   } catch (cause) {
     return { status: 'invalid', reason: cause.code === 'EACCES' || cause.code === 'E_RECOVERY_ACL_UNAVAILABLE' ? 'unreadable' : 'invalid-store',
-      ...(store || cause.store ? { store: store || cause.store } : {}), ...(cause.stores ? { stores: cause.stores } : {}) };
+      ...(store || cause.store ? { store: store || cause.store } : {}), ...(cause.stores ? { stores: cause.stores } : {}),
+      ...(cause.movedFrom ? { movedFrom: cause.movedFrom } : {}) };
   }
 }
 
@@ -266,6 +281,7 @@ export function startProjectRecovery(target, entries) {
   const state = inspectProjectRecovery(target);
   checkReady(state);
   if (!state.store) throw failure('E_RECOVERY_STORE');
+  if (state.movedFrom) reanchor(state.store, layout);
   const { generation, id } = reserveRecovery(state.journal);
   const paths = operationPaths(state.store, id);
   const tx = { target: state.target, store: state.store, journal: state.journal, ...paths, generation, id,

@@ -1,0 +1,6 @@
+# Normalizes text files and preserves the binary files that Git detects.
+* text=auto eol=lf
+
+# Windows scripts use CRLF on checkout.
+*.bat text eol=crlf
+*.cmd text eol=crlf

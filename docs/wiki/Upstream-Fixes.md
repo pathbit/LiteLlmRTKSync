@@ -1,5 +1,7 @@
 # Upstream Fixes
 
+English | [Português (Brasil)](Upstream-Fixes-pt-BR.md) | [Español](Upstream-Fixes-es.md)
+
 What was found in LiteLLM while building this synchronizer, and what was reported back.
 
 The rule we follow: describe the behaviour, show how to reproduce it, and never restate a
@@ -15,7 +17,7 @@ provider's policy we cannot verify.
 `rpm_limit=60`. The key is created, the API returns it, the UI shows 600. Every request is
 measured against 60.
 
-**Why it matters.** The most restrictive ceiling on the path always wins, which is correct. What
+**Why it matters.** The most restrictive cap on the path always wins, which is correct. What
 is missing is any signal that the two numbers disagree. Whoever configured the key believes they
 provisioned 600, and the difference only surfaces as unexplained throttling — at which point the
 record and the behaviour say different things and nobody knows which to trust.
@@ -26,12 +28,12 @@ record and the behaviour say different things and nobody knows which to trust.
 curl -s -X POST "$LITELLM_URL/team/new" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"team_alias":"time-restrito","rpm_limit":60}'
+  -d '{"team_alias":"restricted-team","rpm_limit":60}'
 
 curl -s -X POST "$LITELLM_URL/key/generate" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"key_alias":"chave-acima-do-teto","team_id":"<id>","rpm_limit":600}'
+  -d '{"key_alias":"key-above-cap","team_id":"<id>","rpm_limit":600}'
 ```
 
 The second call succeeds. No warning, no field flagged.

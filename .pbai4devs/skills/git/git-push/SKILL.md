@@ -1,12 +1,14 @@
 ---
 name: git-push
-description: Publica commits concluídos e verificados no remoto.
+description: Publishes completed and verified commits to the remote.
 ---
 
 # git-push
 
-Confira branch, upstream, commits a publicar, identidades e mensagens, além das
-verificações. Envie somente tarefas completas e verificadas, respeitando
-`.pbai4devs/rules/git/RULE.md` e as proteções do remoto. Se houver autoria,
-coautoria ou identificação de agente, informe e não publique esses commits.
-Não use push forçado; se houver divergência ou erro, informe e preserve o trabalho.
+Check the branch, upstream, commits to publish, identities and messages, as well
+as the check results. Push only complete and verified tasks, respecting
+`.pbai4devs/rules/git/RULE.md` and the remote's protections. If a commit has an
+agent as author or co-author, or identifies an agent, report it and do not
+publish those commits.
+Do not force push; if there is divergence or an error, report it and preserve
+the work.

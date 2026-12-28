@@ -1,17 +1,18 @@
 ---
-description: Mudanças observáveis e compatibilidade por entrega.
-status: modelo
+description: Observable changes and compatibility per delivery.
+status: template
 ---
 
-# Histórico de alterações
+# Changelog
 
-## Não lançado
+## Unreleased
 
-- [Mudança observável, correção ou alteração incompatível confirmada.]
+- [Confirmed observable change, fix or breaking change.]
 
-## Versão e data
+## Version and date
 
-- [Comportamento entregue, referência e migração necessária, se houver.]
+- [Delivered behavior, reference and required migration, if any.]
 
-[Use somente versões/datas reais e a convenção de releases adotada. Remova
-seções vazias; tarefas internas sem impacto não precisam virar notas públicas.]
+[Use only real versions/dates and the release convention that was adopted.
+Remove empty sections; internal tasks with no impact do not need to become
+public notes.]

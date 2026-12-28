@@ -1,18 +1,18 @@
 ---
-description: Planejamento do projeto e de suas entregas.
-status: rascunho
+description: Planning for the project and its deliveries.
+status: draft
 ---
 
 # Roadmap
 
-## Objetivos e prioridades
+## Goals and priorities
 
-A definir.
+TBD.
 
-## Etapas e dependências
+## Stages and dependencies
 
-A definir.
+TBD.
 
-## Entregas e pendências
+## Deliveries and pending items
 
-A definir.
+TBD.

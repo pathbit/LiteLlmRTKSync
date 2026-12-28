@@ -1,13 +1,14 @@
 ---
-description: Origem e uso local do agent-browser.
+description: Origin and local use of agent-browser.
 ---
 
 # Agent-browser
 
-Origem: [instalação oficial](https://agent-browser.dev/installation).
-O [TOOL.json](TOOL.json) define o pacote npm, canal `latest`, plataformas e probe.
-O campo `executables` declara os binários que recebem permissão de execução
-no preparo POSIX, sem habilitar scripts de instalação do pacote.
+Origin: [official installation](https://agent-browser.dev/installation).
+[TOOL.json](TOOL.json) defines the npm package, the `latest` channel, the
+platforms, and the probe.
+The `executables` field declares the binaries that get execute permission during
+POSIX setup, without enabling the package's install scripts.
 
 ```console
 node .pbai4devs/tools/agent-browser/SCRIPT.mjs install
@@ -15,17 +16,18 @@ node .pbai4devs/tools/agent-browser/SCRIPT.mjs update
 node .pbai4devs/tools/agent-browser/SCRIPT.mjs run --version
 ```
 
-Use `check` para conferir a instalação e `info` para ver sua configuração.
-O preparo exige Node 24+/npm. Use Chrome/Chromium existente por
-`run --executable-path <caminho> ...`; o script não baixa um navegador.
-O launcher publicado para Windows ARM64 pode usar o binário x64 em emulação.
-Antes da automação, leia `run skills get core` da versão instalada.
-Pacotes e registros de instalação ficam em `.local/`; o estado próprio do CLI
-pode usar `~/.agent-browser`, conforme a
-[configuração oficial](https://agent-browser.dev/configuration). O script não
-altera `HOME`. Os testes usam sessão própria e a encerram ao terminar.
+Use `check` to verify the installation and `info` to see its configuration.
+Setup requires Node 24+/npm. Use an existing Chrome/Chromium through
+`run --executable-path <path> ...`; the script does not download a browser.
+The launcher published for Windows ARM64 may use the x64 binary under
+emulation.
+Before automating, read `run skills get core` from the installed version.
+Packages and installation records stay in `.local/`; the CLI's own state may use
+`~/.agent-browser`, per the
+[official configuration](https://agent-browser.dev/configuration). The script
+does not change `HOME`. Tests use their own session and close it when they
+finish.
 
-Se o navegador recusar o nome da sessão por causa do comprimento do socket
-Unix, defina `AGENT_BROWSER_SOCKET_DIR` para um diretório privado com caminho
-curto. Isso pode ser necessário ao executar testes em uma pasta temporária
-profunda no macOS.
+If the browser refuses the session name because of the Unix socket length, set
+`AGENT_BROWSER_SOCKET_DIR` to a private directory with a short path. This may be
+needed when running tests in a deeply nested temporary folder on macOS.

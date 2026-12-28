@@ -1,0 +1,60 @@
+{
+  "_about": "Configuration of tools/check_language.py for this repository. A key that starts with _ is a comment. Every entry below is an allowance: keep each one as narrow as it is, and delete it when what it covers is gone.",
+  "name": "LiteLlmRTKSync",
+  "layout": [
+    {
+      "source": ".github/PULL_REQUEST_TEMPLATE.md",
+      "translation": ".github/PULL_REQUEST_TEMPLATE/{lang}.md"
+    },
+    {
+      "source": "docs/wiki/*.md",
+      "translation": "docs/wiki/{name}-{lang}.md"
+    }
+  ],
+  "_vendored": "The AgentDevKit hub under .pbai4devs is a pinned copy (.pbai4devs/source-lock.json), checked where it is written, so it is not read here. Its state folder belongs to this repository and is read.",
+  "vendored": [
+    ".pbai4devs/**"
+  ],
+  "vendored_except": [
+    ".pbai4devs/state/**"
+  ],
+  "_legacy_files": "The module that keeps old public names working, and its tests.",
+  "legacy_files": [
+    "src/litellm_rtksync/legacy.py",
+    "tests/test_legacy_bench.py",
+    "tests/test_legacy_names.py"
+  ],
+  "_legacy_names": "Old names that documents quote in code spans, mostly in the upgrade notes.",
+  "legacy_names": [
+    "tunel",
+    "[limite]",
+    "[modelo · …]",
+    "[SEM TETO  ]",
+    "[ERRO]",
+    "bancada-*",
+    "tools/popula_bancada",
+    "tools/registra_gateways",
+    "tools/testa_saida_de_rede",
+    "tools/valida_docs",
+    "[LOGIN] credencial recusada no formulário, de …",
+    ".pbai4devs/state/configuracao/ESTADO.md"
+  ],
+  "_allowed_lines": "Portuguese that is the subject of the line: translations listed in the sidebar, and test data.",
+  "allowed_lines": [
+    {
+      "_why": "The wiki sidebar lists the translated pages by their translated titles.",
+      "files": "docs/wiki/_Sidebar.md",
+      "pattern": "^- \\[[^\\]]+\\]\\([A-Za-z-]+-(?:pt-BR|es)\\.md\\)$"
+    },
+    {
+      "_why": "Asserts that no Portuguese label is left in the script of the test button.",
+      "files": "tests/test_sso_refusals_and_language.py",
+      "pattern": "^\\s*for word in \\(\"Testando\", \"Falha\", \"Erro\"\\):$"
+    },
+    {
+      "_why": "The Portuguese words the English and Spanish pages are searched for.",
+      "files": "tests/test_page_language.py",
+      "pattern": "^NOT_(?:SPANISH = r\"|ENGLISH = NOT_SPANISH \\+ r\")"
+    }
+  ]
+}

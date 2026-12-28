@@ -4,7 +4,7 @@ import os
 import re
 import unittest
 
-from litellm_rtksync.gateway import SEVERIDADE_INCOERENTE, SyncEngine, _classificar_erro_do_gateway, avaliar
+from litellm_rtksync.gateway import SEVERITY_INCOHERENT, SyncEngine, _classify_gateway_error, evaluate
 from litellm_rtksync.config import Settings
 from litellm_rtksync.logs import get_logger
 from litellm_rtksync.models import RegisteredModelRecord, VirtualKeyRecord, group_connections
@@ -17,7 +17,7 @@ REPOSITORY = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 class Classification(unittest.TestCase):
     def state(self, error):
-        return _classificar_erro_do_gateway(error)["state"]
+        return _classify_gateway_error(error)["state"]
 
     def test_a_port_or_an_address_is_not_a_status_code(self):
         self.assertEqual(self.state("litellm.APIConnectionError: cannot connect to host x:14010"), "unreachable")
@@ -30,7 +30,7 @@ class Classification(unittest.TestCase):
 
     def test_a_provider_answer_over_several_lines_keeps_its_reason(self):
         error = 'litellm.AuthenticationError: GeminiException - {\n  "error": {\n    "message": "API key not valid"\n'
-        self.assertIn("API key not valid", _classificar_erro_do_gateway(error)["detail"])
+        self.assertIn("API key not valid", _classify_gateway_error(error)["detail"])
 
 
 def deployment(ident, name="same-name"):
@@ -42,12 +42,12 @@ class VerdictPerDeployment(unittest.TestCase):
     def test_a_rejected_key_is_not_hidden_by_a_sibling_with_the_same_name(self):
         models = [RegisteredModelRecord(deployment("m1")), RegisteredModelRecord(deployment("m2"))]
         engine = SyncEngine(Settings(validate_credentials=True))
-        engine._veredito_do_gateway = lambda _: {
+        engine._gateway_verdicts = lambda _: {
             "m1": {"state": "invalid", "detail": "refused"},
             "m2": {"state": "valid", "detail": "accepted"},
         }
         summary = {"details": [], "invalid_credentials": 0}
-        engine._verificar_modelos(models, summary)
+        engine._check_models(models, summary)
 
         captured = {}
         handler = web_server.DashboardHandler.__new__(web_server.DashboardHandler)
@@ -63,7 +63,7 @@ class VerdictPerDeployment(unittest.TestCase):
 
         page = render_dashboard(lang="en", models=models, connections=group_connections(models),
                                 model_states=captured, gateway={"online": True})
-        connections = page[page.index("detalhe-conexao-0") - 1500:page.index("detalhe-conexao-0")]
+        connections = page[page.index("connection-detail-0") - 1500:page.index("connection-detail-0")]
         self.assertIn("Rejected", connections)
 
 
@@ -92,13 +92,13 @@ class Counters(unittest.TestCase):
 
 class PlatformCeiling(unittest.TestCase):
     def test_it_is_not_reported_as_enforced_and_a_team_is_called_a_team(self):
-        findings = avaliar([], [{"team_id": "t", "team_alias": "roomy", "rpm_limit": 250}],
-                           {"rpm_limit": 100}).por_severidade(SEVERIDADE_INCOERENTE)
-        message = findings[0].mensagem
-        # Portuguese in the log and in `--status`, like the rest of the report;
+        findings = evaluate([], [{"team_id": "t", "team_alias": "roomy", "rpm_limit": 250}],
+                           {"rpm_limit": 100}).by_severity(SEVERITY_INCOHERENT)
+        message = findings[0].message
+        # English in the log and in `--status`, like the rest of the report;
         # the page asks for its own language.
-        self.assertIn("o time 'roomy'", message)
-        self.assertIn("O gateway não o aplica", message)
+        self.assertIn("team 'roomy'", message)
+        self.assertIn("The gateway does not apply it", message)
         english = message.in_language("en")
         self.assertIn("team 'roomy'", english)
         self.assertIn("does not apply it", english)

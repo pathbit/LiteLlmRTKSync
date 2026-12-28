@@ -1,4 +1,4 @@
-"""Testes da politica de senha e da credencial gravada em SQLite."""
+"""Tests of the password policy and of the credential stored in SQLite."""
 
 import os
 import tempfile
@@ -20,7 +20,7 @@ class TestPasswordStrength(unittest.TestCase):
         self.assertEqual(validate_password_strength("Sample1!"), [])
 
     def test_reports_every_broken_rule_at_once(self):
-        """Uma regra por tentativa faria o usuario adivinhar a politica aos poucos."""
+        """One rule per attempt would make the user guess the policy bit by bit."""
         problems = validate_password_strength("abc")
         self.assertIn("password.too_short", problems)
         self.assertIn("password.needs_upper", problems)
@@ -59,12 +59,12 @@ class TestPasswordHashing(unittest.TestCase):
         self.assertFalse(password_matches(stored, ""))
 
     def test_legacy_plaintext_still_authenticates(self):
-        """Quem ja tinha senha no arquivo antigo nao pode ficar trancado do lado de fora."""
-        self.assertTrue(password_matches("senha-antiga", "senha-antiga"))
-        self.assertFalse(password_matches("senha-antiga", "outra"))
+        """Whoever already had a password in the old file cannot be locked outside."""
+        self.assertTrue(password_matches("old-password", "old-password"))
+        self.assertFalse(password_matches("old-password", "other"))
 
     def test_corrupted_stored_value_denies_access(self):
-        self.assertFalse(password_matches("pbkdf2_sha256$quebrado", "qualquer"))
+        self.assertFalse(password_matches("pbkdf2_sha256$broken", "anything"))
 
 
 class TestCredentialsInSqlite(unittest.TestCase):
@@ -83,7 +83,7 @@ class TestCredentialsInSqlite(unittest.TestCase):
         self.assertFalse(self.settings.is_default_password())
 
     def test_a_weak_password_is_refused_and_changes_nothing(self):
-        self.assertFalse(self.settings.update_auth_credentials("admin", "fraca"))
+        self.assertFalse(self.settings.update_auth_credentials("admin", "weak"))
         self.assertFalse(self.settings.has_stored_password())
         self.assertTrue(self.settings.is_default_password())
 
@@ -100,23 +100,23 @@ class TestCredentialsInSqlite(unittest.TestCase):
         self.assertNotIn(b"Sample1!", raw)
 
     def test_headless_mode_refuses_to_write(self):
-        """Com a senha vindo do ambiente, gravar aqui criaria estado que ninguem le."""
+        """With the password coming from the environment, writing here would create state nobody reads."""
         headless = Settings(data_dir=self.tmp.name, dashboard_auth_from_env=True)
         self.assertFalse(headless.update_auth_credentials("admin", "Sample1!"))
-        # E o banner nao aparece: quem opera o ambiente ja controla o segredo.
+        # And the banner does not show up: whoever runs the environment already controls the secret.
         self.assertFalse(headless.is_default_password())
 
     def test_credentials_round_trip_through_the_database(self):
         prefs = resolve_prefs_path(self.tmp.name)
         self.assertIsNone(read_db_credentials(prefs))
-        self.assertTrue(write_db_credentials(prefs, "operador", "Sample1!"))
+        self.assertTrue(write_db_credentials(prefs, "operator", "Sample1!"))
         user, stored = read_db_credentials(prefs)
-        self.assertEqual(user, "operador")
+        self.assertEqual(user, "operator")
         self.assertTrue(password_matches(stored, "Sample1!"))
 
 
 class TestNoFactoryPassword(unittest.TestCase):
-    """Uma senha padrao estatica e, por definicao, uma credencial publica."""
+    """A static default password is, by definition, a public credential."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -145,22 +145,22 @@ class TestNoFactoryPassword(unittest.TestCase):
 class TestEnvManagedAuthNeedsAPassword(unittest.TestCase):
     def setUp(self):
         self.original = {
-            chave: os.environ.get(chave)
-            for chave in ("DASHBOARD_USER", "DASHBOARD_PASSWORD")
+            key: os.environ.get(key)
+            for key in ("DASHBOARD_USER", "DASHBOARD_PASSWORD")
         }
-        self.addCleanup(self.restaurar)
-        for chave in self.original:
-            os.environ.pop(chave, None)
+        self.addCleanup(self.restore)
+        for key in self.original:
+            os.environ.pop(key, None)
 
     def settings(self):
         return Settings.from_env()
 
-    def restaurar(self):
-        for chave, valor in self.original.items():
-            if valor is None:
-                os.environ.pop(chave, None)
+    def restore(self):
+        for key, value in self.original.items():
+            if value is None:
+                os.environ.pop(key, None)
             else:
-                os.environ[chave] = valor
+                os.environ[key] = value
 
     def test_only_the_user_set_is_not_env_managed(self):
         os.environ["DASHBOARD_USER"] = "admin"

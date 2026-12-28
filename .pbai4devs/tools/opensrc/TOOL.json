@@ -1,6 +1,6 @@
 {
   "name": "opensrc",
-  "description": "Consulta e download de fontes de dependencias.",
+  "description": "Looks up and downloads dependency sources.",
   "group": "source",
   "source": "https://github.com/vercel-labs/opensrc/tree/main/packages/opensrc",
   "download": {

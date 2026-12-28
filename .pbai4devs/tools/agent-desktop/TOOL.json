@@ -1,6 +1,6 @@
 {
   "name": "agent-desktop",
-  "description": "Automacao e verificacao de aplicativos desktop.",
+  "description": "Automation and checks of desktop apps.",
   "group": "desktop",
   "source": "https://agent-browser.dev/desktop/installation",
   "download": {

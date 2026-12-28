@@ -1,22 +1,23 @@
 ---
-description: Instalacao local revisada do gitleaks.
+description: Reviewed local installation of gitleaks.
 ---
 
 # gitleaks
 
-Procura segredos em arquivos e no historico Git.
+Looks for secrets in files and in Git history.
 
-Versao revisada: **8.30.1**. Licenca: [MIT](https://github.com/gitleaks/gitleaks/blob/v8.30.1/LICENSE).
-Downloads vem da [release oficial](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1);
-cada plataforma tem SHA-256 fixado em `TOOL.json`.
+Reviewed version: **8.30.1**. License: [MIT](https://github.com/gitleaks/gitleaks/blob/v8.30.1/LICENSE).
+Downloads come from the [official release](https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1);
+each platform has a SHA-256 pinned in `TOOL.json`.
 
-`SCRIPT.mjs install` baixa e verifica o executavel. `update` aplica a versao
-revisada do catalogo; nao seleciona `latest` sem revisao. `check` verifica
-integridade e versao sem rede; `run` preserva argumentos e codigo de saida.
-Use `node .pbai4devs/tools/gitleaks/SCRIPT.mjs <acao>`.
+`SCRIPT.mjs install` downloads and verifies the executable. `update` applies the
+reviewed catalog version; it does not select `latest` without review. `check`
+verifies integrity and version without network; `run` preserves the arguments
+and the exit code.
+Use `node .pbai4devs/tools/gitleaks/SCRIPT.mjs <action>`.
 
-Use os comandos de seguranca do kit para obter saida redigida. Resultados
-exigem triagem; revogar credenciais reais continua necessario.
+Use the kit's security commands to get redacted output. Results require triage;
+revoking real credentials is still necessary.
 
-Binarios, caches e resultados ficam locais e ignorados. O CLI nao exige
-conta nem pagamento. Consulte o [gerenciador](../../scripts/preparar-ferramentas/README.md).
+Binaries, caches, and results stay local and ignored. The CLI requires no
+account or payment. See the [manager](../../scripts/prepare-tools/README.md).

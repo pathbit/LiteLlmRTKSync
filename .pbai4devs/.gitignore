@@ -5,6 +5,7 @@
 /skills.json
 /agents.json
 /rules.json
+/mirrors.conf
 /espelhos.conf
 /estado/agentdevkit.json
 /estado/derived.json

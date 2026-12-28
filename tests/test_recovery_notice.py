@@ -8,7 +8,7 @@ import os
 import tempfile
 import unittest
 
-from litellm_rtksync.cli import aviso_de_recuperacao
+from litellm_rtksync.cli import recovery_notice
 
 
 class RecoveryNoticeCase(unittest.TestCase):
@@ -17,15 +17,15 @@ class RecoveryNoticeCase(unittest.TestCase):
         path = os.path.join(folder, ".dashboard_recovery")
         with open(path, "w", encoding="utf-8") as f:
             f.write("fake-recovery-hash")
-        notice = aviso_de_recuperacao(path, "fake-recovery-hash") % path
+        notice = recovery_notice(path, "fake-recovery-hash") % path
         self.assertIn("cat " + path, notice)
-        self.assertIn('Leia com', notice)
-        self.assertNotIn('não foi possível', notice)
+        self.assertIn('Read it with', notice)
+        self.assertNotIn('could not be', notice)
 
     def test_a_credential_that_was_not_saved_is_not_announced_as_readable(self):
         path = os.path.join(tempfile.mkdtemp(), "missing-folder", ".dashboard_recovery")
-        notice = aviso_de_recuperacao(path, "fake-recovery-hash") % path
-        self.assertIn('não foi possível', notice)
+        notice = recovery_notice(path, "fake-recovery-hash") % path
+        self.assertIn('could not be', notice)
         self.assertIn(path, notice)
         self.assertNotIn("docker exec", notice)
         self.assertIn("DATA_DIR", notice)
@@ -36,11 +36,11 @@ class RecoveryNoticeCase(unittest.TestCase):
         path = os.path.join(folder, ".dashboard_recovery")
         with open(path, "w", encoding="utf-8") as f:
             f.write("another-fake-hash")
-        self.assertIn('não foi possível', aviso_de_recuperacao(path, "fake-recovery-hash") % path)
+        self.assertIn('could not be', recovery_notice(path, "fake-recovery-hash") % path)
 
     def test_the_credential_itself_never_appears_in_the_notice(self):
         path = os.path.join(tempfile.mkdtemp(), ".dashboard_recovery")
-        self.assertNotIn("fake-recovery-hash", aviso_de_recuperacao(path, "fake-recovery-hash") % path)
+        self.assertNotIn("fake-recovery-hash", recovery_notice(path, "fake-recovery-hash") % path)
 
 
 if __name__ == "__main__":

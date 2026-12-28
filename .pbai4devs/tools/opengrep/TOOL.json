@@ -1,6 +1,6 @@
 {
   "name": "opengrep",
-  "description": "Analisa codigo com regras SAST locais.",
+  "description": "Analyzes code with local SAST rules.",
   "group": "security",
   "source": "https://github.com/opengrep/opengrep/releases/tag/v1.33.1",
   "license": "LGPL-2.1",

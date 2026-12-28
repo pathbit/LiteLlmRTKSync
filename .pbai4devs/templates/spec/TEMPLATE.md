@@ -1,66 +1,67 @@
 ---
-description: Especificação de um incremento.
-status: rascunho
+description: Specification of one increment.
+status: draft
 ---
 
-# Nome da spec
+# Spec name
 
-## Objetivo
+## Goal
 
-A definir.
+TBD.
 
-## Requisitos funcionais
+## Functional requirements
 
-A definir.
+TBD.
 
-## Requisitos não funcionais
+## Non-functional requirements
 
-A definir.
+TBD.
 
-Quando houver requisito de desempenho, combine antes da implementação a carga,
-o ambiente, a métrica e o limite de aceite. Registre tolerâncias de correção,
-erros e recursos; no plano de verificação, indique baseline, comando,
-repetições e como comparar resultados. Use percentis apenas quando pertinentes.
+When there is a performance requirement, agree on the load, environment, metric
+and acceptance limit before implementation. Record tolerances for correctness,
+errors and resources; in the verification plan, state the baseline, command,
+repetitions and how to compare results. Use percentiles only when relevant.
 
-## Escopo e fora de escopo
+## Scope and out of scope
 
-A definir.
+TBD.
 
-## Restrições técnicas
+## Technical constraints
 
-A definir.
+TBD.
 
-## Critérios de aceite
+## Acceptance criteria
 
-| Critério | Resultado observável |
+| Criterion | Observable result |
 | --- | --- |
-| AC-001 | A definir. |
+| AC-001 | TBD. |
 
-## Plano de verificação
+## Verification plan
 
-Defina a prova antes de implementar. Evidências ficam em
-`.agent-tests/<spec>/<execucao>/`; o código dos testes é versionado.
+Define the proof before implementing. Evidence stays in
+`.agent-tests/<spec>/<execution>/`; test code is versioned.
 
-| Critério | Método/comando | Pré-requisito | Assertiva | Evidência | Status |
+| Criterion | Method/command | Prerequisite | Assertion | Evidence | Status |
 | --- | --- | --- | --- | --- | --- |
-| AC-001 | A definir | A definir | A definir | A definir | pending |
+| AC-001 | TBD | TBD | TBD | TBD | pending |
 
-Indique a URL/fluxo para web, a aplicação/ação para desktop ou o comando real
-para lógica/API. A assertiva descreve o que comprova o resultado; um código de
-saída isolado não comprova comportamento. Registre `passed`, `failed`,
-`not-run` ou `not-applicable` no relatório único de revisão.
-`not-applicable` não aprova um aceite: revise o escopo com o usuário antes de
-removê-lo. Todo critério mantido exige `passed` e evidência para concluir.
+State the URL/flow for web, the application/action for desktop or the real
+command for logic/API. The assertion describes what proves the result; an exit
+code alone does not prove behavior. Record `passed`, `failed`, `not-run` or
+`not-applicable` in the single review report.
+`not-applicable` does not approve an acceptance criterion: review the scope with
+the user before removing it. Every criterion that is kept requires `passed` and
+evidence before finishing.
 
-## Impacto na documentação
+## Documentation impact
 
-[Documentos e exemplos que deverão mudar; registre ausência de impacto com
-justificativa na revisão.]
+[Documents and examples that will have to change; record no impact, with a
+justification, in the review.]
 
-## Dependências de outras specs
+## Dependencies on other specs
 
-A definir.
+TBD.
 
-## Referências e aprovação
+## References and approval
 
-PRD, UX/UI, design e configuração vigentes: a definir. Aprovação: pendente.
+Current PRD, UX/UI, design and configuration: TBD. Approval: pending.

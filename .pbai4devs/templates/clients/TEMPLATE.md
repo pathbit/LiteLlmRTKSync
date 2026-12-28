@@ -1,12 +1,12 @@
 ---
-description: Política declarativa de clientes do AgentDevKit.
+description: Declarative client policy of AgentDevKit.
 ---
 
-# Clientes
+# Clients
 
-[ADAPTERS.json](ADAPTERS.json) define IDs, aliases, formatos, dependências,
-entradas e fontes oficiais dos clientes. O helper compartilhado valida esses
-dados antes de gerar qualquer arquivo.
+[ADAPTERS.json](ADAPTERS.json) defines the IDs, aliases, formats, dependencies,
+entry points, and official sources of the clients. The shared helper validates
+this data before it generates any file.
 
-Edite esta origem ao atualizar a compatibilidade; o pacote e a sincronização
-consomem a mesma política. Não adicione instruções duplicadas nos destinos.
+Edit this source when you update compatibility; the package and the sync use the
+same policy. Do not add duplicate instructions to the destinations.

@@ -1,12 +1,14 @@
 # Dashboard
 
+English | [Português (Brasil)](Dashboard-pt-BR.md) | [Español](Dashboard-es.md)
+
 A single server-rendered page. The HTML is assembled on the server with the data already
 embedded — **the browser never queries the proxy**, and no endpoint serves LiteLLM state to an
 unauthenticated request. It works with JavaScript disabled; jQuery is there for comfort, not for
 correctness.
 
 Available at `http://localhost:9093` when `ENABLE_WEB_DASHBOARD=1` (port `9090` inside the
-container, published on `9093` so the three RTKSync panels can run side by side).
+container, published on `9093` so the three RTKSync dashboards can run side by side).
 
 ---
 
@@ -14,7 +16,7 @@ container, published on `9093` so the three RTKSync panels can run side by side)
 
 **Operational metrics.** Four counters: virtual keys, teams, keys expiring soon or expired, and limit
 findings. A counter the last cycle could not read is a dash, never a zero: after a failed cycle,
-virtual keys and teams show what the panel can read now. A table whose list the proxy did not give says so,
+virtual keys and teams show what the dashboard can read now. A table whose list the proxy did not give says so,
 instead of saying that nothing is registered.
 
 **Virtual keys.** Each key with its expiry countdown. A key whose expiry is already past is
@@ -48,40 +50,34 @@ Add `extra_headers: {"x-opencode-session": "<any fixed value>"}` to the deployme
 `litellm_params` to get a verdict.
 
 **The team column carries the alias, not the raw id.** `/key/list` returns `team_alias` null on
-every key, so the readable name is joined in from `/team/list` at render time. Without that join the
-page contradicted itself: a limit finding naming `bancada-time-estrito` sat beside a table cell
-showing that team's UUID. The id survives in the cell's `title` for anyone matching the screen
-against the API, and a team the proxy did not list falls back to showing the id.
+every key, so the name is joined in from `/team/list` at render time. The id stays in the cell's
+`title`, and a team the proxy did not list shows the id.
 
 **A detail button per row.** Each line of both tables ends in a narrow `(i)` column that opens a
 modal with the full detail: for a virtual key, its team, the expiry instant, `rpm_limit`,
-`tpm_limit`, the budget ceiling and the models it may call; for a model, its provider, its API
+`tpm_limit`, the budget cap and the models it may call; for a model, its provider, its API
 base and where its credential comes from. Same pattern as the siblings, for the same reason —
 a limit or an address squeezed into a cell pushed the readable columns off the screen. What is
 absent reads *not declared*, never "unlimited", and the key itself never appears.
 
-**Limit coherence is not on this screen.** The check still exists and still names the field,
-both values and the consequence — but it runs from the command line (`--status`), not from a
-card here. The panel shows the same six cards as the siblings, and one product having a
-seventh was the asymmetry we set out to remove. See
-[Rate Limit Coherence](Rate-Limit-Coherence.md) for the rule and how to read it.
+**Limit coherence.** The screen counts the limit findings and lists them in the scheduler's
+**Logs**; `--status` prints each one with the field, both values and the consequence. See
+[Rate Limit Coherence](Rate-Limit-Coherence.md).
 
-**Proxy liveness.** A card against `/health/liveliness`, so "the panel is up" and "the proxy is
+**Proxy liveness.** A card against `/health/liveliness`, so "the dashboard is up" and "the proxy is
 up" are never confused for each other. It also reads OFFLINE while the most recent read of
 `/key/list` or `/team/list` is refused, as described under `/healthz` in
 [Troubleshooting](Troubleshooting.md).
 
 **Inspection scheduler.** Shows the next run, how many findings have accumulated and the result
 of the last cycle. The **Logs** button opens the history: one entry per cycle, each with the
-actions that cycle produced — a limit above its ceiling, a provider key refused, a route that
+actions that cycle produced — a limit above its cap, a provider key refused, a route that
 could not be read. Without it, a counter reading zero cannot be told apart from a cycle that
 failed. `CRON_ENABLED=0` stops the automatic loop; the **Run now** button and the history keep
 working.
 
-**One cycle trigger, not two.** The header's **Sync now** button and the scheduler card's **Run
-now** submit the same route, `/acoes/cron`, as they do in 9RTKSync and OmniRTKSync. There used
-to be a second route that ran the same cycle outside the scheduler, and a cycle triggered that
-way never appeared in the history the screen shows.
+**One cycle trigger.** The header's **Sync now** button and the scheduler card's **Run now** submit
+the same route, `/actions/cron`.
 
 ---
 
@@ -90,22 +86,22 @@ way never appeared in the history the screen shows.
 | Route | Method | Purpose |
 | :--- | :--- | :--- |
 | `/healthz` | GET | Unauthenticated health probe. `200 OK`, or `503 LITELLM_UNREACHABLE` when the proxy does not answer or its administrative API cannot be read |
-| `/` | GET | The panel |
+| `/` | GET | The dashboard |
 | `/api/status` | GET | Counters and the key summary as JSON, including the boolean `gatewayReachable`. See [Status JSON](#status-json) |
 | `/api/cron-status` | GET | Scheduler state and run history as JSON |
-| `/acoes/atualizar` | POST | Reload the page from the last known state |
-| `/acoes/cron` | POST | Run a cycle now, through the scheduler — the header's primary button |
-| `/acoes/testar-gateway` | POST | Probe the proxy's liveness right now |
-| `/acoes/idioma` | POST | Store the interface language |
-| `/acoes/credenciais` | POST | Change the panel password |
-| `/credenciais-atualizadas` | GET | Confirmation page after a password change |
+| `/actions/refresh` | POST | Reload the page from the last known state |
+| `/actions/cron` | POST | Run a cycle now, through the scheduler — the header's primary button |
+| `/actions/test-gateway` | POST | Probe the proxy's liveness right now |
+| `/actions/language` | POST | Store the interface language |
+| `/actions/credentials` | POST | Change the dashboard password |
+| `/credentials-updated` | GET | Confirmation page after a password change |
 
 Only `/healthz`, the sign-in page, the password-change confirmation below, `robots.txt`, the
 favicon and the single sign-on round trip are open; everything else needs a session or Basic Auth.
 `/healthz` is open because it is what the container's `HEALTHCHECK` calls, and it reveals nothing
 beyond whether the proxy can be read.
 
-`/credenciais-atualizadas` is served **before** the authentication check on purpose: the password
+`/credentials-updated` is served **before** the authentication check on purpose: the password
 change has just ended every session, and demanding one there would send the operator to the
 sign-in screen without saying the change succeeded.
 
@@ -126,12 +122,14 @@ sign-in screen without saying the change succeeded.
 
 ## Language
 
-Portuguese by default, with English and Spanish in the flag selector. The choice is stored on the
-server, in the panel's own preferences database, so it survives a browser change and a cache wipe.
+New installations start in English, with Portuguese and Spanish in the flag selector; an
+installation upgraded from 1.1.0 where nobody had chosen a language stays in Portuguese. The choice is
+stored on the server, in the dashboard's own preferences database, so it survives a browser change and
+a cache wipe.
 
 What a cycle writes follows it too: the offline card, the cycle log, the limit findings and the
-verdict on each model. The log file and `--status` stay in Portuguese, and so does what a provider
-or the proxy answered, which is quoted as it came.
+verdict on each model. The log file, `--status` and the JSON routes stay in English, and what a
+provider or the proxy answered is quoted as it came.
 
 Flag icons come from `flag-icons` on jsDelivr; the Content-Security-Policy allows that host for
 images precisely so the flags render.
@@ -144,19 +142,19 @@ images precisely so the flags render.
   **Content-Security-Policy** among them.
 - **Cross-origin `POST` is refused**: see [Authentication](Authentication.md#cross-origin-requests).
 - **No credential ever reaches a response body, a log line or a banner** — not the master key,
-  not a virtual key, not the panel password.
+  not a virtual key, not the dashboard password.
 
 ---
 
 ## Changing the password
 
-The form writes the new password to the panel's own storage, inside the data directory. It asks for
+The form writes the new password to the dashboard's own storage, inside the data directory. It asks for
 the current one, except in a session opened with the recovery credential.
 
 If `DASHBOARD_PASSWORD` is set in the environment, the environment is the source of truth and the
-panel **refuses** the change with an explicit notice — *credentials defined by environment
-variable; change them in the environment and restart*. Accepting it would be worse: the change
-would appear to work and be lost at the next recreate.
+dashboard **refuses** the change with an explicit notice: *Credentials for this dashboard are
+managed outside it. Change them where the service is configured, then restart it.* Accepting it
+would be worse: the change would appear to work and be lost at the next recreate.
 
 See [Authentication](Authentication.md).
 
@@ -165,13 +163,13 @@ See [Authentication](Authentication.md).
 ## Reaching the gateway's own admin UI
 
 The LiteLLM proxy ships its own admin interface, and it is **not** this
-synchronizer's panel. Two different products and two different addresses —
+synchronizer's dashboard. Two different products and two different addresses —
 confusing them costs an afternoon. In the example compose they share the user,
 each with its own password:
 
 | | Address | Credential |
 | :--- | :--- | :--- |
-| This synchronizer's panel | `http://127.0.0.1:9093/` | `DASHBOARD_USER` / `DASHBOARD_PASSWORD` |
+| This synchronizer's dashboard | `http://127.0.0.1:9093/` | `DASHBOARD_USER` / `DASHBOARD_PASSWORD` |
 | LiteLLM's own admin UI | `http://127.0.0.1:8083/ui/login/` | `DASHBOARD_USER` / `LITELLM_UI_PASSWORD`, which the example compose hands to the proxy as `UI_USERNAME` / `UI_PASSWORD` |
 
 Measured on LiteLLM 1.115.0: with those two variables set the login refused the
@@ -198,36 +196,3 @@ keeps sending it. Every call then answers:
 Nothing is broken: the browser is holding a credential that the database no
 longer knows. Clear the site data for that origin, or open the login page again,
 and it asks for the user and the password from scratch.
-
----
-
-# Em português
-
-O proxy LiteLLM tem a interface administrativa dele, que **não** é o painel deste
-sincronizador. São dois produtos e dois endereços. No compose de exemplo os
-dois usam o mesmo usuário, cada um com a sua senha:
-
-| | Endereço | Credencial |
-| :--- | :--- | :--- |
-| Painel deste sincronizador | `http://127.0.0.1:9093/` | `DASHBOARD_USER` / `DASHBOARD_PASSWORD` |
-| Interface do LiteLLM | `http://127.0.0.1:8083/ui/login/` | `DASHBOARD_USER` / `LITELLM_UI_PASSWORD`, que o compose de exemplo entrega ao proxy como `UI_USERNAME` / `UI_PASSWORD` |
-
-Medido no LiteLLM 1.115.0: com essas duas variáveis definidas o login recusou a
-`LITELLM_MASTER_KEY` e aceitou só esse par; sem as duas, aceitou `admin` com a
-master key como senha. Nos dois casos o login entrega ao navegador uma chave com
-o papel `proxy_admin`, então essa senha administra o proxy inteiro: veja
-[Acesso remoto](Remote-Access.md).
-
-**Use `/ui/login/`, com a barra no fim.** No LiteLLM 1.115.0 o caminho antigo,
-`/sso/key/generate`, não mostra mais formulário: respondeu `303` para
-`/ui/login`, e `/ui/login` sem a barra respondeu `307` para o endereço acima.
-
-**Uma armadilha que vale conhecer:** a interface administrativa guarda no
-armazenamento do navegador a chave virtual que está usando. Recrie o banco do
-proxy — que é o que `docker compose down -v` faz — e aquela chave deixa de
-existir, enquanto o navegador continua mandando-a. Toda chamada passa a
-responder `token_not_found_in_db` com HTTP 401.
-
-Não há nada quebrado: o navegador está segurando uma credencial que o banco não
-conhece mais. Limpe os dados do site daquela origem, ou abra a página de login
-de novo, e ela volta a pedir o usuário e a senha do zero.

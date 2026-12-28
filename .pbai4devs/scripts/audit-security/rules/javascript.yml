@@ -1,0 +1,50 @@
+rules:
+  - id: pbai-eval-input
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: HTTP input reaches dynamic code execution.
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$FIELD
+          - pattern: $REQ.body.$FIELD
+          - pattern: $REQ.params.$FIELD
+    pattern-sinks:
+      - pattern-either:
+          - pattern: eval($INPUT)
+          - pattern: new Function(..., $INPUT)
+  - id: pbai-shell-input
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: HTTP input reaches a command run by the shell.
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$FIELD
+          - pattern: $REQ.body.$FIELD
+          - pattern: $REQ.params.$FIELD
+    pattern-sinks:
+      - pattern-either:
+          - pattern: exec($INPUT, ...)
+          - pattern: $CP.exec($INPUT, ...)
+          - pattern: execSync($INPUT, ...)
+          - pattern: $CP.execSync($INPUT, ...)
+  - id: pbai-sql-input
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: HTTP input is concatenated into a SQL query.
+    mode: taint
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.query.$FIELD
+          - pattern: $REQ.body.$FIELD
+          - pattern: $REQ.params.$FIELD
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.query($QUERY, ...)
+          - focus-metavariable: $QUERY
+  - id: pbai-tls-verification-disabled
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: TLS certificate verification is disabled.
+    pattern: "{..., rejectUnauthorized: false, ...}"

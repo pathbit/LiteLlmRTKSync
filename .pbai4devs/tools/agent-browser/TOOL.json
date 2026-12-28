@@ -1,6 +1,6 @@
 {
   "name": "agent-browser",
-  "description": "Automacao e verificacao em navegador real.",
+  "description": "Automation and checks in a real browser.",
   "group": "base",
   "source": "https://agent-browser.dev/installation",
   "download": {

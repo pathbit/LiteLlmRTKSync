@@ -1,9 +1,10 @@
 // Classify parsed CLI options before dispatch. Planning may use private staging.
 import { types } from 'node:util';
+import { isMcpServerId } from './mcp-manifest.mjs';
 
 const keys = new Set([
   'command', 'positionals', 'toolArgs', 'target', 'language', 'clients',
-  'yes', 'json', 'dryRun', 'force', 'check', 'help', 'version', 'intent', 'integrations', 'purpose', 'markdown', 'local', 'select',
+  'yes', 'json', 'dryRun', 'force', 'check', 'help', 'version', 'intent', 'integrations', 'purpose', 'markdown', 'local', 'select', 'mcpUrl', 'mcpFrom',
 ]);
 const required = ['command', 'positionals', 'toolArgs', 'target', 'language',
   'clients', 'yes', 'json', 'dryRun', 'force', 'check'];
@@ -18,6 +19,20 @@ export function validPluginRequest(positionals) {
   const [action, id] = positionals;
   return action === 'list' && positionals.length === 1
     || ['info', 'install', 'check'].includes(action) && positionals.length === 2 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id);
+}
+
+export function validMcpRequest(positionals, toolArgs, url, from) {
+  const [action, id] = positionals;
+  const withUrl = typeof url === 'string' && url.length > 0;
+  const withFile = typeof from === 'string' && from.length > 0;
+  if (url !== undefined && !withUrl || from !== undefined && !withFile) return false;
+  if (action === 'list' || action === 'remove') {
+    return !withUrl && !withFile && toolArgs.length === 0
+      && (action === 'list' ? positionals.length === 1 : positionals.length === 2 && isMcpServerId(id));
+  }
+  if (!['add', 'set'].includes(action) || positionals.length !== 2 || !isMcpServerId(id)) return false;
+  if (toolArgs.length) return !withUrl && !withFile && toolArgs.length >= 2 && toolArgs[0] === '--' && toolArgs[1].trim().length > 0;
+  return withUrl !== withFile;
 }
 
 function stringArray(value) {
@@ -51,6 +66,15 @@ export function classifyRecoveryEffects(options) {
     || !(get('purpose') === undefined || ['agents', 'product', 'run', 'document'].includes(get('purpose')))) return 'unsupported';
 
   const command = get('command');
+  if (command === 'mcp') {
+    if (clients !== undefined || get('intent') !== undefined || get('integrations') !== undefined
+      || get('purpose') !== undefined || get('markdown') !== undefined || get('local') !== undefined || get('select') !== undefined
+      || get('check') || get('force') || get('yes') || get('help') || get('version')
+      || !validMcpRequest(positionals, toolArgs, get('mcpUrl'), get('mcpFrom'))) return 'unsupported';
+    if (positionals[0] === 'list') return get('dryRun') ? 'unsupported' : 'query';
+    return get('dryRun') ? 'planning' : 'mutation';
+  }
+  if (get('mcpUrl') !== undefined || get('mcpFrom') !== undefined) return 'unsupported';
   if (command === 'recovery') {
     if (clients !== undefined || get('intent') !== undefined || get('integrations') !== undefined
       || get('purpose') !== undefined || get('markdown') !== undefined || get('local') !== undefined || get('select') !== undefined || toolArgs.length

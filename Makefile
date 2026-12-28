@@ -1,31 +1,34 @@
 .PHONY: venv test run status docker-build docker-run clean
 
-# Cria o .env a partir do .env.example. Nunca sobrescreve um .env existente:
-# ele carrega os seus segredos, e um `make setup` distraido nao pode apaga-los.
-# O docker compose le esse .env sozinho, por estar ao lado do compose.
-# A rede de inferencia e compartilhada pelos tres gateways e declarada como
-# externa nos tres composes -- externa justamente para que nenhuma das stacks
-# seja dona dela: qualquer uma pode subir primeiro, e derrubar uma nao leva a
-# rede junto. O preco e que ela precisa existir antes do primeiro `up`, e o
-# compose so diz "network declared as external, but could not be found".
-rede-de-inferencia:
+# Creates .env from .env.example. Never overwrites an existing .env: it holds
+# your secrets, and a careless `make setup` must not erase them.
+# docker compose reads that .env by itself, since it sits next to the compose.
+# The inference network is shared by the three gateways and declared as external
+# in all three composes -- external precisely so that none of the stacks owns
+# it: any one can come up first, and taking one down does not take the network
+# with it. The price is that it must exist before the first `up`, and compose
+# only says "network declared as external, but could not be found".
+inference-network:
 	@docker network inspect rtk-inference-net >/dev/null 2>&1 \
 		|| docker network create rtk-inference-net >/dev/null \
-		&& echo "rede rtk-inference-net pronta."
+		&& echo "network rtk-inference-net ready."
 
-setup: rede-de-inferencia
+# legacy-name: the old target still works
+rede-de-inferencia: inference-network
+
+setup: inference-network
 	@if [ -f .env ]; then \
-		echo ".env ja existe — preservado."; \
+		echo ".env already exists — preserved."; \
 	else \
 		cp .env.example .env; \
-		echo ".env criado a partir de .env.example."; \
+		echo ".env created from .env.example."; \
 	fi
 	@echo ""
-	@echo "Preencha no .env antes de subir a stack:"
-	@grep -nE '^[A-Z_]+=$$' .env | sed 's/^/   linha /' || echo "   (nada obrigatorio em branco)"
+	@echo "Fill in these in .env before bringing up the stack:"
+	@grep -nE '^[A-Z_]+=$$' .env | sed 's/^/   line /' || echo "   (nothing required left blank)"
 	@echo ""
-	@echo "O painel usa DASHBOARD_USER e DASHBOARD_PASSWORD. Sem senha definida,"
-	@echo "o primeiro acesso usa a credencial de recuperacao gerada no boot."
+	@echo "The dashboard uses DASHBOARD_USER and DASHBOARD_PASSWORD. With no password set,"
+	@echo "the first sign-in uses the recovery credential generated at boot."
 
 
 VENV ?= .venv
@@ -48,10 +51,11 @@ status:
 docker-build:
 	docker build -t litellmrtksync:latest -t ghcr.io/pathbit/litellmrtksync:latest .
 
-# 9093 e a porta de host deste painel (9091 e do 9RTKSync, 9092 do OmniRTKSync).
-# Publicar na 9092 ocupava a porta do irmao e mostrava este painel no endereco
-# que a documentacao atribui ao outro produto. Comentario FORA da receita: linha
-# iniciada por # dentro de um alvo vai para o shell e aparece na saida.
+# 9093 is this dashboard's host port (9091 belongs to 9RTKSync, 9092 to
+# OmniRTKSync). Publishing on 9092 took the sibling's port and showed this
+# dashboard at the address the documentation assigns to the other product.
+# Comment OUTSIDE the recipe: a line starting with # inside a target goes to the
+# shell and shows up in the output.
 docker-run:
 	docker run --rm -it --name litellmrtk-sync -p 127.0.0.1:9093:9090 litellmrtksync:latest
 

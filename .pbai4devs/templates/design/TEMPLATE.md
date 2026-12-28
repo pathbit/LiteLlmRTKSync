@@ -1,30 +1,30 @@
 ---
-description: Design técnico da solução.
-status: rascunho
+description: Technical design of the solution.
+status: draft
 ---
 
-# Design técnico
+# Technical design
 
-## Referências ao PRD e UX/UI
+## References to the PRD and UX/UI
 
-A definir.
+TBD.
 
-## Contexto e requisitos
+## Context and requirements
 
-A definir.
+TBD.
 
-## Arquitetura e tecnologia
+## Architecture and technology
 
-A definir.
+TBD.
 
-## Alternativas, riscos e qualidade
+## Alternatives, risks and quality
 
-A definir.
+TBD.
 
-## Validação e pendências
+## Validation and pending items
 
-A definir.
+TBD.
 
-## Aprovação
+## Approval
 
-Pendente.
+Pending.

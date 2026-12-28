@@ -1,37 +1,38 @@
 ---
-description: Finalidade e criação de skills compartilhadas.
+description: Purpose and creation of shared skills.
 ---
 
 # Skills
 
-Escolha a skill pelo resultado que você precisa. A fonte fica em
-`<grupo>/<nome>/SKILL.md`. O [guia compartilhado](../INSTRUCTIONS.md) mostra a
-ordem de trabalho e o catálogo local `../catalog.json` reúne todos os recursos.
+Choose the skill by the result you need. Each source is in
+`<group>/<name>/SKILL.md`. The [shared guide](../INSTRUCTIONS.md) shows the
+order of work, and the local catalog `../catalog.json` lists every resource.
 
-| Quero… | Por onde começar |
+| I want to… | Where to start |
 | --- | --- |
-| Descobrir em que ponto o projeto está | [proximos-passos](projeto/proximos-passos/SKILL.md) |
-| Preparar um produto ou configurar a tecnologia aprovada | [configurar-projeto](projeto/configurar-projeto/SKILL.md) |
-| Rodar ou reparar um projeto existente na máquina | [preparar-dev](projeto/preparar-dev/SKILL.md) |
-| Definir o produto, a experiência ou a arquitetura | [criar-prd](produto/criar-prd/SKILL.md), [criar-ux-ui](produto/criar-ux-ui/SKILL.md) ou [criar-design-doc](produto/criar-design-doc/SKILL.md) |
-| Especificar um incremento para aprovação ou entregar um incremento aprovado | [criar-spec](specs/criar-spec/SKILL.md) ou [implementar-spec](specs/implementar-spec/SKILL.md) |
-| Escolher casos de teste ou comprovar uma mudança pronta | [planejar-qa](qualidade/planejar-qa/SKILL.md) ou [verificar-trabalho](projeto/verificar-trabalho/SKILL.md) |
-| Revisar o diff ou investigar uma hipótese específica de falha | [revisar-codigo](qualidade/revisar-codigo/SKILL.md) ou [validar-adversarial](qualidade/validar-adversarial/SKILL.md) |
-| Diagnosticar riscos de segurança e priorizar correções | [revisar-seguranca](seguranca/revisar-seguranca/SKILL.md) |
-| Conferir acesso, mapear ameaças ou corrigir um achado | [revisar-autorizacao](seguranca/revisar-autorizacao/SKILL.md), [modelar-ameacas](seguranca/modelar-ameacas/SKILL.md) ou [corrigir-vulnerabilidade](seguranca/corrigir-vulnerabilidade/SKILL.md) |
+| Find out where the project stands | [next-steps](project/next-steps/SKILL.md) |
+| Prepare a product or configure the approved technology | [configure-project](project/configure-project/SKILL.md) |
+| Run or repair an existing project on the machine | [prepare-dev](project/prepare-dev/SKILL.md) |
+| Define the product, the experience or the architecture | [create-prd](product/create-prd/SKILL.md), [create-ux-ui](product/create-ux-ui/SKILL.md) or [create-design-doc](product/create-design-doc/SKILL.md) |
+| Specify an increment for approval or deliver an approved increment | [create-spec](specs/create-spec/SKILL.md) or [implement-spec](specs/implement-spec/SKILL.md) |
+| Choose test cases or prove a finished change | [plan-qa](quality/plan-qa/SKILL.md) or [verify-work](project/verify-work/SKILL.md) |
+| Review the diff or investigate a specific failure hypothesis | [review-code](quality/review-code/SKILL.md) or [validate-adversarially](quality/validate-adversarially/SKILL.md) |
+| Diagnose security risks and prioritize fixes | [review-security](security/review-security/SKILL.md) |
+| Check access, map threats or fix a finding | [review-authorization](security/review-authorization/SKILL.md), [model-threats](security/model-threats/SKILL.md) or [fix-vulnerability](security/fix-vulnerability/SKILL.md) |
 
-Para tarefas específicas, consulte também as skills de `git`,
-[backend](desenvolvimento/implementar-backend/SKILL.md),
-[frontend](desenvolvimento/implementar-frontend/SKILL.md),
-[arquitetura](arquitetura/avaliar-arquitetura/SKILL.md) e
-[performance](qualidade/avaliar-performance/SKILL.md).
+For specific tasks, also see the `git` skills and the
+[backend](development/implement-backend/SKILL.md),
+[frontend](development/implement-frontend/SKILL.md),
+[architecture](architecture/assess-architecture/SKILL.md) and
+[performance](quality/assess-performance/SKILL.md) skills.
 
-Use `criar-skill` quando uma tarefa recorrente precisar de decisões próprias.
-Para criar outro tipo de recurso, comece por `criar-recurso`. Mantenha
-instruções essenciais no arquivo e detalhes opcionais em referências.
-Use `usar-skills-externas` para referências curadas, `atualizar-documentacao`
-para manter os documentos e `revisar-entrega` para concluir implementações.
+Use `create-skill` when a recurring task needs its own decisions.
+To create another type of resource, start with `create-resource`. Keep
+essential instructions in the file and optional details in references.
+Use `use-external-skills` for curated references and `update-documentation`
+to maintain the documents. To finish implementations, use the
+[review-delivery](../commands/review-delivery/COMMAND.md) command.
 
-As skills de segurança integram a instalação do kit. Os scanners exigem
-[preparo explícito](../commands/preparar-seguranca/COMMAND.md).
-Ao alterar o inventário, sincronize os índices e apontamentos locais.
+The security skills are part of the kit installation. The scanners require
+[explicit preparation](../commands/prepare-security/COMMAND.md).
+When the inventory changes, sync the local indexes and pointers.

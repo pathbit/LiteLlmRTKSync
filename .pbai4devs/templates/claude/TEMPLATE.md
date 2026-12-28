@@ -1,8 +1,8 @@
 ---
-description: Entrada do Claude para as instruções compartilhadas.
-status: modelo
+description: Claude entry file for the shared instructions.
+status: template
 ---
 
-# Instruções compartilhadas
+# Shared instructions
 
 @AGENTS.md

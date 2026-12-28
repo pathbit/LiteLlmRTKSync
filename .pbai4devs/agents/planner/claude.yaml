@@ -1,0 +1,5 @@
+---
+name: planner
+description: Clarifies the request and delivers a verifiable plan without implementing it.
+tools: Read, Grep, Glob
+---

@@ -1,5 +1,7 @@
 # Authentication
 
+English | [Português (Brasil)](Authentication-pt-BR.md) | [Español](Authentication-es.md)
+
 Browsers sign in at `/login` and get a session cookie valid for 8 hours, or until sign-out, which
 ends it on the server; a client that does not ask for HTML (`curl`, monitoring) uses HTTP Basic
 Auth with the same credentials. `/healthz`, `/robots.txt`, the sign-in page itself and the single
@@ -16,10 +18,10 @@ read the README knows it.
 The environment is the source of truth. The password is whatever the variable says, on every
 start.
 
-Changing it on screen is **refused**, with an explicit notice: *credentials defined by
-environment variable; change them in the environment and restart*. Accepting the change would be
-worse than refusing it — the panel would appear to obey and then revert at the next recreate,
-leaving the operator convinced of a password that does not work.
+Changing it on screen is **refused**, with an explicit notice: *Credentials for this dashboard are
+managed outside it. Change them where the service is configured, then restart it.* Accepting the
+change would be worse than refusing it: the dashboard would appear to obey and then revert at the
+next recreate, leaving the operator convinced of a password that does not work.
 
 To change it: edit the environment and recreate the container.
 
@@ -29,7 +31,7 @@ docker compose -f docker-compose.example.yml up -d --force-recreate litellmrtk-s
 
 ### Stored mode — `DASHBOARD_PASSWORD` is empty
 
-The password lives in the panel's own storage, inside `DATA_DIR`, and the screen is where you
+The password lives in the dashboard's own storage, inside `DATA_DIR`, and the screen is where you
 change it. This is the mode that lets each deployment have its own password without editing
 infrastructure.
 
@@ -37,13 +39,13 @@ infrastructure.
 
 ## First access: the recovery credential
 
-On first boot in stored mode, nobody has set a password yet. The panel generates a **recovery
+On first boot in stored mode, nobody has set a password yet. The dashboard generates a **recovery
 credential** and writes it to `.dashboard_recovery` inside the data directory, with mode `0600`.
 
 The log records **the file, never the value**:
 
 ```
-[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
+[AUTH] Recovery credential generated for user 'admin'. Read it with: docker exec <container> cat /app/data/.dashboard_recovery  (or set your own with DASHBOARD_RECOVERY_HASH)
 ```
 
 That distinction is the whole point. Log lines get shipped to aggregators, pasted into tickets
@@ -70,7 +72,7 @@ is deliberate — a break-glass credential that expires when you set a password 
 when you need it, which is when you have forgotten the password.
 
 Keep the data directory as private as any other secret store. Anyone who can read that file can
-enter the panel.
+enter the dashboard.
 
 ### Providing your own
 
@@ -85,7 +87,7 @@ or rebuilt often. The example compose passes it from `.env`.
 
 A new password must have **8 to 20 characters**, with an uppercase letter, a lowercase letter, a
 digit and a special character. Any other is refused and the previous
-password keeps working — the change simply does not happen, rather than leaving the panel in a
+password keeps working — the change simply does not happen, rather than leaving the dashboard in a
 state nobody can enter.
 
 Passwords are stored hashed (PBKDF2-SHA256), never in clear text.
@@ -98,7 +100,7 @@ Passwords are stored hashed (PBKDF2-SHA256), never in clear text.
   API. It never appears in a page, a log line or a JSON response.
 - **Virtual keys**: shown by alias when there is one, masked to the last six characters when
   there is not.
-- The **panel password**: not in the `401` body, not in a banner, not in `--help`.
+- The **dashboard password**: not in the `401` body, not in a banner, not in `--help`.
 
 The `401` that scripts get carries the same security headers as every other response, and says
 nothing about which credentials exist.
@@ -108,5 +110,5 @@ nothing about which credentials exist.
 ## Cross-origin requests
 
 A `POST` arriving from another origin is refused, so a page on another site, or on another port of
-the same host, cannot trigger an action on your panel with your session. A script that reuses the
+the same host, cannot trigger an action on your dashboard with your session. A script that reuses the
 session cookie of `/login` has to send `Origin`; with Basic Auth it needs nothing.

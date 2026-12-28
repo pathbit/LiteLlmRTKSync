@@ -1,6 +1,6 @@
 {
   "name": "gitleaks",
-  "description": "Detecta segredos locais e no historico Git.",
+  "description": "Finds secrets in local files and Git history.",
   "group": "security",
   "source": "https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1",
   "license": "MIT",

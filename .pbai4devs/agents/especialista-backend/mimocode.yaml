@@ -1,8 +1,0 @@
----
-description: Implementa e verifica o escopo backend aprovado e seus contratos.
-mode: subagent
-permission:
-  edit: ask
-  bash: ask
-  webfetch: deny
----

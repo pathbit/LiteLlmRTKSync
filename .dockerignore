@@ -108,6 +108,6 @@ ehthumbs.db
 Thumbs.db
 desktop.ini
 
-# Ambientes e arquivos temporários locais
+# Local environments and temporary files
 **/.venv/
 **/tmp/

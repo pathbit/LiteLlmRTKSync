@@ -1,0 +1,8 @@
+---
+description: Analyzes architecture decisions, contracts, risks, and the impact of the scope.
+mode: subagent
+permission:
+  edit: deny
+  bash: deny
+  webfetch: deny
+---

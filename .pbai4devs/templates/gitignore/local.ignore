@@ -1,8 +1,9 @@
-# Derivados locais do AgentDevKit
+# Local AgentDevKit derived files
 /.pbai4devs/catalog.json
 /.pbai4devs/skills.json
 /.pbai4devs/agents.json
 /.pbai4devs/rules.json
+/.pbai4devs/mirrors.conf
 /.pbai4devs/espelhos.conf
 /.pbai4devs/estado/agentdevkit.json
 /.pbai4devs/estado/derived.json

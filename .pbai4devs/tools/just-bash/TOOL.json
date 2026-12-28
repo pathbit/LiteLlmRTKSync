@@ -1,6 +1,6 @@
 {
   "name": "just-bash",
-  "description": "Execucao de comandos em shell virtual com filesystem isolado.",
+  "description": "Runs commands in a virtual shell with an isolated filesystem.",
   "group": "shell",
   "source": "https://github.com/vercel-labs/just-bash/tree/main/packages/just-bash",
   "download": {

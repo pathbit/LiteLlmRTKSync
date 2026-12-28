@@ -1,0 +1,5 @@
+---
+name: qa-engineer
+description: Plans and runs functional and adversarial validations with evidence.
+tools: Read, Grep, Glob, Bash
+---

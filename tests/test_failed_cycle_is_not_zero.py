@@ -1,7 +1,7 @@
 """What a failed cycle could not count is unknown, never zero.
 
 With the gateway stopped, and after it is back but before the next cycle, the
-panel used to say "Virtual keys 0 / Teams 0" and `/api/status` gave every
+dashboard used to say "Virtual keys 0 / Teams 0" and `/api/status` gave every
 counter as 0, which reads as an empty installation.
 """
 

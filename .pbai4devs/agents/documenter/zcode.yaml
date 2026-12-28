@@ -1,0 +1,5 @@
+---
+name: documenter
+description: Documents systems in use and keeps text and examples consistent with the evidence.
+tools: [Read, Grep, Glob, Bash, Edit, Write]
+---

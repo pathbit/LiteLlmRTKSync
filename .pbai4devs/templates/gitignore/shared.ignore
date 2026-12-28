@@ -1,16 +1,17 @@
-# Pastas irmas: templates/gitignore/local.ignore e .git/info/exclude.
-# Derivados locais
+# Sibling folders: templates/gitignore/local.ignore and .git/info/exclude.
+# Local derived files
 /catalog.json
 /skills.json
 /agents.json
 /rules.json
+/mirrors.conf
 /espelhos.conf
 /estado/agentdevkit.json
 /estado/derived.json
 /state/agentdevkit.json
 /state/derived.json
 
-# Downloads e launchers de ferramentas
+# Tool downloads and launchers
 /tools/bin/
 /tools/npm-cache/
 /tools/*/CURRENT.json
@@ -20,7 +21,7 @@
 # CUSTOM IGNORE
 # ---------------------------
 
-## Estado local, caches e credenciais conhecidas
+## Local state, caches and known credentials
 **/.[Ll][Oo][Cc][Aa][Ll]/
 **/.[Cc][Aa][Cc][Hh][Ee]/
 /[Cc][Aa][Cc][Hh][Ee]/
@@ -52,7 +53,7 @@
 !**/.env.template
 !**/.env.*.example
 
-## Resultados e arquivos temporarios
+## Results and temporary files
 **/.[Aa][Gg][Ee][Nn][Tt]-[Tt][Ee][Ss][Tt][Ss]/
 **/[Tt][Ee][Ss][Tt][Rr][Ee][Ss][Uu][Ll][Tt][Ss]/
 **/[Tt][Ee][Ss][Tt]-[Rr][Ee][Ss][Uu][Ll][Tt][Ss]/

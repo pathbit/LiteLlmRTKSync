@@ -15,13 +15,15 @@ import tempfile
 import threading
 import types
 import unittest.mock
+import urllib.error
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from litellm_rtksync import protecao, sessao, sso
+from litellm_rtksync import protection, session, sso
 from litellm_rtksync.config import Settings
 from litellm_rtksync.i18n import LANGUAGES, translate
-from litellm_rtksync.recursos import SCRIPT_DOS_TESTES_DE_SSO
+from litellm_rtksync.logs import get_logger
+from litellm_rtksync.resources import SSO_TEST_SCRIPT
 from litellm_rtksync.render import esc, render_sso_modal
 from litellm_rtksync.web import DashboardHandler, start_web
 
@@ -31,8 +33,8 @@ FORM = {"Content-Type": "application/x-www-form-urlencoded"}
 ENVIRONMENT = ("DATA_DIR", "SSO_DISABLED", "OIDC_CLIENT_SECRET", "DASHBOARD_RECOVERY_HASH")
 
 
-class _Panel(unittest.TestCase):
-    """A real panel on the loopback, with a throwaway preferences directory."""
+class _Dashboard(unittest.TestCase):
+    """A real dashboard on the loopback, with a throwaway preferences directory."""
 
     @classmethod
     def setUpClass(cls):
@@ -67,13 +69,13 @@ class _Panel(unittest.TestCase):
 
     def tearDown(self):
         os.environ.pop("SSO_DISABLED", None)
-        sso.grava_configuracao(self.prefs, {"enabled": ""})
+        sso.save_config(self.prefs, {"enabled": ""})
         self.reset_rate_limit()
 
     @staticmethod
     def reset_rate_limit():
-        protecao.limpa_apos_sucesso("127.0.0.1")
-        protecao.limpa_apos_sucesso(protecao.chave_do_sso("127.0.0.1"))
+        protection.clear_after_success("127.0.0.1")
+        protection.clear_after_success(protection.sso_key("127.0.0.1"))
 
     def post(self, path, body, headers):
         connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
@@ -85,7 +87,7 @@ class _Panel(unittest.TestCase):
             connection.close()
 
     def turn_saml_on(self):
-        self.assertTrue(sso.grava_configuracao(self.prefs, {
+        self.assertTrue(sso.save_config(self.prefs, {
             "enabled": "saml",
             "base_url": self.base_url,
             "idp_entity_id": "https://idp.example.test/metadata",
@@ -95,9 +97,9 @@ class _Panel(unittest.TestCase):
         }))
 
     def deliver(self, document):
-        """Posts to the ACS a response to a request this panel really has pending."""
-        request_id = sso.novo_id_de_requisicao()
-        sso.registra_pendente(request_id)
+        """Posts to the ACS a response to a request this dashboard really has pending."""
+        request_id = sso.new_request_id()
+        sso.register_pending(request_id)
         encoded = base64.b64encode((document % request_id).encode("utf-8")).decode("ascii")
         body = urllib.parse.urlencode({"SAMLResponse": encoded})
         return self.post("/sso/saml/acs", body, dict(FORM, Cookie="rtksync_lang=en"))
@@ -106,10 +108,10 @@ class _Panel(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(esc(translate("sso.failed", "en")), page)
         for cookie in headers.get_all("Set-Cookie") or []:
-            self.assertFalse(cookie.startswith(sessao.NOME_DO_COOKIE + "="), cookie)
+            self.assertFalse(cookie.startswith(session.SESSION_COOKIE_NAME + "="), cookie)
 
 
-class UnreadableSamlResponse(_Panel):
+class UnreadableSamlResponse(_Dashboard):
     def test_any_error_from_the_library_ends_in_the_ordinary_refusal(self):
         class BrokenAuth:
             def __init__(self, *args):
@@ -126,11 +128,11 @@ class UnreadableSamlResponse(_Panel):
             "onelogin.saml2.auth": fake,
         }
         with unittest.mock.patch.dict(sys.modules, modules), \
-                unittest.mock.patch.object(sso, "saml_disponivel", return_value=True):
+                unittest.mock.patch.object(sso, "saml_available", return_value=True):
             self.turn_saml_on()
             self.assert_refused(*self.deliver('<Response InResponseTo="%s"/>'))
 
-    @unittest.skipUnless(sso.saml_disponivel(), "python3-saml is not installed")
+    @unittest.skipUnless(sso.saml_available(), "python3-saml is not installed")
     def test_documents_the_library_cannot_read_end_in_the_ordinary_refusal(self):
         protocol = 'xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"'
         documents = {
@@ -150,13 +152,13 @@ class UnreadableSamlResponse(_Panel):
                 self.assert_refused(*self.deliver(document))
 
 
-class AcsFollowsTheSsoSwitch(_Panel):
+class AcsFollowsTheSsoSwitch(_Dashboard):
     def test_it_is_not_found_while_sso_is_off(self):
         status, _, _ = self.post("/sso/saml/acs", "SAMLResponse=eA%3D%3D", FORM)
         self.assertEqual(status, 404)
 
     def test_it_is_not_found_when_the_environment_switches_sso_off(self):
-        with unittest.mock.patch.object(sso, "saml_disponivel", return_value=True):
+        with unittest.mock.patch.object(sso, "saml_available", return_value=True):
             self.turn_saml_on()
             os.environ["SSO_DISABLED"] = "1"
             status, _, _ = self.post("/sso/saml/acs", "SAMLResponse=eA%3D%3D", FORM)
@@ -177,8 +179,8 @@ class SamlTabTellsTheState(unittest.TestCase):
                 with self.subTest(lang=lang, enabled=enabled, switched_off=switched_off):
                     page = render_sso_modal({
                         "config": {"saml_enabled": enabled},
-                        "saml_disponivel": True,
-                        "desligado_por_ambiente": switched_off,
+                        "saml_available": True,
+                        "disabled_by_env": switched_off,
                     }, lang)
                     self.assertIn(expected, page)
                     self.assertNotIn(other, page)
@@ -210,7 +212,7 @@ class _Discovery(BaseHTTPRequestHandler):
         pass
 
 
-class ConnectionTestLanguage(_Panel):
+class ConnectionTestLanguage(_Dashboard):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -234,7 +236,7 @@ class ConnectionTestLanguage(_Panel):
             "Cookie": f"rtksync_lang={lang}",
         })
         self.assertEqual(status, 200, text)
-        return json.loads(text)["mensagem"]
+        return json.loads(text)["message"]
 
     def assert_follows_the_language(self, route, payload, expected):
         answers = []
@@ -296,14 +298,14 @@ class ConnectionTestLanguage(_Panel):
             "idp_sso_url": "https://idp.example.test/sso",
             "idp_cert": base64.b64encode(b"A" * 64).decode("ascii"),
         }
-        key = "sso.test_saml_ok" if sso.saml_disponivel() else "sso.test_saml_library_missing"
+        key = "sso.test_saml_ok" if sso.saml_available() else "sso.test_saml_library_missing"
         self.assert_follows_the_language(
             "/api/sso/test-saml", payload, lambda lang: translate(key, lang)
         )
 
     def test_the_button_script_takes_its_words_from_the_page(self):
         for lang in LANGUAGES:
-            page = render_sso_modal({"saml_disponivel": True}, lang)
+            page = render_sso_modal({"saml_available": True}, lang)
             for name, key in (
                 ("testing", "sso.testing"),
                 ("failed", "sso.test_failed"),
@@ -313,9 +315,38 @@ class ConnectionTestLanguage(_Panel):
                 with self.subTest(lang=lang, name=name):
                     attribute = f'data-{name}="{esc(translate(key, lang))}"'
                     self.assertEqual(page.count(attribute), 2, attribute)
-                    self.assertIn(f"getAttribute('data-{name}')", SCRIPT_DOS_TESTES_DE_SSO)
+                    self.assertIn(f"getAttribute('data-{name}')", SSO_TEST_SCRIPT)
         for word in ("Testando", "Falha", "Erro"):
-            self.assertNotIn(word, SCRIPT_DOS_TESTES_DE_SSO)
+            self.assertNotIn(word, SSO_TEST_SCRIPT)
+
+
+class IssuerThatDoesNotResolve(_Dashboard):
+    def test_the_start_route_logs_why_it_refused(self):
+        self.assertTrue(sso.save_config(self.prefs, {
+            "enabled": "oidc",
+            "base_url": self.base_url,
+            "issuer": "https://idp.invalid",
+            "client_id": "dashboard",
+            "allowed_domains": "example.test",
+        }))
+        sso.forget_discoveries()
+        self.addCleanup(sso.forget_discoveries)
+        unresolved = urllib.error.URLError("Name or service not known")
+        with unittest.mock.patch.dict(os.environ, {"OIDC_CLIENT_SECRET": "placeholder"}), \
+                unittest.mock.patch.object(sso, "_http_request", side_effect=unresolved), \
+                self.assertLogs(get_logger(), "WARNING") as logged:
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=30)
+            try:
+                connection.request("GET", "/sso/oidc/start")
+                answer = connection.getresponse()
+                page = answer.read().decode("utf-8")
+            finally:
+                connection.close()
+        self.assertEqual(answer.status, 200)
+        self.assertIn('name="password"', page)
+        refusals = [line for line in logged.output if "[SSO] flow refused" in line]
+        self.assertEqual(len(refusals), 1, logged.output)
+        self.assertIn("discovery", refusals[0])
 
 
 if __name__ == "__main__":

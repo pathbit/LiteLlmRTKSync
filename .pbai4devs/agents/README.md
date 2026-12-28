@@ -1,43 +1,44 @@
 ---
-description: Finalidade e criação dos perfis de agentes.
+description: Purpose and creation of agent profiles.
 ---
 
-# Agentes
+# Agents
 
-O perfil compartilhado usa metadados portáteis. YAMLs ao lado da origem adaptam
-campos e permissões por cliente. A integração usa `templates/clients/`,
-fora das instruções distribuídas aos projetos.
-Consulte a [compatibilidade](../COMPATIBILIDADE.md) antes de prometer descoberta.
+The shared profile uses portable metadata. YAML files next to the source adapt
+fields and permissions to each client. The integration uses `templates/clients/`,
+outside the instructions distributed to projects.
+See [compatibility](../COMPATIBILITY.md) before you promise discovery.
 
-Perfis definem papel, entrada, resultado, ferramentas e limites. Use
-`criar-agente` quando uma tarefa justificar revisão ou delegação especializada.
-Cada perfil usa `<nome>/AGENT.md`.
+Profiles define role, input, result, tools, and limits. Use
+`create-agent` when a task justifies review or specialized delegation.
+Each profile uses `<name>/AGENT.md`.
 
-O [revisor](revisor/AGENT.md) examina alterações sem editá-las. Cada cliente
-recebe o formato previsto por seu adaptador; quando uma entrada não for
-descoberta automaticamente, peça leitura explícita da fonte compartilhada.
+The [reviewer](reviewer/AGENT.md) examines changes without editing them. Each
+client receives the format its adapter defines. When an entry is not discovered
+automatically, ask for the shared source to be read explicitly.
 
-| Perfil | Entrega |
+| Profile | Delivers |
 | --- | --- |
-| [Planejador](planejador/AGENT.md) | Dúvidas, escopo e plano verificável. |
-| [Implementador](implementador/AGENT.md) | Código, testes e documentação. |
-| [Arquiteto de software](arquiteto/AGENT.md) | Decisões, contratos e riscos de arquitetura. |
-| [Especialista backend](especialista-backend/AGENT.md) | Implementação e contratos de serviços. |
-| [Especialista frontend](especialista-frontend/AGENT.md) | Implementação e fluxos de interface. |
-| [Engenheiro de QA](engenheiro-qa/AGENT.md) | Estratégia e provas funcionais e adversariais. |
-| [Analista de performance](analista-performance/AGENT.md) | Medições comparáveis e investigação de gargalos. |
-| [Validador](validador/AGENT.md) | Resultado real por critério de aceite. |
-| [Auditor de segurança](auditor-seguranca/AGENT.md) | Triagem e provas de controles. |
-| [Documentador](documentador/AGENT.md) | Documentos coerentes com a entrega. |
-| [Revisor](revisor/AGENT.md) | Parecer independente do estado final. |
+| [Planner](planner/AGENT.md) | Questions, scope, and a verifiable plan. |
+| [Implementer](implementer/AGENT.md) | Code, tests, and documentation. |
+| [Software architect](architect/AGENT.md) | Architecture decisions, contracts, and risks. |
+| [Backend specialist](backend-specialist/AGENT.md) | Service implementation and contracts. |
+| [Frontend specialist](frontend-specialist/AGENT.md) | Interface implementation and flows. |
+| [QA engineer](qa-engineer/AGENT.md) | Test strategy, plus functional and adversarial proof. |
+| [Performance analyst](performance-analyst/AGENT.md) | Comparable measurements and bottleneck investigation. |
+| [Validator](validator/AGENT.md) | Actual result for each acceptance criterion. |
+| [Security auditor](security-auditor/AGENT.md) | Triage and proof of controls. |
+| [Documenter](documenter/AGENT.md) | Documents consistent with the delivery. |
+| [Reviewer](reviewer/AGENT.md) | Independent opinion on the final state. |
 
-O agente principal distribui o contexto, limita os arquivos de cada tarefa
-e reúne os resultados. Um perfil não precisa chamar outro diretamente:
-quando o cliente proíbe delegação aninhada, devolva o próximo passo ao principal.
-Veja o [catálogo de comandos](../commands/README.md) para saber qual fluxo
-aciona cada papel e quais resultados ele recebe.
+The main agent distributes the context, limits the files of each task,
+and gathers the results. A profile does not need to call another one directly:
+when the client forbids nested delegation, return the next step to the main agent.
+See the [command catalog](../commands/README.md) to learn which flow
+calls each role and which results it receives.
 
-Sidecars limitam ferramentas onde o formato permite. O planejador usa leitura;
-os validadores têm terminal para produzir evidências, sem editar fontes.
-Permitir terminal não cria isolamento por diretório. Respeite as permissões
-do ambiente e não trate instruções como substitutas de sandbox.
+Sidecar files limit tools where the format allows it. The planner uses read
+access; the validators have a terminal to produce evidence, without editing
+sources. Allowing a terminal does not create per-directory isolation. Respect
+the environment's permissions and do not treat instructions as a substitute for
+a sandbox.

@@ -1,0 +1,5 @@
+---
+name: security-auditor
+description: Reviews risks, interprets local scanners, and validates security controls.
+tools: [read, search, execute]
+---

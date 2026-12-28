@@ -1,0 +1,5 @@
+---
+name: performance-analyst
+description: Measures performance and investigates regressions with comparable workloads and evidence.
+tools: [read, search, execute]
+---

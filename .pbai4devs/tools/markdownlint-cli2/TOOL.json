@@ -1,6 +1,6 @@
 {
   "name": "markdownlint-cli2",
-  "description": "Lint de arquivos Markdown do projeto.",
+  "description": "Lints the project's Markdown files.",
   "group": "base",
   "source": "https://github.com/DavidAnson/markdownlint-cli2",
   "download": {

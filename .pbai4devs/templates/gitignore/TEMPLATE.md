@@ -1,37 +1,37 @@
 ---
-description: Exemplo opcional de regras de ignore para o projeto.
+description: Optional example of ignore rules for the project.
 ---
 
 # Custom ignore
 
-O `.gitignore` da raiz pertence ao projeto; o kit não o cria nem o altera.
-O projeto pode adotar este exemplo e seus próprios padrões se desejar.
-O `.gitignore` do hub não alcança pastas irmãs com `../`. O kit preserva os
-ignores existentes, o índice e `.git/info/exclude`; confira a visibilidade com
-`git status` e `git check-ignore -v` e ajuste as regras do projeto quando
-necessário. Pastas de clientes podem conter arquivos humanos e dados privados.
-Arquivos já rastreados permanecem no índice; o kit não os desindexa.
-Para Copilot CLI, preserve `.github/copilot/settings.json` como configuração
-da equipe e ignore a versão `settings.local.json`. Se `COPILOT_HOME` apontar
-para dentro do projeto, ignore o diretório pessoal escolhido.
-Ignore binários baixados por local, não por extensão: `.bat`, `.exe` e outros
-arquivos podem ser scripts ou fixtures necessários. Não use regras genéricas
-como `Release/`, `Scripts/` ou `Lib/` que escondam fontes e modelos.
-Ignore qualquer arquivo ou pasta `.playwright*`, em qualquer combinação de
-maiúsculas/minúsculas, inclusive `.playwright-mcp`.
+The root `.gitignore` belongs to the project; the kit does not create or change
+it. The project can adopt this example and its own patterns if it wants. The
+hub `.gitignore` does not reach sibling folders through `../`. The kit preserves
+the existing ignore files, the index, and `.git/info/exclude`; check visibility
+with `git status` and `git check-ignore -v`, and adjust the project rules when
+needed. Client folders can hold human files and private data. Files that are
+already tracked stay in the index; the kit does not untrack them.
+For Copilot CLI, keep `.github/copilot/settings.json` as the team configuration
+and ignore the `settings.local.json` version. If `COPILOT_HOME` points inside the
+project, ignore the personal directory you chose.
+Ignore downloaded binaries by location, not by extension: `.bat`, `.exe`, and
+other files can be scripts or fixtures you need. Do not use generic rules such
+as `Release/`, `Scripts/`, or `Lib/` that hide sources and templates.
+Ignore any `.playwright*` file or folder, in any combination of upper and lower
+case, including `.playwright-mcp`.
 
 ```gitignore
 # ---------------------------
 # CUSTOM IGNORE
 # ---------------------------
 
-## Ajustes locais do Copilot CLI
+## Local Copilot CLI settings
 /.github/copilot/settings.local.json
 
-## Testes e artefatos locais de agentes
+## Local agent tests and artifacts
 /.[Aa][Gg][Ee][Nn][Tt]-[Tt][Ee][Ss][Tt][Ss]/
 
-## Resultados e relatórios de testes
+## Test results and reports
 [Tt][Ee][Ss][Tt][Rr][Ee][Ss][Uu][Ll][Tt][Ss]/
 [Tt][Ee][Ss][Tt]-[Rr][Ee][Ss][Uu][Ll][Tt][Ss]/
 .[Pp][Ll][Aa][Yy][Ww][Rr][Ii][Gg][Hh][Tt]*

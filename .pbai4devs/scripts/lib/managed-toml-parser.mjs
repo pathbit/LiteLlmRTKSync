@@ -7,15 +7,15 @@ const whitespace = character => horizontal(character) || character === '\n' || c
 const escapes = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', '"': '"', '\\': '\\' };
 
 function scalar(code) {
-  if (code > 0x10ffff || code >= 0xd800 && code <= 0xdfff) fail('Escape Unicode TOML invalido.');
+  if (code > 0x10ffff || code >= 0xd800 && code <= 0xdfff) fail('Invalid TOML Unicode escape.');
   return String.fromCodePoint(code);
 }
 
 function stringAt(text, start, key = false) {
   const quote = text[start];
-  if (!['"', "'"].includes(quote)) fail('O prompt TOML deve ser uma string.');
+  if (!['"', "'"].includes(quote)) fail('The TOML prompt must be a string.');
   const multiline = text.slice(start, start + 3) === quote.repeat(3);
-  if (key && multiline) fail('Chave TOML multiline nao suportada.');
+  if (key && multiline) fail('Unsupported multiline TOML key.');
   const basic = quote === '"';
   let position = start + (multiline ? 3 : 1), value = '';
   if (multiline) {
@@ -29,7 +29,7 @@ function stringAt(text, start, key = false) {
       let count = 1;
       while (text[position + count] === quote) count++;
       if (count >= 3) {
-        if (count > 5) fail('Delimitador TOML ambiguo.');
+        if (count > 5) fail('Ambiguous TOML delimiter.');
         return { start, end: position + count, value: value + quote.repeat(count - 3) };
       }
       value += quote.repeat(count); position += count; continue;
@@ -40,28 +40,28 @@ function stringAt(text, start, key = false) {
         let cursor = position, lineBreak = false;
         while (whitespace(text[cursor])) {
           if (text[cursor] === '\r') {
-            if (text[cursor + 1] !== '\n') fail('TOML exige LF ou CRLF.');
+            if (text[cursor + 1] !== '\n') fail('TOML needs LF or CRLF.');
             lineBreak = true; cursor += 2;
           } else { if (text[cursor] === '\n') lineBreak = true; cursor++; }
         }
-        if (!lineBreak) fail('Continuacao de string TOML invalida.');
+        if (!lineBreak) fail('Invalid TOML string continuation.');
         position = cursor; continue;
       }
       if (Object.hasOwn(escapes, escaped)) { value += escapes[escaped]; position++; continue; }
       if (escaped === 'u' || escaped === 'U') {
         const width = escaped === 'u' ? 4 : 8, digits = text.slice(position + 1, position + 1 + width);
-        if (!new RegExp(`^[0-9a-fA-F]{${width}}$`).test(digits)) fail('Escape Unicode TOML invalido.');
+        if (!new RegExp(`^[0-9a-fA-F]{${width}}$`).test(digits)) fail('Invalid TOML Unicode escape.');
         value += scalar(Number.parseInt(digits, 16)); position += width + 1; continue;
       }
-      fail('Escape TOML nao suportado.');
+      fail('Unsupported TOML escape.');
     }
     const code = text.charCodeAt(position);
-    if (code === 0x7f || code < 0x20 && character !== '\t' && !(multiline && ['\r', '\n'].includes(character))) fail('Controle invalido em string TOML.');
-    if (!multiline && ['\r', '\n'].includes(character)) fail('String TOML de uma linha interrompida.');
-    if (character === '\r' && text[position + 1] !== '\n') fail('TOML exige LF ou CRLF.');
+    if (code === 0x7f || code < 0x20 && character !== '\t' && !(multiline && ['\r', '\n'].includes(character))) fail('Invalid control character in a TOML string.');
+    if (!multiline && ['\r', '\n'].includes(character)) fail('Unterminated single-line TOML string.');
+    if (character === '\r' && text[position + 1] !== '\n') fail('TOML needs LF or CRLF.');
     value += character; position++;
   }
-  fail('String TOML sem fechamento.');
+  fail('Unclosed TOML string.');
 }
 
 function keyAt(text, start) {
@@ -73,7 +73,7 @@ function keyAt(text, start) {
       const part = stringAt(text, position, true); path.push(part.value); position = part.end;
     } else {
       const part = /^[A-Za-z0-9_-]+/.exec(text.slice(position));
-      if (!part) fail('Chave TOML nao suportada.');
+      if (!part) fail('Unsupported TOML key.');
       path.push(part[0]); position += part[0].length;
     }
     while (horizontal(text[position])) position++;
@@ -104,7 +104,7 @@ function valueEnd(text, start, comments = []) {
     }
     position++;
   }
-  if (stack.length || !text.slice(start, position).trim()) fail('Valor TOML incompleto.');
+  if (stack.length || !text.slice(start, position).trim()) fail('Incomplete TOML value.');
   return position;
 }
 
@@ -116,9 +116,9 @@ function statementEnd(text, start, comments = []) {
     while (position < text.length && !['\r', '\n'].includes(text[position])) position++;
     comments.push({ start: commentStart, end: position, text: text.slice(commentStart, position) });
   }
-  if (position < text.length && !['\r', '\n'].includes(text[position])) fail('Texto inesperado apos valor TOML.');
+  if (position < text.length && !['\r', '\n'].includes(text[position])) fail('Unexpected text after a TOML value.');
   if (text[position] === '\r') {
-    if (text[position + 1] !== '\n') fail('TOML exige LF ou CRLF.');
+    if (text[position + 1] !== '\n') fail('TOML needs LF or CRLF.');
     return position + 2;
   }
   return text[position] === '\n' ? position + 1 : position;
@@ -129,11 +129,11 @@ export function locatePrompt(input) {
   try { text = managedText(input); }
   catch (error) {
     if (error.code === 'E_MANAGED_BLOCK') throw error;
-    fail('Texto TOML deve ser UTF-8 valido.');
+    fail('TOML text must be valid UTF-8.');
   }
   for (const character of text) {
     const code = character.codePointAt(0);
-    if (code >= 0xd800 && code <= 0xdfff) fail('Unicode TOML invalido.');
+    if (code >= 0xd800 && code <= 0xdfff) fail('Invalid TOML Unicode.');
   }
   let position = text.startsWith('\ufeff') ? 1 : 0, root = true, insertion = text.length, prompt = null, reserved = false;
   const comments = [];
@@ -145,24 +145,24 @@ export function locatePrompt(input) {
     if (text[position] === '[') {
       const arrayTable = text[position + 1] === '[';
       const header = keyAt(text, position + (arrayTable ? 2 : 1));
-      if (text.slice(header.end, header.end + (arrayTable ? 2 : 1)) !== (arrayTable ? ']]' : ']')) fail('Tabela TOML invalida.');
+      if (text.slice(header.end, header.end + (arrayTable ? 2 : 1)) !== (arrayTable ? ']]' : ']')) fail('Invalid TOML table.');
       if (root) insertion = lineStart;
       root = false;
       if (header.path[0] === 'prompt') reserved = true;
       position = statementEnd(text, header.end + (arrayTable ? 2 : 1), comments); continue;
     }
     const key = keyAt(text, position);
-    if (text[key.end] !== '=') fail('Atribuicao TOML invalida.');
+    if (text[key.end] !== '=') fail('Invalid TOML assignment.');
     position = key.end + 1;
     while (horizontal(text[position])) position++;
     if (root && key.path[0] === 'prompt') {
-      if (key.path.length !== 1 || prompt || reserved) fail('Prompt TOML duplicado ou ambiguo.');
+      if (key.path.length !== 1 || prompt || reserved) fail('Duplicate or ambiguous TOML prompt.');
       prompt = stringAt(text, position);
       position = prompt.end;
     } else position = valueEnd(text, position, comments);
     position = statementEnd(text, position, comments);
   }
-  if (reserved) fail('Prompt TOML ocupa uma tabela; conteudo preservado.');
+  if (reserved) fail('The TOML prompt is a table; content preserved.');
   return { text, prompt, insertion, comments };
 }
 

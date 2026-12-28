@@ -1,8 +1,10 @@
 # Logging
 
+English | [Português (Brasil)](Logging-pt-BR.md) | [Español](Logging-es.md)
+
 Container stdout is volatile: it disappears on `docker rm`, gets truncated by the log driver and
 does not survive a restart. Events that matter — cycles that failed, keys found expired,
-incoherent limits, panel access — are therefore also written to a file, with daily rotation and
+incoherent limits, dashboard access — are therefore also written to a file, with daily rotation and
 age-based purge.
 
 Implemented in [`src/litellm_rtksync/logs.py`](https://github.com/pathbit/LiteLlmRTKSync/blob/main/src/litellm_rtksync/logs.py).
@@ -31,11 +33,14 @@ Implemented in [`src/litellm_rtksync/logs.py`](https://github.com/pathbit/LiteLl
 
 ---
 
-## The level follows the prefix
+## Levels and tags
 
-A line logged as `[FALHA]` is written at `ERROR`, `[AVISO]` at `WARNING`, and so on. It sounds
-obvious and was not: when every line was emitted at `INFO` regardless of prefix, setting
-`LOG_LEVEL=WARNING` to reduce noise hid the failures along with the noise — precisely backwards.
+Lines carry a tag: `CRON`, `FAILURE`, `limit`, `AUTH`, `LOGIN`, `SSO`, `LOG`, `DASHBOARD` and
+`model · <name>`. A `FAILURE` line is written at `ERROR`; a line whose tag would only repeat its level
+(`INFO`, `WARNING`, `ERROR`) has no tag. So `LOG_LEVEL=WARNING` keeps failures and warnings.
+
+A failed sign-in writes two `[LOGIN]` lines, in English and in the Portuguese words of 1.1.0, so
+that filters written for 1.1.0 keep matching.
 
 ---
 
@@ -44,11 +49,11 @@ obvious and was not: when every line was emitted at `INFO` regardless of prefix,
 - The **master key** of the proxy.
 - A **virtual key** in full — a key with no alias is identified by the last six characters of its
   token.
-- The **panel password**, or the value of the recovery credential. The startup line names the
+- The **dashboard password**, or the value of the recovery credential. The startup line names the
   *file* that holds it, never its contents:
 
 ```
-[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
+[AUTH] Recovery credential generated for user 'admin'. Read it with: docker exec <container> cat /app/data/.dashboard_recovery  (or set your own with DASHBOARD_RECOVERY_HASH)
 ```
 
 Log lines get shipped to aggregators, pasted into tickets and read by people who should not hold
@@ -66,7 +71,7 @@ docker logs -f litellmrtk-sync
 docker exec litellmrtk-sync cat /app/data/logs/litellmrtksync.log
 
 # Only the findings
-docker exec litellmrtk-sync grep -E "\[FALHA\]|\[AVISO\]" /app/data/logs/litellmrtksync.log
+docker exec litellmrtk-sync grep -E "\[ERROR\]|\[WARNING\]" /app/data/logs/litellmrtksync.log
 ```
 
 ---

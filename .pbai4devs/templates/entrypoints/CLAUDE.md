@@ -1,7 +1,7 @@
 ---
-description: "Instruções do projeto para Claude."
+description: "Project instructions for Claude."
 ---
 
-# Instruções para Claude
+# Instructions for Claude
 
 @AGENTS.md

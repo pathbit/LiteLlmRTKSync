@@ -1,23 +1,23 @@
 ---
-description: Planejamento de uma release.
-status: rascunho
+description: Planning for a release.
+status: draft
 ---
 
 # Release
 
-## Objetivo e specs
+## Goal and specs
 
-A definir.
+TBD.
 
-## Dependências e estado
+## Dependencies and status
 
-A definir.
+TBD.
 
-## Evidências e pendências
+## Evidence and pending items
 
-Referencie os relatórios de revisão aprovados das entregas e os impedimentos.
+Reference the approved review reports of the deliveries and any blockers.
 
-## Documentação da versão
+## Version documentation
 
-[Notas no CHANGELOG, compatibilidade/migração e instruções de uso/operação
-afetadas. Confira a política de segurança quando houver suporte público.]
+[CHANGELOG notes, compatibility/migration and the affected usage/operation
+instructions. Check the security policy when there is public support.]

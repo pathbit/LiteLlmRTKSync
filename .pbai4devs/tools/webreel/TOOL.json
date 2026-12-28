@@ -1,6 +1,6 @@
 {
   "name": "webreel",
-  "description": "Validacao de roteiros e gravacao de navegador.",
+  "description": "Validates scripts and records the browser.",
   "group": "video",
   "source": "https://webreel.dev",
   "download": {

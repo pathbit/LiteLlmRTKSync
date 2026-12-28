@@ -1,26 +1,26 @@
 ---
-description: Experiência e interface do produto.
-status: rascunho
+description: Product experience and interface.
+status: draft
 ---
 
-# UX e UI
+# UX and UI
 
-## Referência ao PRD
+## Reference to the PRD
 
-A definir.
+TBD.
 
-## Usuários e jornadas
+## Users and journeys
 
-A definir.
+TBD.
 
-## Interface e acessibilidade
+## Interface and accessibility
 
-A definir.
+TBD.
 
-## Validação e pendências
+## Validation and pending items
 
-A definir.
+TBD.
 
-## Aprovação
+## Approval
 
-Pendente.
+Pending.

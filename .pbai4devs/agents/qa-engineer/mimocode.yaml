@@ -1,0 +1,8 @@
+---
+description: Plans and runs functional and adversarial validations with evidence.
+mode: subagent
+permission:
+  edit: deny
+  bash: ask
+  webfetch: deny
+---

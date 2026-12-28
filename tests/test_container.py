@@ -1,11 +1,11 @@
-"""Validação da imagem Docker do LiteLlmRTKSync usando Testcontainers.
+"""Docker image validation for LiteLlmRTKSync using Testcontainers.
 
-Garante que a imagem Docker gerada:
-1. Inicializa sem falhas com as configurações padrão.
-2. Expõe o dashboard web na porta 9090.
-3. Responde requisições HTTP em /login com código 200 e página HTML válida.
-4. Responde no endpoint /healthz com o cabeçalho e corpo documentados.
-5. Permite executar a CLI (litellmrtksync --help) com sucesso dentro do container.
+Makes sure the built Docker image:
+1. Starts without failures with the default configuration.
+2. Exposes the web dashboard on port 9090.
+3. Answers HTTP requests on /login with status 200 and a valid HTML page.
+4. Answers on the /healthz endpoint with the documented header and body.
+5. Runs the CLI (litellmrtksync --help) successfully inside the container.
 """
 
 from contextlib import closing
@@ -17,92 +17,92 @@ from unittest.mock import patch
 import urllib.request
 import urllib.error
 
-RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCKER_IMAGE_PADRAO = "litellmrtksync:test"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_DOCKER_IMAGE = "litellmrtksync:test"
 
 
 class TestLiteLlmRTKSyncContainer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         requested_image = os.environ.get("TEST_DOCKER_IMAGE")
-        cls.imagem = requested_image if requested_image is not None else DOCKER_IMAGE_PADRAO
+        cls.image = requested_image if requested_image is not None else DEFAULT_DOCKER_IMAGE
         try:
             import docker
             from testcontainers.core.container import DockerContainer
 
             cls.container_type = DockerContainer
-            if not cls.imagem.strip():
+            if not cls.image.strip():
                 raise ValueError("TEST_DOCKER_IMAGE must name a locally available image")
             with closing(docker.from_env()) as client:
                 client.ping()
                 try:
-                    client.images.get(cls.imagem)
+                    client.images.get(cls.image)
                 except docker.errors.ImageNotFound:
                     if requested_image is not None:
                         raise
-                    client.images.build(path=RAIZ, tag=cls.imagem, rm=True)
+                    client.images.build(path=ROOT, tag=cls.image, rm=True)
         except Exception as error:
-            message = f"Docker test setup failed for {cls.imagem!r}: {error}"
+            message = f"Docker test setup failed for {cls.image!r}: {error}"
             if requested_image is not None:
                 raise RuntimeError(message) from error
             raise unittest.SkipTest(message) from error
 
-    def test_container_web_dashboard_e_cli(self):
-        candidate = self.container_type(self.imagem).with_exposed_ports(9090)
+    def test_container_web_dashboard_and_cli(self):
+        candidate = self.container_type(self.image).with_exposed_ports(9090)
         candidate.with_env("LITELLM_URL", "http://127.0.0.1:1")
         candidate.with_env("CREDENTIAL_CHECK_ENABLED", "0")
         with candidate as container:
             host = container.get_container_host_ip()
-            porta = container.get_exposed_port(9090)
-            url_login = f"http://{host}:{porta}/login"
-            url_healthz = f"http://{host}:{porta}/healthz"
+            port = container.get_exposed_port(9090)
+            url_login = f"http://{host}:{port}/login"
+            url_healthz = f"http://{host}:{port}/healthz"
 
-            # 1. Aguarda o servidor web aceitar conexões (até 15s)
-            conectou = False
-            ultimo_erro = None
+            # 1. Waits for the web server to accept connections (up to 15s)
+            connected = False
+            last_error = None
             for _ in range(15):
                 time.sleep(1)
                 try:
                     with urllib.request.urlopen(url_login, timeout=2) as resp:
                         if resp.status == 200:
-                            conectou = True
+                            connected = True
                             break
                 except Exception as e:
-                    ultimo_erro = e
+                    last_error = e
 
-            self.assertTrue(conectou, f"Não foi possível conectar ao dashboard web na porta {porta}: {ultimo_erro}")
+            self.assertTrue(connected, f"Could not connect to the web dashboard on port {port}: {last_error}")
 
-            # 2. Valida resposta do endpoint /login
+            # 2. Checks the response of the /login endpoint
             with urllib.request.urlopen(url_login, timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
-                cabecalhos = dict(resp.getheaders())
-                self.assertIn("text/html", cabecalhos.get("Content-Type", ""))
-                corpo = resp.read().decode("utf-8")
-                self.assertIn("LiteLlmRTKSync", corpo)
-                self.assertIn("<!DOCTYPE html>", corpo)
+                headers = dict(resp.getheaders())
+                self.assertIn("text/html", headers.get("Content-Type", ""))
+                body = resp.read().decode("utf-8")
+                self.assertIn("LiteLlmRTKSync", body)
+                self.assertIn("<!DOCTYPE html>", body)
 
-            # 3. Valida resposta do endpoint /healthz
+            # 3. Checks the response of the /healthz endpoint
             try:
                 with urllib.request.urlopen(url_healthz, timeout=5) as resp:
                     status_healthz = resp.status
-                    corpo_healthz = resp.read().decode("utf-8")
-                    cabecalho_server = resp.headers.get("Server", "")
+                    healthz_body = resp.read().decode("utf-8")
+                    server_header = resp.headers.get("Server", "")
             except urllib.error.HTTPError as e:
                 with e:
                     status_healthz = e.code
-                    corpo_healthz = e.read().decode("utf-8")
-                    cabecalho_server = e.headers.get("Server", "")
+                    healthz_body = e.read().decode("utf-8")
+                    server_header = e.headers.get("Server", "")
 
             self.assertEqual(status_healthz, 503)
-            self.assertEqual(cabecalho_server, "LiteLlmRTKSync")
-            self.assertIn("LITELLM_UNREACHABLE", corpo_healthz)
+            self.assertEqual(server_header, "LiteLlmRTKSync")
+            self.assertIn("LITELLM_UNREACHABLE", healthz_body)
 
-            # 4. Valida execução da CLI dentro do container
-            codigo_saida, saida = container.exec(["litellmrtksync", "--help"])
-            self.assertEqual(codigo_saida, 0, f"Comando litellmrtksync --help falhou com código {codigo_saida}: {saida}")
-            texto_saida = saida.decode("utf-8")
-            self.assertIn("litellmrtksync", texto_saida.lower())
-            self.assertIn("--daemon", texto_saida)
+            # 4. Checks that the CLI runs inside the container
+            exit_code, output = container.exec(["litellmrtksync", "--help"])
+            self.assertEqual(exit_code, 0, f"Command litellmrtksync --help failed with code {exit_code}: {output}")
+            output_text = output.decode("utf-8")
+            self.assertIn("litellmrtksync", output_text.lower())
+            self.assertIn("--daemon", output_text)
 
 
 class ContainerPrerequisiteTests(unittest.TestCase):

@@ -1,0 +1,11 @@
+---
+description: Implements the approved scope and delivers code, tests, and evidence.
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: ask
+  - action: shell
+    resource: "*"
+    effect: ask
+---

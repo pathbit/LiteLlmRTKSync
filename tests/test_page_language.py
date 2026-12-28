@@ -27,12 +27,25 @@ from litellm_rtksync.cli import main
 from litellm_rtksync.config import Settings
 from litellm_rtksync.gateway import GatewayClient, SyncEngine
 from litellm_rtksync.web import DashboardHandler, start_web
+from litellm_rtksync.i18n import translate
 
 PACKAGE = pathlib.Path(web_server.__file__).resolve().parent
 
-# What only a Portuguese sentence has. Spanish shares "vence" and "bloqueada".
+# What only a Portuguese sentence has. Spanish shares some Portuguese words, so
+# those are only listed for the English page.
 NOT_SPANISH = r"[ãõç]|\bchave|recusad|\bERRO\b|provedor|orçamento|\bteto\b|inacess"
 NOT_ENGLISH = NOT_SPANISH + r"|bloquead|\bvence\b|\bciclo\b|\bmodelos\b"
+
+
+def refused_keys(lang):
+    """The log line of a refused key listing, from the catalog."""
+    return f"{translate('engine.read_keys', lang)}: /key/list: {translate('engine.master_key_refused', lang)}"
+
+
+def above_team(lang):
+    """The part of the finding that names the cap and the team, from the catalog."""
+    template = translate("engine.above_team", lang)
+    return template.split("{value}, ")[1].split(" —")[0].format(cap=60, team="squad")
 
 
 class Answer(io.BytesIO):
@@ -124,17 +137,16 @@ class PageLanguage(unittest.TestCase):
 
     def test_the_offline_card_and_the_log_follow_the_language_of_the_page(self):
         self.serve(proxy({}, refused=True))
-        for lang, refused, markers in (("en", "keys: /key/list: master key refused", NOT_ENGLISH),
-                                       ("es", "claves: /key/list: master key rechazada", NOT_SPANISH)):
+        for lang, markers in (("en", NOT_ENGLISH), ("es", NOT_SPANISH)):
             text = self.page(lang)
-            self.assertIn(refused, text, lang)
+            self.assertIn(refused_keys(lang), text, lang)
             self.assertNoPortuguese(text, markers)
-        self.assertIn("chaves: /key/list: master key recusada", self.page("pt"))
+        self.assertIn(refused_keys("pt"), self.page("pt"))
 
     def test_the_message_after_run_now_follows_the_language(self):
         self.serve(proxy({}, refused=True))
         origin = f"http://127.0.0.1:{self.server.server_port}"
-        request = urllib.request.Request(origin + "/acoes/cron", data=b"", method="POST", headers={
+        request = urllib.request.Request(origin + "/actions/cron", data=b"", method="POST", headers={
             "Authorization": self.auth, "Origin": origin, "Sec-Fetch-Site": "same-origin",
             "Cookie": "rtksync_lang=en"})
         with self.assertRaises(urllib.error.HTTPError) as answer:
@@ -145,7 +157,7 @@ class PageLanguage(unittest.TestCase):
     def test_findings_and_verdicts_follow_the_language_of_the_page(self):
         self.serve(findings(), platform_rpm_limit=50)
         english = self.page("en")
-        for sentence in ("above the cap of 60 of team 'squad'", "above the platform ceiling of 50",
+        for sentence in ("above the cap of 60 of team 'squad'", "above the platform cap of 50",
                          "declares 0", "expired and is still registered", "expires within the configured margin",
                          "blocked on the proxy", "budget exhausted", "key REFUSED by the provider",
                          "the gateway could not reach the provider", "the provider rate limited",
@@ -154,9 +166,9 @@ class PageLanguage(unittest.TestCase):
             self.assertIn(sentence, english)
         self.assertNoPortuguese(english, NOT_ENGLISH)
         spanish = self.page("es")
-        self.assertIn("por encima del techo de 60 del equipo 'squad'", spanish)
+        self.assertIn(above_team("es"), spanish)
         self.assertNoPortuguese(spanish, NOT_SPANISH)
-        self.assertIn("acima do teto de 60 do time 'squad'", self.page("pt"))
+        self.assertIn(above_team("pt"), self.page("pt"))
 
     def test_a_row_without_a_name_is_not_labelled_in_portuguese(self):
         self.serve(proxy({"/key/list": {"keys": [{"spend": 1}]}, "/team/list": [],
@@ -172,17 +184,17 @@ class PageLanguage(unittest.TestCase):
             catalog = json.loads((PACKAGE / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
             self.assertEqual(sorted(used - set(catalog)), [], lang)
 
-    def test_status_does_not_mix_in_an_english_sentence(self):
+    def test_status_is_written_in_one_language(self):
         output = io.StringIO()
         with tempfile.TemporaryDirectory() as data:
             env = {"DATA_DIR": data, "LITELLM_URL": "http://proxy:4000", "LITELLM_MASTER_KEY": "synthetic",
                    "PLATFORM_RPM_LIMIT": "50"}
             with patch.dict(os.environ, env, clear=True), patch("sys.argv", ["litellmrtksync", "--status"]), \
-                    patch("litellm_rtksync.gateway._ABRIR_SEM_REDIRECIONAR", findings()), \
+                    patch("litellm_rtksync.gateway._NO_REDIRECT_OPENER", findings()), \
                     redirect_stdout(output), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main()
-        self.assertIn("o time 'squad' declara 60, acima do teto da plataforma de 50", output.getvalue())
-        self.assertNotIn("platform ceiling", output.getvalue())
+        self.assertIn("team 'squad' declares 60, above the platform cap of 50", output.getvalue())
+        self.assertNoPortuguese(output.getvalue(), NOT_ENGLISH)
 
 
 if __name__ == "__main__":
