@@ -52,6 +52,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
+from .i18n import DEFAULT_LANGUAGE, translate
+
 # A descoberta é o único passo do fluxo que fala com o provedor sem ninguém
 # esperando na frente da tela: quando ela falha, o botão some do login e o
 # motivo não chega a lugar nenhum se não for registrado aqui.
@@ -145,9 +147,12 @@ class FalhaDeSSO(Exception):
     forma no dia em que alguém acrescentar um argumento à exceção.
     """
 
-    def __init__(self, detalhe: str):
+    def __init__(self, detalhe: str, key: str = "", **params: Any):
         super().__init__(detalhe)
         self.detalhe = detalhe
+        # Catalog key and placeholders, for the reasons "Test connection" shows on screen.
+        self.key = key
+        self.params = params
 
 
 # ---------------------------------------------------------------------------
@@ -509,32 +514,39 @@ def _pedir(url: str, dados: Optional[bytes] = None,
             pass
         if 300 <= erro.code < 400:
             raise FalhaDeSSO(
-                f"o provedor redirecionou (HTTP {erro.code}) e o redirecionamento não foi seguido"
+                f"o provedor redirecionou (HTTP {erro.code}) e o redirecionamento não foi seguido",
+                key="sso.test_provider_redirected", code=erro.code,
             ) from erro
-        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
+        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}",
+                         key="sso.test_provider_unreachable", detail=str(erro)) from erro
     except (urllib.error.URLError, OSError) as erro:
-        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
+        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}",
+                         key="sso.test_provider_unreachable", detail=str(erro)) from erro
     except http.client.HTTPException as erro:
         # Linha de status que não é HTTP, ou corpo cortado antes do fim: sem
         # isto a volta do provedor morria num traceback, e a pessoa via a
         # conexão cair em vez da página de falha. Só o tipo: o texto é o que o
         # outro lado mandou.
         raise FalhaDeSSO(
-            f"o provedor respondeu algo que não é HTTP ({type(erro).__name__})"
+            f"o provedor respondeu algo que não é HTTP ({type(erro).__name__})",
+            key="sso.test_provider_not_http", kind=type(erro).__name__,
         ) from erro
     except ValueError as erro:
         # Só o tipo. Este erro nasce antes da rede, ao montar o pedido, e o
         # texto dele cita o cabeçalho recusado: o `Authorization` inteiro, com o
         # access_token, ia parar na linha `[SSO]` do log.
         raise FalhaDeSSO(
-            f"falha ao falar com o provedor: pedido não montado ({type(erro).__name__})"
+            f"falha ao falar com o provedor: pedido não montado ({type(erro).__name__})",
+            key="sso.test_provider_bad_request", kind=type(erro).__name__,
         ) from erro
     try:
         documento = json.loads(corpo.decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as erro:
-        raise FalhaDeSSO("o provedor respondeu algo que não é JSON") from erro
+        raise FalhaDeSSO("o provedor respondeu algo que não é JSON",
+                         key="sso.test_provider_not_json") from erro
     if not isinstance(documento, dict):
-        raise FalhaDeSSO("o provedor respondeu JSON que não é um objeto")
+        raise FalhaDeSSO("o provedor respondeu JSON que não é um objeto",
+                         key="sso.test_provider_not_object")
     return documento
 
 
@@ -567,23 +579,27 @@ def descobrir(issuer: str, agora: Optional[float] = None) -> dict:
         # que está configurado aqui. Sem esta conferência, um provedor hostil
         # que responda pelo endereço configurado pode se apresentar como outro.
         if str(documento.get("issuer", "")).rstrip("/") != issuer:
-            raise FalhaDeSSO("o documento de descoberta declara outro issuer")
+            raise FalhaDeSSO("o documento de descoberta declara outro issuer",
+                             key="sso.test_document_other_issuer")
         for campo in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
             alvo = str(documento.get(campo) or "")
             if not alvo:
-                raise FalhaDeSSO(f"o documento de descoberta não traz {campo}")
+                raise FalhaDeSSO(f"o documento de descoberta não traz {campo}",
+                                 key="sso.test_endpoint_missing", endpoint=campo)
             # O endereço é recusado AQUI, e não só na hora de usá-lo: um
             # documento que aponta o token_endpoint para `http://` não vale nada
             # inteiro, e guardá-lo seria repetir a recusa a cada passo.
             if not _transporte_seguro(alvo):
-                raise FalhaDeSSO(f"{campo} do documento de descoberta está sem TLS")
+                raise FalhaDeSSO(f"{campo} do documento de descoberta está sem TLS",
+                                 key="sso.test_endpoint_insecure", endpoint=campo)
     except Exception as erro:
         _log.warning("SSO: a descoberta do emissor falhou (%s)", erro)
         with _trava:
             _descobertas[issuer] = (agora + VALIDADE_DA_FALHA_DE_DESCOBERTA, None)
         if isinstance(erro, FalhaDeSSO):
             raise
-        raise FalhaDeSSO(f"descoberta falhou: {type(erro).__name__}") from erro
+        raise FalhaDeSSO(f"descoberta falhou: {type(erro).__name__}",
+                         key="sso.test_discovery_error", kind=type(erro).__name__) from erro
 
     with _trava:
         _descobertas[issuer] = (agora + VALIDADE_DA_DESCOBERTA, documento)
@@ -1040,13 +1056,20 @@ def processa_resposta_saml(config: Any, saml_response: str,
         raise FalhaDeSSO("SAML2 não está disponível nesta imagem")
     from onelogin.saml2.auth import OneLogin_Saml2_Auth  # import preguiçoso
 
-    autenticacao = OneLogin_Saml2_Auth(
-        dados_da_requisicao(config, {"SAMLResponse": saml_response}),
-        configuracao_da_biblioteca(config),
-    )
-    # `request_id` é o que liga o NOSSO conjunto de pendentes à validação da
-    # biblioteca: sem ele, `InResponseTo` não é conferido contra nada.
-    autenticacao.process_response(request_id=id_pendente)
+    try:
+        autenticacao = OneLogin_Saml2_Auth(
+            dados_da_requisicao(config, {"SAMLResponse": saml_response}),
+            configuracao_da_biblioteca(config),
+        )
+        # `request_id` é o que liga o NOSSO conjunto de pendentes à validação da
+        # biblioteca: sem ele, `InResponseTo` não é conferido contra nada.
+        autenticacao.process_response(request_id=id_pendente)
+    except Exception as erro:
+        # Malformed XML, a DTD or an encrypted assertion raise instead of being
+        # reported through `get_errors`. Only the type: the text quotes the response.
+        raise FalhaDeSSO(
+            f"could not process the SAML response ({type(erro).__name__})"
+        ) from None
     erros = autenticacao.get_errors()
     if erros or not autenticacao.is_authenticated():
         # O motivo detalhado da biblioteca vai junto: ele nomeia QUAL condição
@@ -1106,65 +1129,68 @@ def metadata_do_sp(config: Any) -> str:
 # ---------------------------------------------------------------------------
 
 def testar_conexao_oidc(issuer: str, client_id: str = "", client_secret: str = "",
-                        base_url: str = "") -> Tuple[bool, str]:
+                        base_url: str = "", lang: str = DEFAULT_LANGUAGE) -> Tuple[bool, str]:
     """Testa a conexão com o provedor OIDC consultando o documento de descoberta."""
     issuer = (issuer or "").strip().rstrip("/")
     if not issuer:
-        return False, "O emissor (issuer) não foi informado."
+        return False, translate("sso.test_issuer_missing", lang)
     partes = urllib.parse.urlsplit(issuer)
     if partes.query or partes.fragment or not partes.netloc:
-        return False, "O emissor deve ser uma URL válida sem consulta ou fragmento."
+        return False, translate("sso.test_issuer_invalid", lang)
     if not _transporte_seguro(issuer):
-        return False, "O emissor deve utilizar HTTPS (exceto no loopback)."
+        return False, translate("sso.test_issuer_insecure", lang)
     limpa_cache_descoberta()
     try:
         doc = descobrir(issuer)
     except Exception as e:
-        return False, f"Falha ao obter documento de descoberta: {e}"
+        key = getattr(e, "key", "")
+        detail = translate(key, lang, **e.params) if key else str(e)
+        return False, translate("sso.test_discovery_failed", lang, detail=detail)
 
     if str(doc.get("issuer", "")).rstrip("/") != issuer:
-        return False, f"Emissor no documento ({doc.get('issuer')}) difere do configurado ({issuer})."
+        return False, translate("sso.test_issuer_mismatch", lang,
+                                found=doc.get("issuer"), expected=issuer)
 
     for endpoint in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
         val = str(doc.get(endpoint) or "")
         if not val:
-            return False, f"Documento de descoberta não contém '{endpoint}'."
+            return False, translate("sso.test_endpoint_missing", lang, endpoint=endpoint)
         if not _transporte_seguro(val):
-            return False, f"Endpoint '{endpoint}' não utiliza HTTPS."
+            return False, translate("sso.test_endpoint_insecure", lang, endpoint=endpoint)
 
-    return True, "Conexão OIDC validada com sucesso! Endpoints encontrados."
+    return True, translate("sso.test_oidc_ok", lang)
 
 testa_conexao_oidc = testar_conexao_oidc
 
 
 def testar_conexao_saml(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
-                        base_url: str = "") -> Tuple[bool, str]:
+                        base_url: str = "", lang: str = DEFAULT_LANGUAGE) -> Tuple[bool, str]:
     """Testa a configuração do IdP SAML2 e a geração de metadados do SP."""
     idp_entity_id = (idp_entity_id or "").strip()
     idp_sso_url = (idp_sso_url or "").strip()
     idp_cert = (idp_cert or "").strip()
 
     if not idp_entity_id:
-        return False, "O Entity ID do IdP é obrigatório."
+        return False, translate("sso.test_entity_id_missing", lang)
     if not idp_sso_url:
-        return False, "A URL de SSO do IdP é obrigatória."
+        return False, translate("sso.test_sso_url_missing", lang)
     if not _transporte_seguro(idp_sso_url):
-        return False, "A URL do IdP SSO deve utilizar HTTPS (exceto no loopback)."
+        return False, translate("sso.test_sso_url_insecure", lang)
     if not idp_cert:
-        return False, "O certificado X.509 do IdP é obrigatório."
+        return False, translate("sso.test_cert_missing", lang)
 
     cert_limpo = idp_cert.replace("-----BEGIN CERTIFICATE-----", "").replace("-----END CERTIFICATE-----", "").strip()
     cert_limpo = "".join(cert_limpo.split())
     if len(cert_limpo) < 64:
-        return False, "Certificado X.509 parece truncado ou inválido."
+        return False, translate("sso.test_cert_short", lang)
 
     try:
         base64.b64decode(cert_limpo, validate=True)
     except Exception:
-        return False, "Certificado X.509 em formato inválido (base64 inválido)."
+        return False, translate("sso.test_cert_not_base64", lang)
 
     if not saml_disponivel():
-        return False, "A biblioteca python3-saml não está instalada nesta imagem."
+        return False, translate("sso.test_saml_library_missing", lang)
 
     try:
         base = (base_url or "https://localhost").rstrip("/")
@@ -1179,11 +1205,11 @@ def testar_conexao_saml(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
         )
         xml_sp = metadata_do_sp(cfg_teste)
         if not xml_sp or ("<md:EntityDescriptor" not in xml_sp and "<EntityDescriptor" not in xml_sp):
-            return False, "Falha ao gerar metadados do Service Provider (SP)."
+            return False, translate("sso.test_metadata_failed", lang)
     except Exception as e:
-        return False, f"Falha na validação SAML2: {e}"
+        return False, translate("sso.test_saml_failed", lang, detail=str(e))
 
-    return True, "Parâmetros e certificado do SAML 2.0 validados com sucesso!"
+    return True, translate("sso.test_saml_ok", lang)
 
 testa_conexao_saml = testar_conexao_saml
 
