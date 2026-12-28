@@ -78,8 +78,8 @@ _SLUG = PRODUCT_NAME.lower()
 
 # Cookie da sessão do painel e cookie de estado do SSO. Nomes distintos porque
 # são credenciais distintas: cada um tem o seu domínio de assinatura.
-SESSION_COOKIE_NAME = f"{_SLUG}_sessao"
-STATE_COOKIE_NAME = f"{_SLUG}_estado_sso"
+SESSION_COOKIE_NAME = f"{_SLUG}_session"
+STATE_COOKIE_NAME = f"{_SLUG}_sso_state"
 
 # As duas chaves de tradução que dependem do que ESTE gateway faz. O catálogo de
 # `i18n.py` é o mesmo texto nos três irmãos; estas duas não podiam ser, porque o
