@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 from urllib.parse import urlencode
 
-from test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, module, web
+from test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, basic, module, web
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -25,6 +25,22 @@ ACTIONS = {
     "/acoes/testar-gateway": "/actions/test-gateway",
     "/acoes/credenciais": "/actions/credentials",
     "/acoes/sso": "/actions/sso",
+}
+
+# current login-failure line -> the line releases up to 1.1.0 wrote, written out for the same reason.
+LOGIN_LINES = {
+    "[LOGIN] credential refused at the Basic door, from %s":
+        "[LOGIN] credencial recusada na porta Basic, de %s",
+    "[LOGIN] attempt cap reached at the Basic door, from %s":
+        "[LOGIN] teto de tentativas atingido na porta Basic, de %s",
+    "[LOGIN] challenge refused on the form, from %s":
+        "[LOGIN] desafio recusado no formulário, de %s",
+    "[LOGIN] credential refused on the form, from %s":
+        "[LOGIN] credencial recusada no formulário, de %s",
+    "[LOGIN] attempt cap reached, from %s":
+        "[LOGIN] teto de tentativas atingido, de %s",
+    "[LOGIN] wrong current password on password change, from %s":
+        "[LOGIN] senha atual errada na troca de senha, de %s",
 }
 
 
@@ -163,6 +179,24 @@ class TestOldQueryAndReplies(_Dashboard):
                 self.assertEqual(status, 200)
                 self.assertTrue(reply["message"])
                 self.assertEqual(reply["mensagem"], reply["message"])
+
+
+class TestOldLoginFailureLines(_Dashboard):
+    def test_a_refused_password_is_also_logged_in_the_old_words(self):
+        with self.assertLogs(module("logs").get_logger(), level="WARNING") as captured:
+            self.request_page("POST", "/login", urlencode({"username": "operator", "password": "wrong"}),
+                              self.browser())
+            self.request_page("GET", "/api/status", headers=basic("operator", "wrong"))
+        written = "\n".join(captured.output)
+        for line in ("[LOGIN] credential refused on the form, from %s",
+                     "[LOGIN] credential refused at the Basic door, from %s"):
+            self.assertIn(line % "127.0.0.1", written)
+            self.assertIn(LOGIN_LINES[line] % "127.0.0.1", written)
+
+    def test_every_login_line_of_the_dashboard_has_its_old_form(self):
+        source = (ROOT / "src" / web.__package__ / "web.py").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'"(\[LOGIN\][^"]*)"', source)), set(LOGIN_LINES))
+        self.assertEqual(module("legacy").LOGIN_FAILURE_LINES, LOGIN_LINES)
 
 
 class TestOldSpellingsOutsideThePages(unittest.TestCase):

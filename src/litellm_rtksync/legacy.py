@@ -6,6 +6,7 @@ on disk -- is listed here next to its current name, and the rest of the package
 only knows the current one.
 """
 
+import logging
 from typing import Dict, List
 from urllib.parse import parse_qsl, urlencode
 
@@ -54,6 +55,30 @@ WARNING_TAGS = ("AVISO",)
 # Releases up to 1.1.0 showed the dashboard in Portuguese until someone chose a
 # language. An installation made by one of them keeps it.
 PREVIOUS_DEFAULT_LANGUAGE = "pt"
+
+# Login-failure lines as releases up to 1.1.0 wrote them, by their current text.
+# Operators' tools (fail2ban and the like) may match them, so every failure is
+# written in both forms.
+LOGIN_FAILURE_LINES = {
+    "[LOGIN] credential refused at the Basic door, from %s":
+        "[LOGIN] credencial recusada na porta Basic, de %s",
+    "[LOGIN] attempt cap reached at the Basic door, from %s":
+        "[LOGIN] teto de tentativas atingido na porta Basic, de %s",
+    "[LOGIN] challenge refused on the form, from %s":
+        "[LOGIN] desafio recusado no formulário, de %s",
+    "[LOGIN] credential refused on the form, from %s":
+        "[LOGIN] credencial recusada no formulário, de %s",
+    "[LOGIN] attempt cap reached, from %s":
+        "[LOGIN] teto de tentativas atingido, de %s",
+    "[LOGIN] wrong current password on password change, from %s":
+        "[LOGIN] senha atual errada na troca de senha, de %s",
+}
+
+
+def log_login_failure(logger: logging.Logger, line: str, address: str) -> None:
+    """Writes a login failure as it reads now and as earlier releases wrote it."""
+    logger.warning(line, address)
+    logger.warning(LOGIN_FAILURE_LINES[line], address)
 
 
 def current_path(target: str) -> str:

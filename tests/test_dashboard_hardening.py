@@ -215,11 +215,13 @@ class TestBasicPortIsThrottled(_WithTempFolder):
         address = self.address(7)
         with self.assertLogs(logs.get_logger(), level="WARNING") as captured:
             handler(self.config, basic("typed-user", "typed-password"), address).check_auth()
-        self.assertEqual(len(captured.output), 1)
-        self.assertIn("[LOGIN]", captured.output[0])
-        self.assertIn(address, captured.output[0])
-        self.assertNotIn("typed-user", captured.output[0])
-        self.assertNotIn("typed-password", captured.output[0])
+        # One refusal, two lines: the current words and those of releases up to 1.1.0.
+        self.assertEqual(len(captured.output), 2)
+        for line in captured.output:
+            self.assertIn("[LOGIN]", line)
+            self.assertIn(address, line)
+            self.assertNotIn("typed-user", line)
+            self.assertNotIn("typed-password", line)
 
     def test_a_refusal_on_the_form_leaves_a_line_too(self):
         address = self.address(8)
@@ -228,10 +230,12 @@ class TestBasicPortIsThrottled(_WithTempFolder):
         with self.assertLogs(logs.get_logger(), level="WARNING") as captured:
             h.handle_login()
         self.assertEqual(response(h)[0], 200)
-        self.assertEqual(len(captured.output), 1)
-        self.assertIn("[LOGIN]", captured.output[0])
-        self.assertIn(address, captured.output[0])
-        self.assertNotIn("typed", captured.output[0])
+        # One refusal, two lines: the current words and those of releases up to 1.1.0.
+        self.assertEqual(len(captured.output), 2)
+        for line in captured.output:
+            self.assertIn("[LOGIN]", line)
+            self.assertIn(address, line)
+            self.assertNotIn("typed", line)
 
 
 class TestPostBody(_WithTempFolder):

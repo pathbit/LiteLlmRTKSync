@@ -206,9 +206,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             # counting the ones that succeed would make monitoring use up the window.
             protection.register_attempt(key)
             now_full = protection.window_exhausted(key)[0]
-        get_logger().warning("[LOGIN] credential refused at the Basic door, from %s", address)
+        legacy.log_login_failure(
+            get_logger(), "[LOGIN] credential refused at the Basic door, from %s", address)
         if now_full:
-            get_logger().warning("[LOGIN] attempt cap reached at the Basic door, from %s", address)
+            legacy.log_login_failure(
+                get_logger(), "[LOGIN] attempt cap reached at the Basic door, from %s", address)
         return False
 
     def check_basic(self, user: str, password: str) -> bool:
@@ -782,7 +784,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 challenge, answer, protection.difficulty_for(address)
             ):
                 protection.record_failure(address)
-                get_logger().warning("[LOGIN] challenge refused on the form, from %s", address)
+                legacy.log_login_failure(
+                    get_logger(), "[LOGIN] challenge refused on the form, from %s", address)
                 self.serve_login_page(translate("auth.challenge_failed", self.resolve_language()))
                 return
 
@@ -803,7 +806,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             # A single message for wrong user and wrong password: telling them apart tells
             # whoever is trying which half they already got right.
             protection.record_failure(address)
-            get_logger().warning("[LOGIN] credential refused on the form, from %s", address)
+            legacy.log_login_failure(
+                get_logger(), "[LOGIN] credential refused on the form, from %s", address)
             self.serve_login_page(translate("auth.login_failed", self.resolve_language()))
             return
 
@@ -824,7 +828,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if allowed:
             return True
         if protection.just_went_over_the_cap(address):
-            get_logger().warning("[LOGIN] attempt cap reached, from %s", address)
+            legacy.log_login_failure(
+                get_logger(), "[LOGIN] attempt cap reached, from %s", address)
         self.send_429(retry_after)
         return False
 
@@ -1509,7 +1514,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             protection.clear_after_success(address)
             return True
         protection.record_failure(address)
-        get_logger().warning("[LOGIN] wrong current password on password change, from %s", address)
+        legacy.log_login_failure(
+            get_logger(), "[LOGIN] wrong current password on password change, from %s", address)
         refusal()
         return False
 
