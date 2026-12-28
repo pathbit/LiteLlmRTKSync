@@ -141,3 +141,16 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9093/          # 401 u
 
 `/healthz` is intentionally unauthenticated — it is the container's health probe — and answers
 `OK` or `LITELLM_UNREACHABLE`. No route serves proxy data without a session or Basic Auth.
+
+---
+
+## Upgrading
+
+```bash
+docker compose --env-file .env -f docker-compose.example.yml pull litellmrtk-sync
+docker compose --env-file .env -f docker-compose.example.yml up -d --remove-orphans
+```
+
+`pull` comes first: without it, Compose keeps running the cached `:latest`. With a tunnel, add
+`--profile tunnel` to the second command. Coming from 1.1.0, also read
+[Upgrading to 1.2.0](Docker-Deployment.md#upgrading-to-120).

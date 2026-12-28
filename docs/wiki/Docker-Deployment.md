@@ -13,9 +13,9 @@ Official multi-architecture Docker images (`linux/amd64` and `linux/arm64`) are 
 Use a numeric tag to pin a release or `:latest` to follow the newest stable release. Find the current release tag in the [latest GitHub Release](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). To pin Compose, use the same numeric tag in its `image` field.
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.1.0
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.0
 docker pull ghcr.io/pathbit/litellmrtksync:latest
-docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.1.0
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.0
 ```
 
 The manifest lists `linux/amd64` and `linux/arm64`. Its `Digest` should match the value in the GitHub Release notes.
@@ -29,9 +29,17 @@ For rollback, pull the previously deployed numeric tag.
 1.2.0 renames files, identifiers, routes and tools to English. Old routes, form fields, query
 parameters, tool flags and the compose profile `tunel` still work. What may need an action from you:
 
-- **Run this once:** `docker compose -f docker-compose.example.yml up -d --remove-orphans` (add `--profile tunnel` if you use the tunnel).
-  The tunnel service is now `litellmrtk-tunnel`. A tunnel started under the old name keeps running,
-  and keeps the proxy public, until it is removed.
+- **Run this once, in this order:** pull the new image, then recreate. With a tunnel, add
+  `--profile tunnel` to the second command.
+
+  ```bash
+  docker compose -f docker-compose.example.yml pull litellmrtk-sync
+  docker compose -f docker-compose.example.yml up -d --remove-orphans
+  ```
+
+  Without `pull`, Compose keeps running the cached `:latest`, still 1.1.0. If you pinned a numeric
+  tag, change it to `1.2.0` first. The tunnel service is now `litellmrtk-tunnel`: `--remove-orphans`
+  removes the one started under the old name, which would otherwise keep the proxy public.
 - **Sign in again.** Open sessions end when the container restarts.
 - **Log tags changed.** `[FALHA]` is now `[FAILURE]`, `[limite]` is `[limit]`, `[modelo · …]` is
   `[model · …]`, `[PAINEL]` is `[DASHBOARD]`, and warnings carry only the `[WARNING]` level instead
@@ -51,7 +59,9 @@ parameters, tool flags and the compose profile `tunel` still work. What may need
   `[LOGIN] credencial recusada no formulário, de …`), so filters such as fail2ban keep matching.
   A filter that matches any `[LOGIN]` line counts each failure twice.
 - **Language.** New installations start in English. An existing installation where nobody chose a
-  language stays in Portuguese. A container without a data volume counts as new.
+  language stays in Portuguese. An upgraded one is recognised by what 1.1.0 left,
+  which may be only its log: a container that kept neither its data folder nor its logs counts as
+  new.
 
 ---
 

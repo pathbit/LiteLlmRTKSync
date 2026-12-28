@@ -140,3 +140,16 @@ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:9093/          # 401 s
 
 `/healthz` no requiere autenticación a propósito (es el sondeo de salud del contenedor) y responde `OK` o
 `LITELLM_UNREACHABLE`. Ninguna ruta sirve datos del proxy sin una sesión o Basic Auth.
+
+---
+
+## Actualizar
+
+```bash
+docker compose --env-file .env -f docker-compose.example.yml pull litellmrtk-sync
+docker compose --env-file .env -f docker-compose.example.yml up -d --remove-orphans
+```
+
+El `pull` va primero: sin él, Compose sigue ejecutando el `:latest` en caché. Si usa el túnel,
+añada `--profile tunnel` al segundo comando. Si actualiza desde la 1.1.0, lea también
+[Actualizar a la 1.2.0](Docker-Deployment-es.md#actualizar-a-la-120).

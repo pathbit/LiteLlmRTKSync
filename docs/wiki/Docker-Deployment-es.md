@@ -13,9 +13,9 @@ Las imágenes Docker oficiales multiarquitectura (`linux/amd64` y `linux/arm64`)
 Use una etiqueta numérica para fijar una release o `:latest` para seguir la release estable más reciente. Encontrará la etiqueta de la release actual en la [última release en GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). Para fijarla en Compose, use la misma etiqueta numérica en su campo `image`.
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.1.0
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.0
 docker pull ghcr.io/pathbit/litellmrtksync:latest
-docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.1.0
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.0
 ```
 
 El manifiesto lista `linux/amd64` y `linux/arm64`. Su `Digest` debe coincidir con el valor de las notas de la release en GitHub.
@@ -30,9 +30,18 @@ La 1.2.0 pasa al inglés los nombres de archivos, identificadores, rutas y herra
 campos de formulario, los parámetros de consulta y las opciones de herramientas antiguos y el perfil
 `tunel` de compose siguen funcionando. Lo que puede requerir una acción suya:
 
-- **Ejecute esto una vez:** `docker compose -f docker-compose.example.yml up -d --remove-orphans` (añada `--profile tunnel` si usa el túnel).
-  El servicio del túnel ahora es `litellmrtk-tunnel`. Un túnel iniciado con el nombre antiguo sigue en
-  marcha, y mantiene público el proxy, hasta que se elimina.
+- **Ejecute esto una vez, en este orden:** descargue la imagen nueva y después recree. Si usa el
+  túnel, añada `--profile tunnel` al segundo comando.
+
+  ```bash
+  docker compose -f docker-compose.example.yml pull litellmrtk-sync
+  docker compose -f docker-compose.example.yml up -d --remove-orphans
+  ```
+
+  Sin el `pull`, Compose sigue ejecutando el `:latest` en caché, todavía la 1.1.0. Si fijó una
+  etiqueta numérica, cámbiela antes a `1.2.0`. El servicio del túnel ahora es `litellmrtk-tunnel`:
+  `--remove-orphans` elimina el que se inició con el nombre antiguo, que si no mantendría el proxy
+  público.
 - **Vuelva a iniciar sesión.** Las sesiones abiertas terminan cuando el contenedor se reinicia.
 - **Cambiaron las etiquetas del registro.** `[FALHA]` ahora es `[FAILURE]`, `[limite]` es `[limit]`,
   `[modelo · …]` es `[model · …]`, `[PAINEL]` es `[DASHBOARD]`, y las advertencias llevan solo el nivel
@@ -52,7 +61,9 @@ campos de formulario, los parámetros de consulta y las opciones de herramientas
   `[LOGIN] credencial recusada no formulário, de …`), para que filtros como fail2ban sigan coincidiendo. Un
   filtro que coincida con cualquier línea `[LOGIN]` cuenta cada fallo dos veces.
 - **Idioma.** Las instalaciones nuevas empiezan en inglés. Una instalación existente en la que nadie eligió
-  idioma se queda en portugués. Un contenedor sin volumen de datos cuenta como nuevo.
+  idioma se queda en portugués. La actualizada se reconoce por lo que dejó la
+  1.1.0, que puede ser solo su log: un contenedor que no conservó ni la carpeta de datos ni los
+  logs cuenta como nuevo.
 
 ---
 

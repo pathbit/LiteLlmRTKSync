@@ -227,8 +227,8 @@ services:
   # reach is the proxy UI sign-in screen, and whoever gets in through it receives a
   # key that administers the whole proxy. So MASTER_KEY and LITELLM_UI_PASSWORD
   # must be long and random BEFORE the tunnel comes up.
-  # Upgrading: run `up -d --remove-orphans` once, or a tunnel started under the
-  # former service name keeps the gateway public.
+  # Upgrading: run `pull`, then `up -d --remove-orphans`, or a tunnel started under
+  # the former service name keeps the gateway public.
   litellmrtk-tunnel:
     # LiteLLM 1.115.0 has no tunnel feature of its own, and its image does not ship
     # cloudflared. Here the tunnel is a declared piece, which goes up and down with

@@ -62,7 +62,7 @@ docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
 ## Imagens
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.1.0
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.0
 docker pull ghcr.io/pathbit/litellmrtksync:latest
 ```
 
@@ -74,7 +74,8 @@ acrescentar o sincronizador a um gateway que você já roda, copie o serviço `l
 ## Documentação
 
 Comece pela [página inicial da wiki](docs/wiki/Home-pt-BR.md): instalação, todas as variáveis de
-ambiente, painel, login, logs e solução de problemas. Vindo da 1.1.0: leia
+ambiente, painel, login, logs e solução de problemas. Vindo da 1.1.0: baixe a imagem nova
+(`pull`) antes do `up -d --remove-orphans` e leia
 [Atualizando para a 1.2.0](docs/wiki/Docker-Deployment-pt-BR.md#atualizando-para-a-120).
 
 ## Desenvolvimento

@@ -13,9 +13,9 @@ As imagens Docker oficiais multiarquitetura (`linux/amd64` e `linux/arm64`) são
 Use uma tag numérica para fixar uma release, ou `:latest` para acompanhar a release estável mais nova. A tag da release atual está na [última release no GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). Para fixar no Compose, use a mesma tag numérica no campo `image`.
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.1.0
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.0
 docker pull ghcr.io/pathbit/litellmrtksync:latest
-docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.1.0
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.0
 ```
 
 O manifesto lista `linux/amd64` e `linux/arm64`. O `Digest` dele deve coincidir com o valor nas notas da release no GitHub.
@@ -30,9 +30,18 @@ A 1.2.0 passa para o inglês os nomes de arquivos, identificadores, rotas e ferr
 campos de formulário, parâmetros de consulta e flags de ferramentas antigos e o perfil `tunel` do
 compose continuam funcionando. O que pode pedir uma ação sua:
 
-- **Rode uma vez:** `docker compose -f docker-compose.example.yml up -d --remove-orphans` (acrescente `--profile tunnel` se você usa o túnel).
-  O serviço do túnel agora é `litellmrtk-tunnel`. Um túnel iniciado com o nome antigo continua
-  rodando, e mantém o proxy público, até ser removido.
+- **Rode uma vez, nesta ordem:** baixe a imagem nova e depois recrie. Com o túnel, acrescente
+  `--profile tunnel` ao segundo comando.
+
+  ```bash
+  docker compose -f docker-compose.example.yml pull litellmrtk-sync
+  docker compose -f docker-compose.example.yml up -d --remove-orphans
+  ```
+
+  Sem o `pull`, o Compose continua rodando o `:latest` em cache, ainda a 1.1.0. Se você fixou uma
+  tag numérica, troque antes para `1.2.0`. O serviço do túnel agora é `litellmrtk-tunnel`:
+  `--remove-orphans` remove o que foi iniciado com o nome antigo, que de outro modo manteria o
+  proxy público.
 - **Entre de novo.** As sessões abertas terminam quando o contêiner reinicia.
 - **As marcas do log mudaram.** `[FALHA]` agora é `[FAILURE]`, `[limite]` é `[limit]`, `[modelo · …]` é
   `[model · …]`, `[PAINEL]` é `[DASHBOARD]`, e os avisos trazem só o nível `[WARNING]` no lugar de
@@ -52,7 +61,9 @@ compose continuam funcionando. O que pode pedir uma ação sua:
   `[LOGIN] credencial recusada no formulário, de …`), para que filtros como o fail2ban continuem
   casando. Um filtro que casa com qualquer linha `[LOGIN]` conta cada falha duas vezes.
 - **Idioma.** Instalações novas começam em inglês. Uma instalação existente em que ninguém escolheu
-  idioma continua em português. Um contêiner sem volume de dados conta como novo.
+  idioma continua em português. A atualizada é reconhecida pelo que a 1.1.0
+  deixou, que pode ser só o log: um contêiner que não guardou nem a pasta de dados nem os logs
+  conta como novo.
 
 ---
 
