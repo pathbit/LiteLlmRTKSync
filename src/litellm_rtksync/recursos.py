@@ -130,7 +130,8 @@ SCRIPT_DOS_TESTES_DE_SSO = """
                 btn.disabled = true;
                 res.style.display = 'block';
                 res.className = 'alert alert-info py-2 small';
-                res.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Testando conexão...';
+                res.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>';
+                res.appendChild(document.createTextNode(res.getAttribute('data-testing')));
                 var req = new XMLHttpRequest();
                 req.open('POST', url);
                 req.setRequestHeader('Content-Type', 'application/json');
@@ -140,16 +141,16 @@ SCRIPT_DOS_TESTES_DE_SSO = """
                   try {
                     var data = JSON.parse(req.responseText);
                     res.className = data.ok ? 'alert alert-success py-2 small' : 'alert alert-danger py-2 small';
-                    res.textContent = data.mensagem || (data.ok ? 'OK' : 'Falha');
+                    res.textContent = data.mensagem || (data.ok ? 'OK' : res.getAttribute('data-failed'));
                   } catch (e) {
                     res.className = 'alert alert-danger py-2 small';
-                    res.textContent = 'Erro ao processar resposta: ' + req.responseText;
+                    res.textContent = res.getAttribute('data-bad-response') + ' ' + req.responseText;
                   }
                 };
                 req.onerror = function() {
                   btn.disabled = false;
                   res.className = 'alert alert-danger py-2 small';
-                  res.textContent = 'Erro de rede ao conectar';
+                  res.textContent = res.getAttribute('data-network-error');
                 };
                 req.send(JSON.stringify(dataFn()));
               });
