@@ -11,8 +11,8 @@ What it does *not* do is check that they agree when you configure them.
 Against a real proxy, not a mock:
 
 ```
-team 'time-restrito'      rpm_limit = 60
-key  'chave-acima-do-teto' rpm_limit = 600   ← accepted without complaint
+team 'restricted-team'  rpm_limit = 60
+key  'key-above-cap'     rpm_limit = 600   ← accepted without complaint
 ```
 
 The key is created, the record says 600, and the operator believes they have 600. Every request
@@ -57,7 +57,7 @@ but were not measured live.
 So a zero is reported as a finding of severity `incoherent`:
 
 ```
-[limit] max_budget: key 'chave-zerada' declares 0 — a limit of zero: the gateway refuses every request of this key
+[limit] max_budget: key 'zeroed-key' declares 0 — a limit of zero: the gateway refuses every request of this key
 ```
 
 An absent or null field stays *not declared*. A zero in `PLATFORM_RPM_LIMIT`,
@@ -88,8 +88,8 @@ breaks this policy and is still the one in force.
 Each finding names the field, both values and the consequence — never just "incoherent":
 
 ```
-[limit] rpm_limit: key 'chave-acima-do-teto' declares 600, above the cap of 60
-of team 'time-restrito' — in practice the cap applies, not what the key says
+[limit] rpm_limit: key 'key-above-cap' declares 600, above the cap of 60
+of team 'restricted-team' — in practice the cap applies, not what the key says
 ```
 
 A key with no alias is identified by its token, **masked** to the last six characters. A key is a

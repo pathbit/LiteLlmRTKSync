@@ -44,6 +44,14 @@ parameters, tool flags and the compose profile `tunel` still work. What may need
 - **Test bench objects** are now named `bench-*`, and `seed_test_bench.py --check` counts only
   those. `--cleanup` removes both `bench-*` and `bancada-*`: run it before seeding again, or the old
   set stays beside the new one.
+- **Log messages and command output are in English.** 1.1.0 wrote them in Portuguese: update
+  alerts and scripts that match the text.
+- **Failed sign-ins are logged twice,** in the new words and in the 1.1.0 ones
+  (`[LOGIN] credential refused on the form, from …` and
+  `[LOGIN] credencial recusada no formulário, de …`), so filters such as fail2ban keep matching.
+  A filter that matches any `[LOGIN]` line counts each failure twice.
+- **Language.** New installations start in English. An existing installation where nobody chose a
+  language stays in Portuguese. A container without a data volume counts as new.
 
 ---
 

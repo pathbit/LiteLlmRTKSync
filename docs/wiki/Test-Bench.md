@@ -150,14 +150,14 @@ on two more — six findings where an empty proxy produces none. See
 ## Verifying on the screen, not on the API
 
 An API returning `200` proves nothing about the dashboard. Read the page — the labels below are
-the English ones, and a new installation starts in Portuguese, so pick English in the flag
-selector first:
+the English ones, which a new installation starts with. An upgraded one may be in Portuguese: pick
+English in the flag selector first:
 
 ```bash
-curl -s -u "admin:$DASHBOARD_PASSWORD" http://127.0.0.1:9093/ > /tmp/painel.html
-grep -o "Expiry unknown" /tmp/painel.html | wc -l
-grep -o "Not exposed by the gateway" /tmp/painel.html | wc -l
-grep -o "Not checked" /tmp/painel.html | wc -l
+curl -s -u "admin:$DASHBOARD_PASSWORD" http://127.0.0.1:9093/ > /tmp/dashboard.html
+grep -o "Expiry unknown" /tmp/dashboard.html | wc -l
+grep -o "Not exposed by the gateway" /tmp/dashboard.html | wc -l
+grep -o "Not checked" /tmp/dashboard.html | wc -l
 ```
 
 Count occurrences, not lines: several cells share a line in the rendered HTML, and `grep -c` hides

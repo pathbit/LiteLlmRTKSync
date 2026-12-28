@@ -2,7 +2,7 @@
 
 **LiteLLM Universal Token & Connection Synchronizer** — the read-only health guardian for
 [LiteLLM](https://github.com/BerriAI/litellm) proxies. It reports virtual keys about to expire,
-provider keys the catalogue still trusts but the provider has revoked, and rate-limit caps
+provider keys the catalog still trusts but the provider has revoked, and rate-limit caps
 that contradict each other.
 
 The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmRTKSync/tree/main/docs/wiki) in the main repository. Open a pull request there to update the guides. GitHub Actions republishes them when changes reach `main` after the Wiki has been initialized.
@@ -38,7 +38,7 @@ The source of these guides is [`docs/wiki/`](https://github.com/pathbit/LiteLlmR
 9RTKSync and OmniRTKSync **renew** OAuth credentials: their gateway keeps tokens that expire in
 a SQLite file on disk, and nobody notices when one dies until a request fails.
 
-LiteLLM has no consumer OAuth. Its credentials are provider API keys in the model catalogue and
+LiteLLM has no consumer OAuth. Its credentials are provider API keys in the model catalog and
 virtual keys the proxy issues itself, and its state lives in **Postgres behind Prisma** — there
 is no file to read and no `expires_at` to heal. So there is nothing to renew here.
 
@@ -47,7 +47,7 @@ What there is, instead, are three states nobody checks on their own:
 **A virtual key expires quietly.** `LiteLLM_VerificationToken.expires` passes, and the first sign
 is a request failing. Keys already expired and keys inside the margin are reported apart.
 
-**A provider key in the catalogue may already have been revoked.** The proxy only finds out when
+**A provider key in the catalog may already have been revoked.** The proxy only finds out when
 it tries to use it. Each key is asked of its own provider instead of being assumed healthy.
 
 **An incoherent limit is accepted without complaint.** A team capped at `rpm_limit=60` accepts a

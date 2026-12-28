@@ -74,7 +74,7 @@ redirect target. Set `LITELLM_URL` to the final address of the proxy.
 
 ---
 
-## Every key reports "no limit declared"
+## Every key reports "Not declared"
 
 `/key/list` returns bare strings instead of objects unless it is called with
 **`return_full_object=true`**. Without the full object there are no `rpm_limit`, `tpm_limit` or
@@ -88,7 +88,7 @@ keys, and `/healthz` answers 503. Report it — the version matters.
 ## The cycle reports models as failing on a brand-new install
 
 `/model/info` answers **500**, not 200 with an empty list, when no model is registered. That is a
-normal state for a fresh installation. The client tolerates it and reports an empty catalogue;
+normal state for a fresh installation. The client tolerates it and reports an empty catalog;
 each section degrades on its own, so the key and team checks keep working.
 
 ---
@@ -114,7 +114,7 @@ report without the gate, ignore the exit code: `litellmrtksync --status || true`
 
 ---
 
-## `[ERROR] Invalid configuration: SYNC_INTERVAL='<valor>' ...`
+## `[ERROR] Invalid configuration: SYNC_INTERVAL='<value>' ...`
 
 `SYNC_INTERVAL` is zero, negative or not an integer. The process stops at start with exit `2`, in
 any mode. Set it to a whole number of seconds greater than zero; `--interval` follows the same

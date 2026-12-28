@@ -120,12 +120,14 @@ sign-in screen without saying the change succeeded.
 
 ## Language
 
-Portuguese by default, with English and Spanish in the flag selector. The choice is stored on the
-server, in the dashboard's own preferences database, so it survives a browser change and a cache wipe.
+New installations start in English, with Portuguese and Spanish in the flag selector; an
+installation upgraded from 1.1.0 where nobody had chosen a language stays in Portuguese. The choice is
+stored on the server, in the dashboard's own preferences database, so it survives a browser change and
+a cache wipe.
 
 What a cycle writes follows it too: the offline card, the cycle log, the limit findings and the
-verdict on each model. The log file and `--status` stay in Portuguese, and so does what a provider
-or the proxy answered, which is quoted as it came.
+verdict on each model. The log file, `--status` and the JSON routes stay in English, and what a
+provider or the proxy answered is quoted as it came.
 
 Flag icons come from `flag-icons` on jsDelivr; the Content-Security-Policy allows that host for
 images precisely so the flags render.

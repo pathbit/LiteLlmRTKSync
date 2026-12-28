@@ -55,7 +55,7 @@ day's.
 **That table is Anthropic's, and LiteLLM is multi-provider on purpose** — every
 entry in `/model/info` carries its own `provider`
 `[SOURCE: src/litellm_rtksync/models.py, RegisteredModelRecord.provider]`. For each other provider in your
-catalogue the top of the chain is *that* provider's published rate-limit page,
+catalog the top of the chain is *that* provider's published rate-limit page,
 which you have to read and cite with URL and date, the way this page cites Anthropic's.
 Do not assume symmetry between vendors; only Anthropic's was read here.
 
@@ -116,8 +116,8 @@ peak concurrent sessions                    : 13
 ```
 
 **The two headings are two different universes, and mixing them is the easiest
-mistake to make here.** `historico` walks every line of the history, unfiltered.
-`amostra` keeps only sessions with at least 10 turns and 300 active seconds,
+mistake to make here.** `full history` walks every line of the history, unfiltered.
+`sample` keeps only sessions with at least 10 turns and 300 active seconds,
 because a three-message session says nothing about pace, and pace is what the
 rest of the block measures. That is why the 7,441 turns of the sample and the
 16,698 distinct ids of the history are **not** the same quantity: the filter is
@@ -129,7 +129,7 @@ Three caveats travel with those numbers, and none of them is decoration:
    `type: "assistant"` lines — the text plus each tool block — repeating the same
    `message.id` and the same `usage`. Counting lines inflates everything by
    **2.17×** — `36,200 lines against 16,698 distinct ids`, the three lines under
-   `historico` above, printed by the same script in the same run. Any
+   `full history` above, printed by the same script in the same run. Any
    consumption figure derived from Claude Code JSONL without dedup by
    `message.id` is wrong by a factor of two.
 2. **23.6× is a ratio of two medians**, not the median of the ratios: an order of
@@ -145,7 +145,7 @@ Three caveats travel with those numbers, and none of them is decoration:
 published tier table]`
 
 `c` is the concurrency factor: the fraction of the team requesting at the same
-moment. **`c` and the slack `F` are arbitrated, not measured.** The 0.4 / 0.6 /
+moment. **`c` and the slack `F` are chosen, not measured.** The 0.4 / 0.6 /
 1.0 and the 30% below were chosen, and are varied across the rows on purpose, to
 show how far they move the answer — `tools/sizing.py` is the place where those two
 numbers were *picked*, so citing it as their source would be circular. Measure
@@ -154,9 +154,9 @@ replace them. The arithmetic is per minute, because a per-minute cap blows
 before a per-window one does:
 
 ```
-RPM_exigido  = N × c × R_h / 60 × (1 + F)
-ITPM_exigido = RPM_exigido × T_in        (uncached input — see the rule above)
-OTPM_exigido = RPM_exigido × T_out
+RPM_required  = N × c × R_h / 60 × (1 + F)
+ITPM_required = RPM_required × T_in        (uncached input — see the rule above)
+OTPM_required = RPM_required × T_out
 ```
 
 **Median profile** (`R_h`=213, `T_in`=3,745, `T_out`=732), slack `F` = 30%:
@@ -316,7 +316,7 @@ else `[SOURCE: src/litellm_rtksync/gateway.py, GatewayClient]`; see
 touches. For per-hour rate and per-request tokens, query LiteLLM's own spend log
 grouped by hour — each entry already carries key, model and tokens — or run
 `tools/measure_agent_usage.py` against your agent history. The same log is where
-`c` comes from — the one input above that is arbitrated rather than measured:
+`c` comes from — the one input above that is chosen rather than measured:
 count **distinct keys active in a minute, divided by `N`**, over a working week.
 Replacing that guess with a measurement is the single most valuable thing you can
 do to the table above, because `N` you already know exactly. This is
@@ -376,7 +376,7 @@ python3 tools/sizing.py                 # the tables above, with your constants
 `tools/sizing.py` separates its inputs by provenance, and the separation is the
 point: `PROFILES` is **measured** (a snapshot copied from the run above, stamped
 in `PROFILE_SOURCE`), `API_TIERS` is **published**, and `TEAM_SIZES`,
-`CONCURRENCY` and `SLACK` are **arbitrated** — the knobs. Replace the profile
+`CONCURRENCY` and `SLACK` are **chosen** — the knobs. Replace the profile
 with your own output and the tables recalculate.
 
 Both scripts are versioned on purpose — a number without a script that reproduces

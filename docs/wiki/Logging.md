@@ -37,6 +37,9 @@ Lines carry a tag: `CRON`, `FAILURE`, `limit`, `AUTH`, `LOGIN`, `SSO`, `LOG`, `D
 `model · <name>`. A `FAILURE` line is written at `ERROR`; a line whose tag would only repeat its level
 (`INFO`, `WARNING`, `ERROR`) has no tag. So `LOG_LEVEL=WARNING` keeps failures and warnings.
 
+A failed sign-in writes two `[LOGIN]` lines, in English and in the Portuguese words of 1.1.0, so
+that filters written for 1.1.0 keep matching.
+
 ---
 
 ## What never reaches the log

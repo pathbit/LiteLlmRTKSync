@@ -26,12 +26,12 @@ record and the behaviour say different things and nobody knows which to trust.
 curl -s -X POST "$LITELLM_URL/team/new" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"team_alias":"time-restrito","rpm_limit":60}'
+  -d '{"team_alias":"restricted-team","rpm_limit":60}'
 
 curl -s -X POST "$LITELLM_URL/key/generate" \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H 'Content-Type: application/json' \
-  -d '{"key_alias":"chave-acima-do-teto","team_id":"<id>","rpm_limit":600}'
+  -d '{"key_alias":"key-above-cap","team_id":"<id>","rpm_limit":600}'
 ```
 
 The second call succeeds. No warning, no field flagged.

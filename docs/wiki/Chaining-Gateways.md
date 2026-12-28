@@ -48,11 +48,13 @@ gateway models registered on this proxy:
   gateway-omniroute-granite
     model      = openai/openrouter/ibm-granite/granite-4.2-8b
     api_base   = http://omnirtk-router:20128/v1
-    credencial = gateway-cred-omniroute
+    credential = gateway-cred-omniroute
+    api_key in the response = no (expected)
   gateway-9router-gemini
     model      = openai/gemini/gemini-3.8-flash
     api_base   = http://litellmrtk-9router:20128/v1
-    credencial = gateway-cred-9router
+    credential = gateway-cred-9router
+    api_key in the response = no (expected)
 ```
 
 Three things follow from that, and only the first is cosmetic:
@@ -121,10 +123,10 @@ same short name can resolve to another stack, and nobody can tell which gateway 
 reached. With one network per stack:
 
 ```
-$ docker exec 9rtk-sync getent hosts <nome>
-  RESOLVE     9rtk-router
-  nao-resolve omnirtk-router (rc=2)
-  nao-resolve litellmrtk-router (rc=2)
+$ docker exec 9rtk-sync getent hosts <name>
+  resolves    9rtk-router
+  unresolved  omnirtk-router (rc=2)
+  unresolved  litellmrtk-router (rc=2)
 ```
 
 Each synchronizer sees its own gateway and no other. **Delete the management
@@ -137,8 +139,8 @@ rather than by hostname:
 
 ```
 $ docker exec 9rtk-sync python3 -c "..."
-  ALCANCA    omnirtk-router gestao     172.21.0.2 20128
-  bloqueado  omnirtk-router inferencia 172.24.0.3 20128 ( TimeoutError )
+  REACHES  omnirtk-router management  172.21.0.2 20128
+  blocked  omnirtk-router inference   172.24.0.3 20128 ( TimeoutError )
 ```
 
 The management address answers; the inference address times out. Note which way
@@ -168,7 +170,7 @@ make inference-network      # in 9RTKSync, OmniRTKSync and LiteLlmRTKSync
 ```
 
 ```
-rede rtk-inference-net pronta.
+network rtk-inference-net ready.
 ```
 
 It is idempotent — running it again prints the same line and creates nothing. The
@@ -196,9 +198,9 @@ default on purpose, and the refusal names the variable, never a value:
 ```
 $ docker compose -f docker-compose.example.yml config -q
 error while interpolating services.litellmrtk-9router.environment.[]: required
-variable INITIAL_PASSWORD is missing a value: defina INITIAL_PASSWORD no .env
+variable INITIAL_PASSWORD is missing a value: set INITIAL_PASSWORD in .env
 error while interpolating services.litellmrtk-9router.environment.[]: required
-variable JWT_SECRET is missing a value: defina JWT_SECRET no .env (openssl rand -hex 32)
+variable JWT_SECRET is missing a value: set JWT_SECRET in .env (openssl rand -hex 32)
 ```
 
 With both filled, the gateway comes up and reports healthy on its own
@@ -220,7 +222,7 @@ A freshly installed gateway routes nothing, because it has no account to route
 gateway's own dashboard (`127.0.0.1:8383` for this stack's 9Router, `127.0.0.1:8082`
 for OmniRoute).
 
-The 9Router log names the account in use on every request, as `ACC:<conta>` —
+The 9Router log names the account in use on every request, as `ACC:<account>` —
 which is what makes the proof in §4 identify the *instance*, not just the image.
 
 Measured on a freshly created `litellmrtk-9router`. Dashboard session first (`POST /api/auth/login` with
@@ -229,9 +231,9 @@ the gateway's own `POST /api/providers` with
 `{"provider","authType","name","apiKey",...}` — the key field is called `apiKey`:
 
 ```
-login no painel -> HTTP 200; cookies: ['auth_token']
-provedores ja cadastrados: (nenhum)
-conta gemini criada -> HTTP 201; chave AQ.Ab8*** (len=53)
+dashboard login -> HTTP 200; cookies: ['auth_token']
+providers already registered: (none)
+gemini account created -> HTTP 201; key AQ.Ab8*** (len=53)
 ```
 
 ### 3.4 Emit one key per gateway
@@ -254,8 +256,8 @@ in the body; on the gateway it arrives back as a cookie named `auth_token`:
 
 ```
 gateway 9rtk-router (127.0.0.1:8081)
-POST /api/auth/login -> HTTP 200 | corpo: {"success":true,"mustChangePassword":false}
-cookies de sessao recebidos: ['auth_token']
+POST /api/auth/login -> HTTP 200 | body: {"success":true,"mustChangePassword":false}
+session cookies received: ['auth_token']
 ```
 
 With that cookie, the gateway's `GET /api/keys` lists what exists, and the key
@@ -263,9 +265,9 @@ value lives in a field called `key` — measured against the 9Router:
 
 ```
 gateway 9rtk-router (127.0.0.1:8081)
-GET /api/keys COM sessao -> HTTP 200 | chaves: 2
-   id=ddc65e6b…  name='Default Key'     campos=['createdAt','id','isActive','key','machineId','name']
-   id=487eb9dd…  name='litellm-bridge'  campos=['createdAt','id','isActive','key','machineId','name']
+GET /api/keys WITH session -> HTTP 200 | keys: 2
+   id=ddc65e6b…  name='Default Key'     fields=['createdAt','id','isActive','key','machineId','name']
+   id=487eb9dd…  name='litellm-bridge'  fields=['createdAt','id','isActive','key','machineId','name']
 ```
 
 On that same gateway session, creating one is `POST /api/keys` with
@@ -273,9 +275,9 @@ On that same gateway session, creating one is `POST /api/keys` with
 `litellmrtk-9router`:
 
 ```
-chave 'litellm-bridge' criada -> HTTP 201
-valor da chave: sk-0fe*** (len=35)
-NINEROUTER_API_KEY gravada no .env (gitignored)
+key 'litellm-bridge' created -> HTTP 201
+key value: sk-0fe*** (len=35)
+NINEROUTER_API_KEY written to .env (gitignored)
 ```
 
 Write the value into `LiteLlmRTKSync/.env` **in the same step** you create it:
@@ -293,23 +295,23 @@ doubt, save it to `.env` before closing the screen.
 
 ### 3.5 Find a model id that the gateway actually serves
 
-List the catalogue with the key you just emitted:
+List the catalog with the key you just emitted:
 
 ```
-9Router    /v1/models COM chave -> HTTP 200  bytes=18751
-OmniRoute  /v1/models COM chave -> HTTP 200  bytes=683123
+9Router    /v1/models WITH key -> HTTP 200  bytes=18751
+OmniRoute  /v1/models WITH key -> HTTP 200  bytes=683123
 ```
 
-A gateway with exactly one account has a catalogue to match, which makes the
+A gateway with exactly one account has a catalog to match, which makes the
 point better than a large one does — this is `litellmrtk-9router` right after the
 single Gemini account of §3.3:
 
 ```
-GET /v1/models -> 200 | modelos: 8
-com 'flash' no id: ['gemini/gemini-3.8-flash', 'gemini/gemini-3.7-flash', ...]
+GET /v1/models -> 200 | models: 8
+with 'flash' in the id: ['gemini/gemini-3.8-flash', 'gemini/gemini-3.7-flash', ...]
 ```
 
-Do not stop there. See §5.1 — being in the catalogue does not mean being served.
+Do not stop there. See §5.1 — being in the catalog does not mean being served.
 
 ### 3.6 Register the gateways as providers
 
@@ -321,12 +323,12 @@ On a clean install, where neither the credential nor the model exists yet:
 
 ```
 [9router] → http://litellmrtk-9router:20128/v1
-  chave NINEROUTER_API_KEY = sk-0fe*** (len=35)
+  key NINEROUTER_API_KEY = sk-0fe*** (len=35)
   + credential 'gateway-cred-9router' created from NINEROUTER_API_KEY
   + model 'gateway-9router-gemini' created → openai/gemini/gemini-3.8-flash
 
 [omniroute] → http://omnirtk-router:20128/v1
-  chave OMNIROUTE_API_KEY = sk-cf2*** (len=35)
+  key OMNIROUTE_API_KEY = sk-cf2*** (len=35)
   + credential 'gateway-cred-omniroute' created from OMNIROUTE_API_KEY
   + model 'gateway-omniroute-granite' created → openai/openrouter/ibm-granite/granite-4.2-8b
 
@@ -392,7 +394,7 @@ The proxy says the same thing in a header, which is cheaper to check than a log:
 ```
 x-litellm-model-api-base: http://litellmrtk-9router:20128/v1
 x-litellm-model-id: gateway-9router-gemini
-conteudo: 'PROVA-CABECALHO'
+content: 'PROOF-HEADER'
 ```
 
 Without a unique account name, match three independent things between the proxy's answer and the
@@ -419,14 +421,14 @@ often a gateway that is down, not a slow model.
 
 ## 5. What goes wrong, and what you will actually see
 
-### 5.1 A model id in the catalogue is not a model the gateway serves
+### 5.1 A model id in the catalog is not a model the gateway serves
 
-This is the trap most worth knowing. OmniRoute's catalogue announces 1749 ids, and
+This is the trap most worth knowing. OmniRoute's catalog announces 1749 ids, and
 `groq/llama-3.3-70b-versatile` is one of them:
 
 ```
-total de ids no catalogo: 1749
-contem 'groq/llama-3.3-70b-versatile'? True
+total ids in the catalog: 1749
+contains 'groq/llama-3.3-70b-versatile'? True
 ```
 
 Ask for it on the inference path and it is refused — with or without a valid key:
@@ -446,24 +448,24 @@ because it answered three out of three times, exactly.
 9Router rejects an anonymous or wrong key on the chat path:
 
 ```
-9router  /v1/chat/completions  SEM chave   -> 401 {"error":"API key required for remote API access"}
-9router  /v1/chat/completions  chave BOGUS -> 401
+9router  /v1/chat/completions  no key      -> 401 {"error":"API key required for remote API access"}
+9router  /v1/chat/completions  BOGUS key   -> 401
 ```
 
 OmniRoute, with `REQUIRE_API_KEY=false`, does not — inference is open:
 
 ```
-omniroute /v1/chat/completions SEM chave -> HTTP 200
+omniroute /v1/chat/completions no key -> HTTP 200
 ```
 
 Measured in a clean log window, one keyless call leaves a request line and **no
 credential trace at all**:
 
 ```
-  baseline (janela vazia) POST chat: 0
-  omniroute SEM chave -> HTTP 200
-  POST chat na janela : 1
-  apiKeyId na janela  : 0
+  baseline (empty window) POST chat: 0
+  omniroute no key -> HTTP 200
+  POST chat in the window : 1
+  apiKeyId in the window  : 0
 ```
 
 So a successful chat call says nothing about `OMNIROUTE_API_KEY`: empty, wrong or revoked, it
@@ -474,8 +476,8 @@ still answers 200, and the only sign is the missing `apiKeyId`. That is why `--p
 on both gateways:
 
 ```
-9router  /v1/models sem chave -> 401      com chave BOGUS -> 401      com a chave -> 200
-omniroute /v1/models sem chave -> 401     com chave BOGUS -> 401      com a chave -> 200
+9router   /v1/models no key -> 401      BOGUS key -> 401      the key -> 200
+omniroute /v1/models no key -> 401      BOGUS key -> 401      the key -> 200
 ```
 
 Use that, not a chat call, whenever the question is "is this key good?".
@@ -527,9 +529,9 @@ A reasoning model spends the output budget thinking before it writes anything. A
 integration and is not one:
 
 ```
-max_tokens=40   HTTP 200 finish=length  conteudo=''
+max_tokens=40   HTTP 200 finish=length  content=''
                 reasoning_tokens=41
-max_tokens=200  HTTP 200 finish=stop    conteudo='PROVA-OMNIROUTE'
+max_tokens=200  HTTP 200 finish=stop    content='PROOF-OMNIROUTE'
                 reasoning_tokens=86  completion_tokens=96
 ```
 
@@ -550,10 +552,10 @@ which is the right thing in production and the wrong thing in a test. Four
 identical calls, same prompt, same parameters:
 
 ```
-1) servido=inference-net/schematron-v2-turbo  finish=stop  conteudo='{\n  "result": "PROVA-OMNIROUTE"\n}'
-2) servido=inference-net/schematron-v2-turbo  finish=stop  conteudo='PROVA-OMNIROUTE'
-3) servido=inference-net/schematron-v2-turbo  finish=stop  conteudo='PROVA-OMNIROUTE'
-4) servido=inference-net/schematron-v2-turbo  finish=stop  conteudo='**Result:**  \nThe provided text contains no information that matches the re…'
+1) served=inference-net/schematron-v2-turbo  finish=stop  content='{\n  "result": "PROOF-OMNIROUTE"\n}'
+2) served=inference-net/schematron-v2-turbo  finish=stop  content='PROOF-OMNIROUTE'
+3) served=inference-net/schematron-v2-turbo  finish=stop  content='PROOF-OMNIROUTE'
+4) served=inference-net/schematron-v2-turbo  finish=stop  content='**Result:**  \nThe provided text contains no information that matches the re…'
 ```
 
 The combo resolved to an **extraction** model every time, and even so only two of

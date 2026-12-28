@@ -40,7 +40,7 @@ On the gateway component (port `4000`) `/key/list`, `/team/list`, `/model/info` 
 ## Gateways that are not supported
 
 The address answers HTTP, but the administrative API is not there. A componentized deployment
-pointed at its gateway component looks the same. The synchronizer prints this, in Portuguese
+pointed at its gateway component looks the same. The synchronizer prints this
 (one line, wrapped here):
 
 ```text

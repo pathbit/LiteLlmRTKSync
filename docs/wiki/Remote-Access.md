@@ -236,7 +236,7 @@ revocation per person — neither of which a shared master key gives you.
 curl -si https://<your-address>/v1/models | head -1     # expect 401
 curl -si https://<your-address>/key/list  | head -1     # expect 401
 
-# The synchronizer panel should not be exposed at all
+# The synchronizer dashboard should not be exposed at all
 curl -si -m 10 http://<your-address>:9093/ | head -1    # expect no output
 ```
 

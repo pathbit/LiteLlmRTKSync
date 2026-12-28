@@ -22,7 +22,7 @@ an example file, never in a compose default, never in a log line.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `SYNC_INTERVAL` | `300` | Seconds between cycles: an integer greater than zero. Zero, a negative number or text stops the start with `[ERROR] Invalid configuration: SYNC_INTERVAL='<valor>' ...` and exit `2`. A cycle stops reading after `SYNC_INTERVAL` seconds (never less than 300), and a response over 32 MiB is refused |
+| `SYNC_INTERVAL` | `300` | Seconds between cycles: an integer greater than zero. Zero, a negative number or text stops the start with `[ERROR] Invalid configuration: SYNC_INTERVAL='<value>' ...` and exit `2`. A cycle stops reading after `SYNC_INTERVAL` seconds (never less than 300), and a response over 32 MiB is refused |
 | `REFRESH_MARGIN` | `900` | How far ahead a virtual key starts being reported as expiring |
 | `CRON_ENABLED` | `1` | Internal scheduler (`1`/`0`) |
 | `CRON_INTERVAL` | inherits `SYNC_INTERVAL` | Scheduler interval, when it should differ from the cycle |

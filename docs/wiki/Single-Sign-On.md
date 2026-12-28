@@ -36,8 +36,8 @@ permanent access. The password they do not have is what stops that.
 
 Two rules the screen enforces and will not bend on:
 
-- **One provider at a time.** With two live issuers, a response from one can be accepted as if it
-  came from the other. One issuer means there is exactly one legitimate answer to compare against.
+- **One issuer per protocol.** OpenID Connect and SAML 2.0 can be on at the same time, each with
+  its own provider. A response is only compared with the provider configured for its protocol.
 - **The allowed list cannot be empty.** "Sign in with Google" with no filter means every Google
   account on the planet gets in. Give it at least one domain or one address, or the dashboard refuses
   to turn single sign-on on.
@@ -60,7 +60,7 @@ Two rules the screen enforces and will not bend on:
 
    | Field | Value |
    | --- | --- |
-   | Public address of this dashboard | `https://panel.example.com` |
+   | Public dashboard address | `https://panel.example.com` |
    | Issuer | `https://accounts.google.com` |
    | Client ID | the one Google gave you |
    | Client secret | the one Google gave you |
