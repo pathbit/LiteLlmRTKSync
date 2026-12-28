@@ -157,7 +157,7 @@ class PageLanguage(unittest.TestCase):
     def test_findings_and_verdicts_follow_the_language_of_the_page(self):
         self.serve(findings(), platform_rpm_limit=50)
         english = self.page("en")
-        for sentence in ("above the cap of 60 of team 'squad'", "above the platform ceiling of 50",
+        for sentence in ("above the cap of 60 of team 'squad'", "above the platform cap of 50",
                          "declares 0", "expired and is still registered", "expires within the configured margin",
                          "blocked on the proxy", "budget exhausted", "key REFUSED by the provider",
                          "the gateway could not reach the provider", "the provider rate limited",
@@ -193,7 +193,7 @@ class PageLanguage(unittest.TestCase):
                     patch("litellm_rtksync.gateway._NO_REDIRECT_OPENER", findings()), \
                     redirect_stdout(output), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
                 main()
-        self.assertIn("team 'squad' declares 60, above the platform ceiling of 50", output.getvalue())
+        self.assertIn("team 'squad' declares 60, above the platform cap of 50", output.getvalue())
         self.assertNoPortuguese(output.getvalue(), NOT_ENGLISH)
 
 

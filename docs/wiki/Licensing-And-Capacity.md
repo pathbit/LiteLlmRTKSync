@@ -13,7 +13,7 @@ tight. What you size is not a headcount — it is `rpm_limit`, `tpm_limit` and a
 budget, arranged in a chain that this tool exists to check:
 
 ```
-Σ (keys of a team)  ≤  team ceiling  ≤  PLATFORM_*  ≤  the provider's API tier
+Σ (keys of a team)  ≤  team cap  ≤  PLATFORM_*  ≤  the provider's API tier
 ```
 
 The bottom link is what [Rate Limit Coherence](Rate-Limit-Coherence.md) verifies and
@@ -274,7 +274,7 @@ by field, with the names as the code writes them:
 | Question | Field | Where it is read | Dashboard label |
 | :--- | :--- | :--- | :--- |
 | What did this key promise per minute? | `rpmLimit`, `tpmLimit` | `VirtualKeyRecord.to_dict` | *RPM limit*, *TPM limit* (`locales/en.json`) |
-| What is its cap in money? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Budget ceiling* (`locales/en.json`) |
+| What is its cap in money? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Budget cap* (`locales/en.json`) |
 | How much has it burned? | `spend` | `VirtualKeyRecord.spend` | *Spend* (`locales/en.json`) |
 | Did it hit the cap? | `healthStatus` = `over_budget` | `VirtualKeyRecord.health` | *Budget exhausted* (`locales/en.json`) |
 | How many keys hit it? | `summarize` | `models.py` | header counter, `/api/status` |

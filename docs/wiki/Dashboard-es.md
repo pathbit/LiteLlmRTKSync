@@ -31,7 +31,7 @@ otro peor.
 
 **Modelos.** Lo que está registrado y si cada uno lleva una credencial: *si*, nunca cuál. La celda de
 procedencia dice `Credencial con nombre` cuando el modelo está ligado a una, y
-**`No expuesta por la pasarela`** en caso contrario: el `GET /model/info` del gateway ejecuta `pop("api_key", None)` antes de
+**`No expuesta por el gateway`** en caso contrario: el `GET /model/info` del gateway ejecuta `pop("api_key", None)` antes de
 responder, así que un modelo con una clave en línea perfectamente válida llega aquí indistinguible de uno
 sin ninguna credencial. Llamarlo "ninguna declarada" enviaría al operador a buscar una configuración que ya
 está puesta.

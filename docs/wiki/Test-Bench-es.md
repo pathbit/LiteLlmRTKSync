@@ -76,7 +76,7 @@ llega en absoluto. Ni el secreto ni una referencia `os.environ/NAME` sobreviven 
 Dos consecuencias:
 
 * un modelo con una clave en línea perfectamente válida se lee, desde la API, exactamente igual que un
-  modelo sin ninguna credencial. El panel dice **"No expuesta por la pasarela"**, la afirmación honesta de
+  modelo sin ninguna credencial. El panel dice **"No expuesta por el gateway"**, la afirmación honesta de
   lo que pasó;
 * la credencial no se puede validar a partir del registro, porque el registro no tiene credencial. El
   veredicto viene de `GET /health` en el propio proxy, que hace una llamada real a cada proveedor con la
