@@ -274,7 +274,7 @@ by field, with the names as the code writes them:
 | Question | Field | Where it is read | Dashboard label |
 | :--- | :--- | :--- | :--- |
 | What did this key promise per minute? | `rpmLimit`, `tpmLimit` | `VirtualKeyRecord.to_dict` | *RPM limit*, *TPM limit* (`locales/en.json`) |
-| What is its cap in money? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Budget cap* (`locales/en.json`) |
+| What is its cap in money? | `maxBudget` | `VirtualKeyRecord.max_budget` | *Budget ceiling* (`locales/en.json`) |
 | How much has it burned? | `spend` | `VirtualKeyRecord.spend` | *Spend* (`locales/en.json`) |
 | Did it hit the cap? | `healthStatus` = `over_budget` | `VirtualKeyRecord.health` | *Budget exhausted* (`locales/en.json`) |
 | How many keys hit it? | `summarize` | `models.py` | header counter, `/api/status` |

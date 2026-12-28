@@ -150,9 +150,9 @@ The form writes the new password to the dashboard's own storage, inside the data
 the current one, except in a session opened with the recovery credential.
 
 If `DASHBOARD_PASSWORD` is set in the environment, the environment is the source of truth and the
-dashboard **refuses** the change with an explicit notice — *credentials defined by environment
-variable; change them in the environment and restart*. Accepting it would be worse: the change
-would appear to work and be lost at the next recreate.
+dashboard **refuses** the change with an explicit notice: *Credentials for this dashboard are
+managed outside it. Change them where the service is configured, then restart it.* Accepting it
+would be worse: the change would appear to work and be lost at the next recreate.
 
 See [Authentication](Authentication.md).
 

@@ -16,10 +16,10 @@ read the README knows it.
 The environment is the source of truth. The password is whatever the variable says, on every
 start.
 
-Changing it on screen is **refused**, with an explicit notice: *credentials defined by
-environment variable; change them in the environment and restart*. Accepting the change would be
-worse than refusing it — the dashboard would appear to obey and then revert at the next recreate,
-leaving the operator convinced of a password that does not work.
+Changing it on screen is **refused**, with an explicit notice: *Credentials for this dashboard are
+managed outside it. Change them where the service is configured, then restart it.* Accepting the
+change would be worse than refusing it: the dashboard would appear to obey and then revert at the
+next recreate, leaving the operator convinced of a password that does not work.
 
 To change it: edit the environment and recreate the container.
 

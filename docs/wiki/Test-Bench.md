@@ -144,7 +144,7 @@ PLATFORM_MAX_BUDGET=100
 ```
 
 `bench-team-relaxed` then exceeds all three, and `bench-key-incoherent` exceeds its own team
-on two more — six findings where an empty proxy produces none. See
+on two more — five findings where an empty proxy produces none. See
 [Rate Limit Coherence](Rate-Limit-Coherence.md) for the rule itself.
 
 ## Verifying on the screen, not on the API
