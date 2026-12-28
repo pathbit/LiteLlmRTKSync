@@ -203,7 +203,7 @@ def existing_models(api: AdminAPI) -> Dict[str, Dict[str, Any]]:
     return mapping
 
 
-def registrar(api: AdminAPI, write: bool = True) -> int:
+def register_gateways(api: AdminAPI, write: bool = True) -> int:
     """Ensures each gateway's credential and model. Returns how many it created."""
     creds = existing_credentials(api)
     models = existing_models(api)
@@ -475,7 +475,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 0
         if args.probe_gateways:
             return 1 if probe_gateways(api) else 0
-        created = registrar(api, write=not args.dry_run)
+        created = register_gateways(api, write=not args.dry_run)
         if args.dry_run:
             log("\n(--dry-run: nothing was written to the proxy)")
         else:

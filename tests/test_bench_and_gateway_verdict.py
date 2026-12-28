@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import unittest
+from unittest import mock
 from datetime import datetime, timedelta, timezone
 import urllib.error
 
@@ -34,6 +35,7 @@ from litellm_rtksync.models import RegisteredModelRecord
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
+import register_gateways  # noqa: E402
 from seed_test_bench import (  # noqa: E402
     BENCH_PREFIX,
     LEGACY_DEMO_NAMES,
@@ -480,6 +482,22 @@ class TestGatewayErrorClassification(unittest.TestCase):
         detail = _classify_gateway_error(error)["detail"]
         self.assertNotIn("\n", detail)
         self.assertIn("key refused", detail)
+
+
+class TestGatewayRegistration(unittest.TestCase):
+    def test_a_dry_run_writes_nothing_and_a_run_creates_one_model_per_gateway(self):
+        proxy = FakeProxyClient()
+        api = AdminAPI("http://proxy:4000", "mk", opener=proxy.opener)
+        keys = {gw["env_var"]: "test-key" for gw in register_gateways.GATEWAYS}
+        with mock.patch.dict(os.environ, keys), \
+                mock.patch.object(register_gateways, "check_gateway_credential", return_value=""), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(register_gateways.register_gateways(api, write=False), 0)
+            self.assertEqual(proxy.writes, [])
+            created = register_gateways.register_gateways(api)
+        self.assertEqual(created, len(register_gateways.GATEWAYS))
+        self.assertEqual([m["model_name"] for m in proxy.models],
+                         [gw["model_name"] for gw in register_gateways.GATEWAYS])
 
 
 if __name__ == "__main__":

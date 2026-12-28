@@ -68,6 +68,13 @@ class FooterOnEveryScreen(unittest.TestCase):
             "which are the two pieces of the project password",
         )
 
+    def test_notice_page_declares_the_language_of_its_text(self):
+        """A screen reader picks the voice from `<html lang>`."""
+        for lang in ("en", "pt", "es"):
+            with self.subTest(lang=lang):
+                html = self.html(lambda: self.render.render_notice_page("title", "body", lang=lang))
+                self.assertIn(f'<html lang="{lang}"', html)
+
     def html(self, draw):
         output = draw()
         return output.decode("utf-8") if isinstance(output, bytes) else output

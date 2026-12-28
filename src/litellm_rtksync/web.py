@@ -257,7 +257,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return False
 
         body = render_notice_page(
-            translate("auth.required", lang), translate("auth.required_body", lang)
+            translate("auth.required", lang), translate("auth.required_body", lang), lang=lang
         )
         self.send_response(HTTPStatus.UNAUTHORIZED)
         self.send_header("WWW-Authenticate", f'Basic realm="{PRODUCT_NAME}"')
@@ -383,7 +383,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         lang = self.resolve_language()
         self.respond_html(
             render_notice_page(
-                translate("security.host_title", lang), translate("security.host_body", lang)
+                translate("security.host_title", lang), translate("security.host_body", lang), lang=lang
             ),
             HTTPStatus.MISDIRECTED_REQUEST,
         )
@@ -609,7 +609,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         lang = self.resolve_language()
         body = render_notice_page(
             translate("auth.too_many", lang),
-            translate("auth.too_many_body", lang, seconds=retry_after_seconds),
+            translate("auth.too_many_body", lang, seconds=retry_after_seconds), lang=lang,
         )
         self.send_response(HTTPStatus.TOO_MANY_REQUESTS)
         self.send_header("Retry-After", str(retry_after_seconds))
@@ -626,7 +626,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             render_notice_page(
                 translate("auth.updated_title", lang),
                 translate("auth.updated_body", lang),
-                translate("auth.updated_link", lang),
+                translate("auth.updated_link", lang), lang=lang,
             )
         )
 
@@ -985,7 +985,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return render_notice_page(
             translate("sso.entering", lang),
             translate("sso.entering_body", lang),
-            meta_refresh="0;url=/",
+            meta_refresh="0;url=/", lang=lang,
         )
 
     def start_oidc(self) -> None:

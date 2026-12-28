@@ -376,6 +376,12 @@ class TestServedHostNames(_Dashboard):
         # The health probe gives nothing away, and its caller does not always pick the name.
         self.assertNotEqual(self.status("attacker.example", "/healthz"), 421)
 
+    def test_the_refusal_page_declares_the_language_it_is_written_in(self):
+        status, _, page = self.request_page(
+            "GET", "/login", headers={"Host": "attacker.example", "Cookie": "rtksync_lang=es"})
+        self.assertEqual(status, 421)
+        self.assertIn('<html lang="es"', page)
+
     def test_the_public_sso_host_and_the_listed_ones_are_served(self):
         self.assertEqual(self.status("dashboard.public.example"), 421)
         self.enable_sso()

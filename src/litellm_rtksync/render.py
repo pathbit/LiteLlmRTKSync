@@ -252,7 +252,8 @@ def pathbit_footer(lang: str = DEFAULT_LANGUAGE, with_language_selector: bool = 
     </footer>"""
 
 def render_notice_page(title: str, body: str, link_label: str = "",
-                       refresh_url: str = "", meta_refresh: str = "") -> bytes:
+                       refresh_url: str = "", meta_refresh: str = "",
+                       lang: str = DEFAULT_LANGUAGE) -> bytes:
     """Standalone page for responses outside the authenticated dashboard.
 
     It is what the browser shows when the user presses ESC on the Basic Auth dialog,
@@ -268,6 +269,9 @@ def render_notice_page(title: str, body: str, link_label: str = "",
     `refresh_url` receives the DESTINATION; `meta_refresh`, the raw content of the
     `<meta>` -- the spelling one sibling's `web.py` still uses. Both coexist until
     `web.py` converges, and whoever passes both sees `refresh_url` win.
+
+    `lang` is the language of `title`, `body` and `link_label`: it goes to the
+    `<html lang>` attribute, which screen readers use to pick the voice.
     """
     link = (
         f'<p><a href="/">{esc(link_label)}</a></p>' if link_label else ""
@@ -277,7 +281,7 @@ def render_notice_page(title: str, body: str, link_label: str = "",
         f'<meta http-equiv="refresh" content="{esc(content)}">' if content else ""
     )
     return f"""<!DOCTYPE html>
-<html lang="en" data-bs-theme="dark">
+<html lang="{esc(normalize_language(lang))}" data-bs-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
