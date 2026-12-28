@@ -116,7 +116,7 @@
   "engine.no_verdict": "the registration does not expose the key, and there is no verdict from the gateway",
   "engine.not_a_list": "{path}: unexpected answer format (expected a JSON object with the `{list}` list)",
   "engine.not_http": "{path}: proxy unreachable (the answer is not HTTP: {error})",
-  "engine.not_json": "{path}: the answer is not JSON ({error})",
+  "engine.not_json": "{path}: the answer is not JSON ({error}). LITELLM_URL is probably wrong: check that it points to the {NOME_DO_GATEWAY} proxy.",
   "engine.over_budget": "budget exhausted",
   "engine.probe_accepted": "key accepted by the provider ({detail})",
   "engine.probe_rate_limited": "the provider rate limited the validation ({detail})",
