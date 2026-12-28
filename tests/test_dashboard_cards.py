@@ -1,18 +1,18 @@
-"""Os seis cartões existem, sempre, e na mesma ordem dos painéis irmãos.
+"""The six cards exist, always, and in the same order as the sibling dashboards.
 
-A regra do dono é uma só: "as telas têm cards diferentes entre LiteLlmRTKSync,
-OmniRTKSync e etc, tem que ter todos os cards iguais". O que pode mudar é o
-CONTEÚDO; a existência e a ordem, não.
+The owner's rule is a single one: "the screens have different cards between
+LiteLlmRTKSync, OmniRTKSync and so on, they all have to have the same cards".
+What may change is the CONTENT; the existence and the order may not.
 
-Isto já quebrou uma vez em silêncio: este painel listava chaves virtuais e
-modelos e não tinha "conexões monitoradas" nem "combos de resiliência", enquanto
-os irmãos tinham os dois e nenhum dos outros. Ninguém viu no diff — cada
-repositório, sozinho, parecia coerente. Quem descobriu foi quem abriu as três
-telas lado a lado.
+This has broken once in silence: this dashboard listed virtual keys and models
+and had no "monitored connections" or "resilience combos", while the siblings had
+both and none of the others. Nobody saw it in the diff — each repository, on its
+own, looked coherent. The one who found it was whoever opened the three screens
+side by side.
 
-Quando o gateway não tem o conceito, o cartão continua na tela com o estado
-vazio explicando por quê. É por isso que a guarda confere o cartão VAZIO
-também: a tentação, ao portar, é esconder o que não tem dado.
+When the gateway does not have the concept, the card stays on the screen with the
+empty state explaining why. That is why the guard checks the EMPTY card too: the
+temptation, when porting, is to hide what has no data.
 """
 
 import unittest
@@ -22,25 +22,25 @@ from litellm_rtksync.gateway import fallback_combos
 from litellm_rtksync.models import RegisteredModelRecord, group_connections
 from litellm_rtksync.render import render_combos_table, render_connections_table, render_dashboard
 
-# A ordem acordada para os três painéis. A chave é o título traduzido de cada
-# cartão, porque é isso que o operador vê.
+# The agreed order for the three dashboards. The key is the translated title of
+# each card, because that is what the operator sees.
 CARD_ORDER = (
-    "gateway.title",       # 1. Conexão com o gateway
-    "cron.title",          # 2. Agendador
-    "connections.title",   # 3. Conexões monitoradas
-    "keys.title",          # 4. Chaves virtuais
-    "models.title",        # 5. Modelos cadastrados
-    "combos.title",        # 6. Combos de resiliência
+    "gateway.title",       # 1. Gateway connection
+    "cron.title",          # 2. Scheduler
+    "connections.title",   # 3. Monitored connections
+    "keys.title",          # 4. Virtual keys
+    "models.title",        # 5. Registered models
+    "combos.title",        # 6. Resilience combos
 )
 
 
 def card_header(key, lang):
-    """O título como ele aparece no CABEÇALHO do cartão, e não em qualquer lugar.
+    """The title as it appears in the card HEADER, not just anywhere.
 
-    Procurar só pelo texto traduzido acusa o lugar errado: "Chaves virtuais" é
-    também o rótulo de um cartão de métrica lá no topo, que vem antes de todos
-    os seis e faria a ordem parecer trocada. O que identifica o cabeçalho é o
-    ícone imediatamente antes do texto.
+    Searching only for the translated text blames the wrong place: "Virtual keys" is
+    also the label of a metric card up at the top, which comes before all six and
+    would make the order look swapped. What identifies the header is the icon right
+    before the text.
     """
     return f'aria-hidden="true"></i>{translate(key, lang)}'
 
@@ -83,7 +83,7 @@ class TheSixCards(unittest.TestCase):
         )
 
     def test_without_data_the_card_is_empty_instead_of_vanishing(self):
-        """Estado vazio honesto é melhor que assimetria — e o vazio diz por quê."""
+        """An honest empty state is better than asymmetry — and the empty state says why."""
         html = page("pt")
         self.assertIn(translate("connections.title", "pt"), html)
         self.assertIn(translate("connections.empty", "pt"), html)
@@ -94,7 +94,7 @@ class TheSixCards(unittest.TestCase):
 
 
 class MonitoredConnections(unittest.TestCase):
-    """A conexão do LiteLLM é o destino por trás dos modelos cadastrados."""
+    """A LiteLLM connection is the target behind the registered models."""
 
     def models(self):
         return [
@@ -122,7 +122,7 @@ class MonitoredConnections(unittest.TestCase):
         self.assertEqual(html.count("<th "), 7)
 
     def test_the_worst_verdict_of_a_target_is_shown(self):
-        """Nove modelos aceitos e um recusado é um destino com problema."""
+        """Nine models accepted and one refused is a target with a problem."""
         statuses = {"gateway-a-gemini": "valid", "gateway-a-gpt": "invalid"}
         html = render_connections_table(group_connections(self.models()), statuses, "pt")
         self.assertIn(translate("health.invalid", "pt"), html)
@@ -136,7 +136,7 @@ class MonitoredConnections(unittest.TestCase):
 
 
 class ResilienceCombos(unittest.TestCase):
-    """No LiteLLM o combo é o fallback do roteador — o conceito existe."""
+    """In LiteLLM the combo is the router fallback — the concept exists."""
 
     def test_reads_the_three_fallback_types(self):
         combos = fallback_combos({

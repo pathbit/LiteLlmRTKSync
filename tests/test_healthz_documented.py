@@ -1,12 +1,12 @@
-"""A documentação do /healthz tem de citar as respostas que o código produz.
+"""The /healthz documentation has to quote the responses the code produces.
 
-A wiki anunciava `OMNIROUTE_SERVICE_UNREACHABLE` e o servidor respondia
-`GATEWAY_SERVICE_UNREACHABLE`. Nada quebra: o painel funciona, o healthcheck
-funciona, os testes passam. Quem perde é quem monta um alerta sobre a string
-documentada — ele nunca dispara, e o silêncio parece saúde.
+The wiki announced `OMNIROUTE_SERVICE_UNREACHABLE` and the server answered
+`GATEWAY_SERVICE_UNREACHABLE`. Nothing breaks: the dashboard works, the
+healthcheck works, the tests pass. Whoever loses is the one who sets up an alert
+on the documented string — it never fires, and the silence looks like health.
 
-Este teste lê as respostas direto do fonte do servidor e exige que cada uma
-apareça na documentação.
+This test reads the responses straight from the server source and requires each
+one to appear in the documentation.
 """
 
 import os
@@ -18,7 +18,7 @@ SERVER_SOURCE = os.path.join(ROOT, "src", "litellm_rtksync", "web.py")
 
 
 def healthz_responses() -> set:
-    """Os literais que o /healthz devolve, lidos do fonte."""
+    """The literals that /healthz returns, read from the source."""
     with open(SERVER_SOURCE, encoding="utf-8") as f:
         source = f.read()
     start = source.find("def serve_healthz")
@@ -55,9 +55,9 @@ class TestHealthzIsDocumented(unittest.TestCase):
     def test_no_page_invents_an_answer_the_code_never_returns(self):
         responses = healthz_responses()
         invented = []
-        # O sublinhado precisa ser aceito no meio: OMNIROUTE_SERVICE_UNREACHABLE
-        # tem um segmento entre o prefixo e o sufixo, e um padrao que pare no
-        # primeiro sublinhado deixa passar justamente o caso que motivou o teste.
+        # The underscore has to be accepted in the middle: OMNIROUTE_SERVICE_UNREACHABLE
+        # has a segment between the prefix and the suffix, and a pattern that stops at
+        # the first underscore lets through exactly the case that motivated the test.
         default = re.compile(r"`([A-Z][A-Z0-9_]*_(?:NOT_READY|UNREACHABLE|UNAVAILABLE))`")
         for p in documentation_pages():
             with open(p, encoding="utf-8") as f:

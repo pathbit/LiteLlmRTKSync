@@ -1,4 +1,4 @@
-"""O que os composes entregam ao proxy, e como o healthcheck e o árbitro da bancada respondem."""
+"""What the composes hand to the proxy, and how the healthcheck and the test bench referee answer."""
 
 import os
 import re
@@ -24,7 +24,7 @@ def compose(name):
 
 
 def service(text, name):
-    """O bloco de um serviço: do nome dele até o próximo serviço."""
+    """A service's block: from its name to the next service."""
     block = text[text.index(f"\n  {name}:\n") + 1:]
     end = re.search(r"\n  [a-z0-9-]+:\n|\n[a-z]+:\n", block)
     return block[: end.start()] if end else block

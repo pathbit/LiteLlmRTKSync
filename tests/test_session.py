@@ -1,10 +1,10 @@
-"""A sessão do painel: cookie assinado, com prazo, que não se pode forjar.
+"""The dashboard session: a signed cookie, with a deadline, that cannot be forged.
 
-O painel nasceu só com Basic Auth. O diálogo que o navegador abre para isso é
-janela DELE, não página nossa: não se traduz, não se estiliza, não tem logout, e
-qualquer ferramenta que dirija um navegador para ali, porque não há campo HTML
-para preencher. O formulário resolve os quatro — e o Basic Auth continua aceito,
-porque é ele que faz `curl` e monitoramento funcionarem sem sessão.
+The dashboard started with Basic Auth only. The dialog the browser opens for it
+is ITS window, not our page: it cannot be translated, it cannot be styled, it has
+no logout, and any tool that drives a browser stops there, because there is no
+HTML field to fill in. The form solves all four — and Basic Auth is still
+accepted, because it is what makes `curl` and monitoring work without a session.
 """
 
 import time
@@ -26,7 +26,7 @@ class SessionCookie(unittest.TestCase):
         self.assertEqual(session.session_user(session.issue_session("admin")), "admin")
 
     def test_tampered_cookie_is_rejected(self):
-        """Trocar o usuário dentro do cookie tem de invalidar a assinatura."""
+        """Changing the user inside the cookie has to invalidate the signature."""
         value = session.issue_session("admin")
         body, _, signature = value.rpartition(".")
         forged_cookie = body[:-4] + "AAAA." + signature
@@ -38,7 +38,7 @@ class SessionCookie(unittest.TestCase):
         self.assertIsNone(session.session_user(body + "." + "0" * 64))
 
     def test_expired_cookie_is_rejected(self):
-        """Emitido no passado, com prazo já corrido."""
+        """Issued in the past, with the deadline already run out."""
         old = session.issue_session("admin", now=time.time() - session.SESSION_TTL_SECONDS - 60)
         self.assertIsNone(session.session_user(old))
 
@@ -47,7 +47,7 @@ class SessionCookie(unittest.TestCase):
             self.assertIsNone(session.session_user(entry))
 
     def test_cookie_is_hidden_from_page_scripts(self):
-        """HttpOnly e SameSite são o que impedem roubo por XSS e por outro site."""
+        """HttpOnly and SameSite are what prevent theft through XSS and through another site."""
         header = session.set_cookie_header("qualquer")
         self.assertIn("HttpOnly", header)
         self.assertIn("SameSite=Strict", header)
@@ -63,10 +63,10 @@ class SessionCookie(unittest.TestCase):
         self.assertEqual(session.session_from_header("outro=1"), "")
 
     def test_cookie_name_belongs_to_this_product(self):
-        """Três painéis no mesmo 127.0.0.1 compartilham o espaço de cookies.
+        """Three dashboards on the same 127.0.0.1 share the cookie space.
 
-        Cookies não se separam por porta: um nome genérico faria o login num
-        painel derrubar a sessão dos outros dois.
+        Cookies are not separated by port: a generic name would make signing in to one
+        dashboard drop the session of the other two.
         """
         self.assertTrue(session.SESSION_COOKIE_NAME.startswith("litellmrtksync"))
 
@@ -101,7 +101,7 @@ class SessionCookie(unittest.TestCase):
         self.assertNotIn("Secure", insecure_header)
 
     def test_signature_is_bound_to_cookie_name(self):
-        """Um cookie emitido para um produto nao pode ser aceito por outro."""
+        """A cookie issued for one product cannot be accepted by another."""
         import hmac
         value = session.issue_session("admin")
         self.assertEqual(session.session_user(value), "admin")

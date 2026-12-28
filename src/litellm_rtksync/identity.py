@@ -1,42 +1,42 @@
-"""Identidade deste produto — o único arquivo que pode divergir dos irmãos.
+"""Identity of this product — the only file that may diverge from the siblings.
 
-Os três sincronizadores da família RTKSync são clones em código. O que muda
-entre eles é cor, nome, logo, porta e a quem cada um se conecta, e tudo isso
-mora aqui. Depois deste arquivo, nenhum outro módulo do pacote escreve uma cor
-em hexadecimal nem o nome do produto ou do gateway à mão — `tests/
-test_identity_isolation.py` reprova se voltar a escrever.
+The three synchronizers of the RTKSync family are clones in code. What changes
+between them is color, name, logo, port and whom each one connects to, and all
+of that lives here. Past this file, no other module of the package writes a hex
+color or the product or gateway name by hand — `tests/
+test_identity_isolation.py` fails if one does it again.
 
-Este módulo NÃO importa nada do pacote, de propósito: assim qualquer módulo
-pode importá-lo sem risco de ciclo de importação.
+This module imports NOTHING from the package, on purpose: that way any module
+can import it without risk of an import cycle.
 
-O conjunto de nomes MAIÚSCULOS aqui é contrato fechado: `tests/
-test_visual_identity.py` compara o conjunto, e um nome a mais é uma peça que
-só este painel sabe desenhar.
+The set of UPPERCASE names here is a closed contract: `tests/
+test_visual_identity.py` compares the set, and one extra name is a part that
+only this dashboard knows how to draw.
 """
 
-# Nome comercial do produto, como aparece no cabeçalho e no título da aba.
+# Commercial name of the product, as it appears in the header and the tab title.
 PRODUCT_NAME = "LiteLlmRTKSync"
 
-# Gateway ao qual este sincronizador se conecta, escrito como a marca dele.
+# Gateway this synchronizer connects to, written as its brand.
 GATEWAY_NAME = "LiteLLM"
 
-# O mesmo gateway como identificador (minúsculo, sem espaço): é o que vai para
-# campo de dados, rótulo de provedor e chave de configuração.
+# The same gateway as an identifier (lowercase, no space): it is what goes into
+# a data field, provider label and configuration key.
 GATEWAY_PROVIDER = "litellm"
 
-# Prefixo dos containers desta pilha no compose.
+# Prefix of this stack's containers in compose.
 CONTAINER_PREFIX = "litellmrtk-"
 
-# Portas padrão. O ambiente continua mandando (config.py lê a variável); aqui
-# fica só o valor de fábrica, para não haver duas fontes de verdade.
+# Default ports. The environment still rules (config.py reads the variable);
+# only the factory value stays here, so there are no two sources of truth.
 DASHBOARD_PORT = 8083
 METRICS_PORT = 9093
 
-# Ícone Bootstrap Icons da marca, no cabeçalho do painel.
+# Brand icon from Bootstrap Icons, in the dashboard header.
 PRODUCT_ICON = "bi-speedometer2"
 
-# Desenho do ícone da aba: o(s) elemento(s) <path> de dentro do <g>. A moldura
-# (viewBox, rect, transform) é comum aos três e fica em render.py.
+# Drawing of the tab icon: the <path> element(s) inside the <g>. The frame
+# (viewBox, rect, transform) is common to all three and lives in render.py.
 FAVICON_GLYPH = (
     "<path d='M8 4a.5.5 0 0 1 .5.5V6a.5.5 0 0 1-1 0V4.5A.5.5 0 0 1 8 4M3.732 "
     "5.732a.5.5 0 0 1 .707 0l.915.914a.5.5 0 1 1-.708.708l-.914-.915a.5.5 0 0 "
@@ -51,15 +51,15 @@ FAVICON_GLYPH = (
     "96c.757.245 1.477-.056 1.68-.631A7 7 0 0 0 8 3'/>"
 )
 
-# Fundo do ícone da aba. É o tom de superfície do tema (`--surface`), e não a
-# cor-base: a cor-base numa moldura de 32px fica escura demais para distinguir
-# uma aba da outra. Vai percent-encoded porque o SVG viaja dentro de uma URL.
+# Background of the tab icon. It is the theme's surface tone (`--surface`), not
+# the base color: the base color in a 32px frame is too dark to tell one tab
+# from another. It is percent-encoded because the SVG travels inside a URL.
 FAVICON_COLOR = "%237d1414"
 
-# Paleta: os nove papéis cromáticos do tema. Existem nos três painéis, com
-# valores diferentes em cada um — é nisto que a identidade visual consiste.
-# O que NÃO está aqui (--text e os overrides --bs-*) vale o mesmo nos três e
-# por isso fica em render.py.
+# Palette: the nine color roles of the theme. They exist in all three
+# dashboards, with different values in each — this is what the visual identity
+# consists of. What is NOT here (--text and the --bs-* overrides) is the same in
+# all three and so lives in render.py.
 PALETTE = {
     "--bg": "#6D0808",
     "--surface": "#7d1414",
@@ -72,23 +72,24 @@ PALETTE = {
     "--text-dim": "#e3b9b9",
 }
 
-# Identificador curto do produto, usado em nome de arquivo, de logger e de
-# cookie. Derivado do nome comercial para não existir uma segunda grafia.
+# Short identifier of the product, used in file, logger and cookie names.
+# Derived from the commercial name so there is no second spelling.
 _SLUG = PRODUCT_NAME.lower()
 
-# Cookie da sessão do painel e cookie de estado do SSO. Nomes distintos porque
-# são credenciais distintas: cada um tem o seu domínio de assinatura.
+# Dashboard session cookie and SSO state cookie. Distinct names because they
+# are distinct credentials: each one has its own signing domain.
 SESSION_COOKIE_NAME = f"{_SLUG}_session"
 STATE_COOKIE_NAME = f"{_SLUG}_sso_state"
 
-# As duas chaves de tradução que dependem do que ESTE gateway faz. O catálogo de
-# `i18n.py` é o mesmo texto nos três irmãos; estas duas não podiam ser, porque o
-# 9Router e o OmniRoute renovam credencial OAuth e o LiteLLM apenas inspeciona --
-# não há OAuth para renovar lá. Chamar os três de "agendador de renovação"
-# deixaria um deles mentindo na tela.
+# The two translation keys that depend on what THIS gateway does. The catalog
+# in `i18n.py` is the same text in all three siblings; these two could not be,
+# because 9Router and OmniRoute refresh OAuth credentials and LiteLLM only
+# inspects -- there is no OAuth to refresh there. Calling all three a "renewal
+# scheduler" would leave one of them lying on the screen.
 #
-# Ficam aqui, e não no catálogo, porque este é o arquivo onde mora o que muda de
-# produto para produto. O `i18n.py` sobrepõe estas por cima das comuns.
+# They stay here, and not in the catalog, because this is the file where what
+# changes from product to product lives. `i18n.py` lays these on top of the
+# common ones.
 PRODUCT_LABELS = {
     "en": {
         "cron.title": "Inspection scheduler",

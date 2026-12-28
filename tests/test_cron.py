@@ -1,13 +1,14 @@
-"""O agendador conta o que este sincronizador realmente faz.
+"""The scheduler counts what this synchronizer actually does.
 
-A classe é a mesma dos projetos irmãos, mas o resumo que ela recebe é outro: lá
-o ciclo devolve `refreshed`/`total` (tokens renovados), aqui devolve `keys`,
-`models`, `limit_findings` e `invalid_credentials`. Se a tradução entre os dois
-vocabulários se perder, o painel mostra `0 avaliadas · 0 renovadas` para sempre
-e ninguém percebe — nada quebra, o número só para de significar algo.
+The class is the same as in the sibling projects, but the summary it receives is
+different: there the cycle returns `refreshed`/`total` (renewed tokens), here it
+returns `keys`, `models`, `limit_findings` and `invalid_credentials`. If the
+translation between the two vocabularies gets lost, the dashboard shows
+`0 evaluated · 0 renewed` forever and nobody notices — nothing breaks, the number
+just stops meaning anything.
 
-Estes testes fixam a tradução e o que ela não pode engolir: a falha de um ciclo
-precisa chegar ao histórico com o motivo escrito.
+These tests pin down the translation and what it must not swallow: a failed cycle
+has to reach the history with the reason written out.
 """
 
 import threading
@@ -16,8 +17,8 @@ import unittest
 
 from litellm_rtksync.cron import CronScheduler
 
-# Um ciclo típico: 2 chaves e 1 modelo inspecionados, 1 achado de limite e 1
-# credencial recusada.
+# A typical cycle: 2 keys and 1 model inspected, 1 limit finding and 1 refused
+# credential.
 SUMMARY = {
     "success": True,
     "keys": 2,
@@ -53,10 +54,10 @@ class TestScheduler(unittest.TestCase):
         entry = cron.trigger_now()
         self.assertEqual(len(call_log), 1)
         self.assertTrue(entry["success"])
-        # Inspecionado = chaves + modelos; times entram na avaliação de limites,
-        # mas não são itens percorridos um a um.
+        # Inspected = keys + models; teams are part of the limit evaluation, but are not
+        # items walked one by one.
         self.assertEqual(entry["totalInspected"], 3)
-        # Achado = limite incoerente + credencial recusada.
+        # Finding = incoherent limit + refused credential.
         self.assertEqual(entry["findingsCount"], 2)
         self.assertIsNone(entry["error"])
 
@@ -68,14 +69,14 @@ class TestScheduler(unittest.TestCase):
     def test_the_log_carries_the_actions_and_names_what_produced_them(self):
         cron = CronScheduler(sync_callback=lambda: SUMMARY, interval_seconds=60)
         lines = cron.trigger_now()["log"]
-        # Só o que tem ação entra: a chave sem achado não polui o histórico.
+        # Only what has an action goes in: a key with no finding does not clutter the history.
         self.assertEqual(len(lines), 2)
         self.assertTrue(any("limit · producao" in line for line in lines), lines)
         self.assertTrue(any("model · gpt-4o" in line for line in lines), lines)
         self.assertTrue(any("acima do teto" in line for line in lines), lines)
 
     def test_a_partial_read_failure_reaches_the_history_with_its_reason(self):
-        """`errors` é uma lista: uma rota fora do ar não derruba o ciclo inteiro."""
+        """`errors` is a list: one route being down does not bring down the whole cycle."""
         digest = dict(SUMMARY, success=False, errors=["modelos: HTTP 404", "times: timeout"])
         cron = CronScheduler(sync_callback=lambda: digest, interval_seconds=60)
         entry = cron.trigger_now()
@@ -94,11 +95,11 @@ class TestScheduler(unittest.TestCase):
 
         self.assertFalse(entry["success"])
         self.assertIn("proxy fora do ar", entry["error"])
-        # E o agendador segue vivo para o próximo ciclo.
+        # And the scheduler stays alive for the next cycle.
         self.assertEqual(cron.get_status()["totalRuns"], 1)
 
     def test_starting_the_scheduler_fires_a_cycle_on_its_own(self):
-        """Sem o ciclo de partida, a tela abre vazia até o primeiro intervalo vencer."""
+        """Without the startup cycle, the screen opens empty until the first interval elapses."""
         fired = threading.Event()
 
         def fake_cycle():
@@ -108,15 +109,14 @@ class TestScheduler(unittest.TestCase):
         cron = CronScheduler(sync_callback=fake_cycle, interval_seconds=60)
         cron.start()
         try:
-            # Espera o evento em vez de dormir: o intervalo mínimo é de 10s, e
-            # um sleep fixo tornaria o teste lento ou instável.
+            # Waits for the event instead of sleeping: the minimum interval is 10s, and a
+            # fixed sleep would make the test slow or flaky.
             self.assertTrue(fired.wait(timeout=5), "o agendador não disparou o ciclo")
 
-            # O evento é marcado na primeira linha do callback, mas o contador
-            # só sobe quando ele RETORNA. Checar o contador aqui mesmo era uma
-            # corrida que a máquina sob carga perdia: o teste via totalRuns=0
-            # com o ciclo já em andamento. Espera a contabilização, não a
-            # partida.
+            # The event is set on the first line of the callback, but the counter only
+            # goes up when it RETURNS. Checking the counter right here was a race that a
+            # loaded machine lost: the test saw totalRuns=0 with the cycle already
+            # running. It waits for the accounting, not for the start.
             deadline = time.monotonic() + 5
             while cron.get_status()["totalRuns"] < 1 and time.monotonic() < deadline:
                 time.sleep(0.01)
@@ -139,7 +139,7 @@ class TestScheduler(unittest.TestCase):
         self.assertEqual(state["lastResult"], state["history"][0])
 
     def test_a_too_short_interval_is_raised_to_the_floor(self):
-        """Intervalo de 1s transformaria o agendador num laço quente sobre o proxy."""
+        """A 1s interval would turn the scheduler into a hot loop over the proxy."""
         self.assertEqual(CronScheduler(sync_callback=lambda: SUMMARY, interval_seconds=1).interval_seconds, 10)
 
 

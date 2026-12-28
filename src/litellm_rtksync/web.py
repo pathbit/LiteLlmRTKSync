@@ -1,22 +1,22 @@
-"""Painel deste sincronizador, renderizado inteiramente no servidor.
+"""Dashboard of this synchronizer, rendered entirely on the server.
 
-Este módulo cuida do transporte — rotas, autenticação, cabeçalhos e ações. Todo
-o HTML vive em `render.py` e tudo o que sabe de QUAL gateway se trata vive em
-`gateway.py`: foi a mistura dessas três coisas num arquivo só que fez os painéis
-irmãos divergirem sem que ninguém percebesse.
+This module handles transport — routes, authentication, headers and actions.
+All the HTML lives in `render.py`, and everything that knows WHICH gateway is
+involved lives in `gateway.py`: mixing these three things in a single file is
+what made the sibling dashboards diverge without anyone noticing.
 
-Mesma postura nos três, pelas mesmas razões:
+The same posture in all three, for the same reasons:
 
-- nada de JavaScript buscando dado: a página chega pronta, então não existe
-  endpoint público servindo estado do gateway;
-- cabeçalhos de segurança em **toda** resposta, inclusive no corpo do 401 — que
-  é o que o navegador mostra quando se aperta ESC no diálogo do Basic Auth;
-- nenhuma credencial aparece em corpo de resposta, log ou banner;
-- POST de outra origem é recusado, porque o navegador anexa o Basic Auth
-  sozinho num formulário de terceiro;
-- rota que este servidor não serve responde 404 ANTES de qualquer exigência de
-  sessão: "você precisa entrar" e "isso não existe" são respostas diferentes
-  para perguntas diferentes.
+- no JavaScript fetching data: the page arrives ready, so there is no public
+  endpoint serving gateway state;
+- security headers on **every** response, including the 401 body — which is
+  what the browser shows when ESC is pressed on the Basic Auth dialog;
+- no credential appears in a response body, log or banner;
+- a POST from another origin is refused, because the browser attaches Basic
+  Auth by itself to a third-party form;
+- a route this server does not serve answers 404 BEFORE any session
+  requirement: "you need to sign in" and "this does not exist" are different
+  answers to different questions.
 """
 
 import base64
@@ -45,16 +45,16 @@ from .gateway import card_counters, fallback_combos, status_counters
 from .messages import in_language, localized
 from .models import RegisteredModelRecord, VirtualKeyRecord, group_connections
 
-# Tempo de vida do resultado da sondagem ao gateway. O /healthz é chamado a cada
-# 15s pelo Docker; sem cache, cada chamada faria uma requisição HTTP de saída de
-# até 3s, atrasando a resposta além do timeout do probe.
+# Lifetime of the gateway probe result. /healthz is called every 15s by Docker;
+# without a cache, each call would make an outbound HTTP request of up to 3s,
+# delaying the response beyond the probe timeout.
 GATEWAY_PROBE_TTL_SECONDS = 30.0
 
-# Erros de socket que significam apenas "o cliente desistiu antes de ler a
-# resposta" — comportamento normal de health check, não falha do servidor.
+# Socket errors that only mean "the client gave up before reading the
+# response" — normal health check behavior, not a server failure.
 CLIENT_DISCONNECT_ERRORS = (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)
 
-# Cache da sondagem ao gateway, compartilhado entre as threads do servidor.
+# Gateway probe cache, shared among the server threads.
 _gateway_probe_cache: Dict[str, tuple] = {}
 _gateway_probe_lock = threading.Lock()
 # What the last real probe measured, for the gateway card: a cached answer takes no time.
@@ -62,12 +62,12 @@ _gateway_probe_measures: Dict[str, Dict[str, int]] = {}
 
 
 def strip_markup(text: str) -> str:
-    """Tira as etiquetas de um texto do catálogo destinado a virar aviso puro."""
+    """Strips the tags from a catalog text destined to become a plain notice."""
     return re.sub(r"<[^>]+>", "", text)
 
 
 class QuietThreadingHTTPServer(boundary.CappedServer):
-    """Servidor multi-thread que não polui o log quando o cliente desconecta antes da hora."""
+    """Multithreaded server that does not clutter the log when the client disconnects early."""
 
     daemon_threads = True
     request_queue_size = 64
@@ -80,17 +80,17 @@ class QuietThreadingHTTPServer(boundary.CappedServer):
 
 
 class DashboardHandler(BaseHTTPRequestHandler):
-    """Rotas do painel, da autenticação à renderização, sem uma linha de HTML."""
+    """Dashboard routes, from authentication to rendering, without a line of HTML."""
 
-    # O cabeçalho Server ia na PRIMEIRA linha de toda resposta -- inclusive no
-    # 401, antes de qualquer autenticação -- anunciando "BaseHTTP/0.6
-    # Python/3.14.7", ou seja, a versão exata do interpretador, logo acima da
-    # CSP e do X-Frame-Options que o resto do cabeçalho instala. Versão exata é
-    # o que um scanner precisa para escolher o exploit certo.
+    # The Server header went on the FIRST line of every response -- including the
+    # 401, before any authentication -- announcing "BaseHTTP/0.6 Python/3.14.7",
+    # that is, the exact interpreter version, right above the CSP and the
+    # X-Frame-Options that the rest of the headers install. An exact version is
+    # what a scanner needs to pick the right exploit.
     #
-    # version_string() também é sobrescrito porque o BaseHTTPRequestHandler
-    # concatena server_version + " " + sys_version: com sys_version vazio, a
-    # resposta sai com um espaço sobrando no fim do valor.
+    # version_string() is also overridden because BaseHTTPRequestHandler
+    # concatenates server_version + " " + sys_version: with an empty sys_version,
+    # the response goes out with a leftover space at the end of the value.
     server_version = PRODUCT_NAME
     sys_version = ""
 
@@ -99,22 +99,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
     settings: Optional[Settings] = None
     cron_scheduler: Optional[Any] = None
-    # Quem entrou nesta requisição. Só o nome: a senha morre na conferência, e
-    # guardar o par inteiro a deixaria ao alcance de qualquer trecho de
-    # renderização.
+    # Who signed in on this request. Only the name: the password dies at the check,
+    # and keeping the whole pair would leave it within reach of any rendering code.
     authenticated_user: str = ""
-    # Segundos que uma leitura ou escrita no soquete pode ficar parada. Sem
-    # isto (o padrão é esperar para sempre) uma conexão que não manda nada
-    # segurava uma thread e um descritor até o outro lado desistir.
+    # Seconds a socket read or write may stay idle. Without this (the default is to
+    # wait forever) a connection that sends nothing held a thread and a descriptor
+    # until the other side gave up.
     timeout = 30
-    # Maior corpo de POST aceito. O maior formulário do painel é o do acesso
-    # federado, com um certificado dentro: cabe com muita folga.
+    # Largest POST body accepted. The largest form of the dashboard is the
+    # federated access one, with a certificate inside: it fits with plenty of room.
     BODY_LIMIT = 1024 * 1024
-    # Segundos até a porta Basic voltar a conferir senha para este endereço.
+    # Seconds until the Basic door checks passwords for this address again.
     basic_auth_delay: int = 0
-    # A sessão do cookie desta requisição; None quando quem entrou usou Basic.
+    # The cookie session of this request; None when whoever got in used Basic.
     current_session: Optional[session.Session] = None
-    # Prazo do pedido inteiro; o `timeout` acima é só por leitura.
+    # Deadline for the whole request; the `timeout` above is only per read.
     REQUEST_DEADLINE = boundary.REQUEST_DEADLINE
     engine: Optional[Any] = None
     last_cycle: Dict[str, Any] = {}
@@ -128,26 +127,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def log_message(self, format, *args):
-        # O log de acesso do http.server escreve em stderr sem passar pelo
-        # logger, e carrega a linha de requisição inteira. Silenciado.
+        # The http.server access log writes to stderr without going through the
+        # logger, and carries the whole request line. Silenced.
         return
 
-    # -- autenticação -------------------------------------------------------
+    # -- authentication -----------------------------------------------------
 
     def check_auth(self) -> bool:
-        """Duas portas, e elas NÃO servem ao mesmo visitante.
+        """Two doors, and they do NOT serve the same visitor.
 
-        O cookie é a porta do navegador, e é a única que tem tranca do lado de
-        dentro: "Sair" encerra a sessão no servidor e apaga o cookie. O Basic Auth não tem logout --
-        o navegador guarda a credencial e a reenvia sozinho até a janela
-        fechar, e não existe cabeçalho que mande ele esquecer. Enquanto a
-        navegação aceitava Basic, o botão Sair apagava o cookie e a próxima
-        visita entrava de novo pela outra porta: o botão mentia.
+        The cookie is the browser's door, and it is the only one with a lock on the
+        inside: "Sign out" ends the session on the server and erases the cookie. Basic
+        Auth has no logout -- the browser stores the credential and resends it by
+        itself until the window closes, and there is no header that tells it to forget.
+        While navigation accepted Basic, the Sign out button erased the cookie and the
+        next visit got in again through the other door: the button lied.
 
-        Por isso quem pede HTML (um navegador) precisa de SESSÃO, e só. Quem
-        não pede HTML -- curl, script, monitoramento -- continua com Basic
-        Auth, que é o esquema que essas ferramentas sabem usar sem guardar
-        estado, e para as quais "sair" não quer dizer nada.
+        That is why whoever asks for HTML (a browser) needs a SESSION, and only that.
+        Whoever does not ask for HTML -- curl, script, monitoring -- keeps Basic Auth,
+        which is the scheme those tools know how to use without keeping state, and for
+        which "sign out" means nothing.
         """
         self.basic_auth_delay = 0
         self.current_session = None
@@ -162,8 +161,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             and opened.user.startswith(sso.FEDERATED_SESSION_PREFIX)
             and not sso.federated_session_still_valid(opened.user, self.sso_config())
         ):
-            # Saiu da allowlist, ou o acesso federado foi desligado: o cookie
-            # ainda está na validade, mas a pessoa já não entraria.
+            # Dropped from the allowlist, or federated access was turned off: the cookie is
+            # still within its validity, but the person would no longer get in.
             opened = None
         if opened:
             self.current_session = opened
@@ -176,9 +175,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         header = self.headers.get("Authorization", "")
         if not header.startswith("Basic "):
             return False
-        # O teto de tentativas vale também aqui, numa janela só desta porta. Com
-        # ela esgotada a senha nem é conferida: responder diferente para a senha
-        # certa seria entregar o veredito que o teto existe para negar.
+        # The attempt cap applies here too, in a window of this door only. Once it is
+        # used up the password is not even checked: answering differently for the right
+        # password would hand out the verdict the cap exists to deny.
         address = self.client_ip()
         key = protection.basic_key(address)
         exhausted, retry_after = protection.window_exhausted(key)
@@ -192,9 +191,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if ":" not in decoded:
             return False
         user, password = decoded.split(":", 1)
-        # Uma conferência por vez, da pergunta à anotação da falha: em paralelo,
-        # todos os pedidos passavam pela pergunta acima antes de a primeira
-        # falha ser anotada, e o teto não segurava quem abrisse muitas conexões.
+        # One check at a time, from the question to recording the failure: in parallel,
+        # all requests passed the question above before the first failure was recorded,
+        # and the cap did not hold back whoever opened many connections.
         with protection.PASSWORD_CHECK_LOCK:
             exhausted, retry_after = protection.window_exhausted(key)
             if exhausted:
@@ -203,8 +202,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if self.check_basic(user, password):
                 self.authenticated_user = user
                 return True
-            # Só a falha é anotada: todo pedido por Basic traz a credencial, e
-            # contar os que acertam faria o monitoramento gastar a janela.
+            # Only the failure is recorded: every Basic request brings the credential, and
+            # counting the ones that succeed would make monitoring use up the window.
             protection.register_attempt(key)
             now_full = protection.window_exhausted(key)[0]
         get_logger().warning("[LOGIN] credencial recusada na porta Basic, de %s", address)
@@ -213,19 +212,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def check_basic(self, user: str, password: str) -> bool:
-        """A senha desta porta. Com o login local desligado, só a de recuperação.
+        """The password of this door. With local login disabled, only the recovery one.
 
-        É a saída de emergência, e não um segundo formulário por onde a senha que
-        foi desligada continuasse entrando.
+        It is the emergency exit, not a second form through which the password that was
+        disabled would keep getting in.
         """
         if sso.load(self.prefs_path(), self.sso_base_dir()).password_is_on():
-            # Credenciais salvas, padrão de fábrica e a de recuperação são
-            # avaliadas no Settings, num lugar só.
+            # Saved credentials, factory default and the recovery one are evaluated in
+            # Settings, in a single place.
             return self.settings.verify_credentials(user, password)
         return self.settings.is_recovery_credential(user, password)
 
     def client_ip(self) -> str:
-        """O endereço que o freio conta: o da conexão, ou o que um proxy listado declarou."""
+        """The address the throttle counts: the connection's, or what a listed proxy declared."""
         return boundary.client_ip(
             protection.client_ip(self.client_address),
             self.headers.get_all("X-Forwarded-For"),
@@ -233,7 +232,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def require_auth(self) -> bool:
-        """Deixa passar quem tem sessão ou Basic válido; responde o resto sozinha."""
+        """Lets through whoever has a session or valid Basic; answers the rest itself."""
         if self.check_auth():
             return True
 
@@ -243,10 +242,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         lang = self.resolve_language()
 
-        # Quem pediu HTML é um navegador: mandamos para o formulário, que é
-        # página nossa -- traduzida, com a cara do painel e com logout. O 401
-        # com WWW-Authenticate fica para quem NÃO pediu HTML (curl, scripts,
-        # monitoramento), que é quem sabe responder a ele.
+        # Whoever asked for HTML is a browser: we send them to the form, which is our
+        # own page -- translated, with the dashboard's look and with logout. The 401
+        # with WWW-Authenticate stays for whoever did NOT ask for HTML (curl, scripts,
+        # monitoring), which is who knows how to answer it.
         if "text/html" in self.headers.get("Accept", "") and urlparse(self.path).path != "/login":
             self.send_response(HTTPStatus.FOUND)
             self.send_header("Location", "/login")
@@ -268,39 +267,39 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def is_same_origin_request(self) -> bool:
-        """Recusa POST disparado por outro site.
+        """Refuses a POST triggered by another site.
 
-        O navegador anexa o cookie e o Basic Auth sozinho, e um formulário
-        urlencoded não dispara preflight: sem esta checagem, uma página maliciosa
-        trocaria a senha do painel. Com sessão de cookie, pedido sem prova de
-        origem é recusado; script com Basic não manda nenhuma.
+        The browser attaches the cookie and Basic Auth by itself, and a urlencoded form
+        does not trigger a preflight: without this check, a malicious page would change
+        the dashboard password. With a cookie session, a request with no proof of origin
+        is refused; a script with Basic sends none.
         """
         with_session = self.current_session is not None
         return boundary.same_origin(self.headers, browser=with_session, with_session=with_session)
 
-    # -- cabeçalhos ---------------------------------------------------------
+    # -- headers ------------------------------------------------------------
 
-    # Política de segurança aplicada a TODAS as respostas, não só à página
-    # principal: o 401, o aviso de credenciais trocadas e os redirects também
-    # são HTML que o navegador renderiza.
+    # Security policy applied to ALL responses, not only the main page: the 401,
+    # the changed-credentials notice and the redirects are also HTML that the
+    # browser renders.
     SECURITY_HEADERS = (
         ("Referrer-Policy", "same-origin"),
         ("X-Content-Type-Options", "nosniff"),
         ("X-Frame-Options", "DENY"),
         (
             "Content-Security-Policy",
-            # Restrita ao que a página realmente carrega: o Bootstrap e os
-            # ícones vêm do jsDelivr, as fontes do Google. connect-src 'self'
-            # porque o painel é inteiramente renderizado no servidor, então um
-            # HTML injetado não tem para onde exfiltrar.
+            # Restricted to what the page really loads: Bootstrap and the icons come from
+            # jsDelivr, the fonts from Google. connect-src 'self' because the dashboard is
+            # rendered entirely on the server, so injected HTML has nowhere to exfiltrate
+            # to.
             "default-src 'self'; "
             f"script-src {SCRIPT_SOURCES}; "
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net "
             "https://fonts.googleapis.com; "
             "font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com data:; "
-            # As bandeiras do seletor de idioma são SVG que o CSS do
-            # flag-icons busca no mesmo CDN. Sem esta origem elas simplesmente
-            # não aparecem, e não há erro visível na tela para denunciar a falta.
+            # The flags of the language selector are SVGs that the flag-icons CSS fetches
+            # from the same CDN. Without this origin they simply do not show, and there is
+            # no visible error on the screen to reveal that they are missing.
             "img-src 'self' data: https://cdn.jsdelivr.net; "
             "connect-src 'self'; "
             "form-action 'self'; "
@@ -310,11 +309,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
     )
 
     def end_headers(self):
-        """Injeta os cabeçalhos de segurança antes de fechar o bloco.
+        """Injects the security headers before closing the block.
 
-        Aqui e não na rota: o 401 e a página de aviso também são HTML que o
-        navegador renderiza, e emiti-los só na página principal deixava
-        justamente essas duas sem proteção alguma.
+        Here and not in the route: the 401 and the notice page are also HTML that the
+        browser renders, and emitting them only on the main page left exactly those two
+        with no protection at all.
         """
         sent_headers = {name for name, _ in self._headers_buffer_names()}
         for name, value in self.SECURITY_HEADERS:
@@ -323,7 +322,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         super().end_headers()
 
     def _headers_buffer_names(self):
-        """Nomes já enfileirados nesta resposta, para não duplicar cabeçalho."""
+        """Names already queued on this response, so that no header is duplicated."""
         for line in getattr(self, "_headers_buffer", []) or []:
             try:
                 text = line.decode("latin-1", "ignore")
@@ -332,14 +331,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             if ":" in text:
                 yield text.split(":", 1)[0].strip().lower(), text
 
-    # -- rotas --------------------------------------------------------------
+    # -- routes -------------------------------------------------------------
 
-    # Rotas que este servidor conhece. Serve para uma só decisão, tomada ANTES
-    # de exigir sessão: o que não está aqui é 404, e não um convite a fazer
-    # login para depois descobrir que a página nunca existiu.
+    # Routes this server knows. It serves a single decision, made BEFORE requiring
+    # a session: what is not here is a 404, not an invitation to sign in and then
+    # find out the page never existed.
     #
-    # Rota REAL e protegida continua mandando para /login -- é a diferença entre
-    # "você precisa entrar" e "isso não existe".
+    # A REAL, protected route still sends to /login -- that is the difference
+    # between "you need to sign in" and "this does not exist".
     KNOWN_ROUTES = {
         "/", "/index.html", "/healthz", "/login", "/logout", "/robots.txt",
         "/favicon.ico", "/credentials-updated",
@@ -349,27 +348,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def route_exists(self, path: str) -> bool:
         if path in self.KNOWN_ROUTES or path.startswith(self.KNOWN_PREFIXES):
             return True
-        # SEM CONFIGURAÇÃO, NADA MUDA: as rotas do acesso federado só existem
-        # quando há provedor configurado E ligado. Desligado, elas devolvem 404
-        # pelo mesmo caminho de qualquer outra rota que nunca existiu -- um
-        # painel que nunca ligou SSO não tem nem superfície nova para sondar.
+        # WITHOUT CONFIGURATION, NOTHING CHANGES: the federated access routes only
+        # exist when a provider is configured AND enabled. Disabled, they return 404
+        # through the same path as any other route that never existed -- a dashboard
+        # that never enabled SSO has no new surface to probe.
         return path.startswith("/sso/") and self.sso_is_on()
 
     def refuse_unknown_route(self, path: str) -> bool:
-        """Devolve True e responde 404 quando a rota não existe neste servidor."""
+        """Returns True and answers 404 when the route does not exist on this server."""
         if self.route_exists(path):
             return False
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
         return True
 
     def public_address(self) -> str:
-        """A URL pública que o acesso federado declara, se houver."""
+        """The public URL the federated access declares, if any."""
         if not self.settings:
             return ""
         return sso.load(self.prefs_path(), self.sso_base_dir()).base_url
 
     def refuse_unknown_host(self) -> bool:
-        """421 para um `Host` que o painel não reconhece. Ver `fronteira.host_aceito`."""
+        """421 for a `Host` the dashboard does not recognize. See `boundary.host_accepted`."""
         header = self.headers.get("Host", "")
         if boundary.host_accepted(
             header, getattr(self.settings, "allowed_hosts", ()), self.public_address
@@ -389,9 +388,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self):
-        # Uma leitura de configuração por requisição: a conexão pode ser
-        # reaproveitada, e uma configuração salva no pedido anterior tem de
-        # valer no seguinte.
+        # One configuration read per request: the connection can be reused, and a
+        # configuration saved on the previous request has to apply on the next one.
         self._sso_config_cache = None
         self.path = legacy.current_path(self.path)
         path = urlparse(self.path).path
@@ -403,9 +401,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if self.refuse_unknown_host():
             return
 
-        # Público de propósito, e servido antes da sessão: um rastreador não tem
-        # credencial, e a única forma de ele ler a regra é ela não exigir uma. O
-        # painel não deve aparecer em índice de busca nenhum.
+        # Public on purpose, and served before the session: a crawler has no
+        # credential, and the only way for it to read the rule is for the rule not to
+        # require one. The dashboard must not appear in any search index.
         if path == "/robots.txt":
             body = b"User-agent: *\nDisallow: /\n"
             self.send_response(HTTPStatus.OK)
@@ -415,8 +413,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.write_body(body)
             return
 
-        # A página de login é pública por definição: exigir sessão para exibir o
-        # formulário que cria a sessão seria um círculo fechado.
+        # The sign-in page is public by definition: requiring a session to show the
+        # form that creates the session would be a closed circle.
         if path == "/login":
             query = parse_qs(urlparse(self.path).query)
             message = ""
@@ -425,18 +423,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.serve_login_page(message=message)
             return
 
-        # Servida ANTES do require_auth de propósito: o navegador ainda está com
-        # a senha antiga neste instante, e exigir autenticação aqui daria um 401
-        # cru exatamente depois de a troca ter dado certo.
+        # Served BEFORE require_auth on purpose: the browser still has the old password
+        # at this instant, and requiring authentication here would give a raw 401
+        # exactly after the change had worked.
         if path == "/credentials-updated":
             self.serve_credentials_updated()
             return
 
-        # A ida ao provedor de identidade e a volta dele acontecem SEM sessão --
-        # é a sessão que elas existem para criar, e quem chama a volta é o
-        # provedor, que não tem cookie nosso para apresentar. Todas passam pelo
-        # MESMO teto por endereço do formulário de login, e todas só existem
-        # quando o acesso federado está ligado (ver `rota_existe`).
+        # The trip to the identity provider and back happen WITHOUT a session -- the
+        # session is what they exist to create, and the one calling back is the
+        # provider, which has no cookie of ours to present. All of them go through the
+        # SAME per-address cap as the sign-in form, and all only exist when federated
+        # access is enabled (see `route_exists`).
         if path == "/sso/oidc/start":
             self.start_oidc()
             return
@@ -460,7 +458,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         elif path == "/api/status":
             self.serve_api_status()
         elif path == "/sso/saml/metadata":
-            # Protegida de propósito: ver serve_saml_metadata.
+            # Protected on purpose: see serve_saml_metadata.
             self.serve_saml_metadata()
         elif path == "/api/cron-status":
             self.serve_cron_status()
@@ -482,10 +480,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.handle_logout()
             return
 
-        # O ACS é disparado pelo PROVEDOR, de outra origem e ainda sem sessão:
-        # é este POST que cria a sessão. A guarda de mesma origem o recusaria
-        # sempre, e ele não depende dela -- a autenticidade vem da assinatura
-        # XML e do InResponseTo, não do cabeçalho Origin.
+        # The ACS is triggered by the PROVIDER, from another origin and still with no
+        # session: this POST is what creates the session. The same-origin guard would
+        # always refuse it, and it does not depend on that guard -- authenticity comes
+        # from the XML signature and InResponseTo, not from the Origin header.
         if request_path == "/sso/saml/acs":
             # Public only while single sign-on is on, like the other /sso/ routes.
             if self.refuse_unknown_route(request_path):
@@ -497,9 +495,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
 
         if not self.is_same_origin_request():
-            # Redireciona com aviso em vez de devolver um 403 cru: o operador
-            # precisa entender o que houve, e um 403 na tela depois de tentar
-            # trocar a senha parece um defeito do painel.
+            # Redirects with a notice instead of returning a raw 403: the operator needs to
+            # understand what happened, and a 403 on the screen after trying to change the
+            # password looks like a dashboard defect.
             self.redirect_to_dashboard(
                 "danger", translate("security.cross_origin", self.resolve_language())
             )
@@ -512,11 +510,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         route = urlparse(self.path).path
         fields = legacy.current_fields(route, fields)
-        # Ações do painel: executam e redirecionam de volta para a página
-        # renderizada (POST-Redirect-GET), sem JSON no navegador. O aviso viaja
-        # na querystring e o jQuery do `render.py` o apaga da barra de endereços
-        # assim que a página desenha -- senão o F5 traria de volta a mensagem de
-        # algo que já aconteceu.
+        # Dashboard actions: they run and redirect back to the rendered page
+        # (POST-Redirect-GET), with no JSON in the browser. The notice travels in the
+        # query string, and the jQuery from `render.py` removes it from the address bar
+        # as soon as the page draws -- otherwise F5 would bring back the message about
+        # something that already happened.
         if route.startswith("/actions/"):
             self.handle_dashboard_action(route, fields)
             return
@@ -528,19 +526,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
-    # -- respostas ----------------------------------------------------------
+    # -- responses ----------------------------------------------------------
 
     def write_body(self, body: bytes) -> None:
-        """Escreve o corpo tolerando o cliente ter fechado a conexão antes da leitura."""
+        """Writes the body, tolerating a client that closed the connection before reading."""
         try:
             self.wfile.write(body)
         except CLIENT_DISCONNECT_ERRORS:
-            # O navegador fechou antes de ler. Não é erro do servidor, e deixar
-            # subir enchia o log de traceback a cada recarga cancelada.
+            # The browser closed before reading. It is not a server error, and letting it
+            # propagate filled the log with tracebacks on every canceled reload.
             self.close_connection = True
 
     def respond_html(self, body: bytes, status: HTTPStatus = HTTPStatus.OK) -> None:
-        """Resposta HTML completa: Content-Length montado antes de qualquer escrita."""
+        """Complete HTML response: Content-Length computed before any write."""
         self.send_response(status)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -564,7 +562,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.write_body(body)
 
     def respond_json(self, body: bytes) -> None:
-        """Resposta JSON. Nunca é cacheável: o que ela carrega é estado vivo."""
+        """JSON response. Never cacheable: what it carries is live state."""
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -573,7 +571,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.write_body(body)
 
     def redirect_to_dashboard(self, tone: str, message: str) -> None:
-        """Volta para a página com uma mensagem de resultado (POST-Redirect-GET)."""
+        """Goes back to the page with a result message (POST-Redirect-GET)."""
         query = urlencode({"notice": message, "tone": tone})
         self.send_response(HTTPStatus.SEE_OTHER)
         self.send_header("Location", f"/?{query}")
@@ -581,17 +579,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def read_body(self) -> Optional[bytes]:
-        """Corpo do POST. `None` quando o tamanho declarado não serve; aí já respondeu.
+        """POST body. `None` when the declared size is unusable; then it already answered.
 
-        Três das leituras de corpo acontecem antes de qualquer credencial. Sem
-        teto, cada megabyte enviado custava o triplo em memória do processo que
-        também sincroniza; e um tamanho negativo mandava ler até o outro lado
-        fechar a conexão.
+        Three of the body reads happen before any credential. With no cap, each
+        megabyte sent cost three times as much memory in the process that also syncs;
+        and a negative size meant reading until the other side closed the connection.
         """
-        # Só dígitos ASCII: `int` aceita também "+7" e "1_0", que não são um
-        # tamanho e que outro leitor do mesmo pedido (um proxy na frente)
-        # entende de outro jeito, ou recusa. O `isascii` vem junto porque "²"
-        # passa em `isdigit` e levanta em `int`.
+        # ASCII digits only: `int` also accepts "+7" and "1_0", which are not a size
+        # and which another reader of the same request (a proxy in front) understands
+        # differently, or refuses. `isascii` comes along because "²" passes `isdigit`
+        # and raises in `int`.
         declared_length = str(self.headers.get("Content-Length") or "0").strip()
         size = int(declared_length) if declared_length.isascii() and declared_length.isdigit() else -1
         if size < 0:
@@ -599,14 +596,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.BAD_REQUEST, "Bad Content-Length")
             return None
         if size > self.BODY_LIMIT:
-            # Recusado sem ler: o corpo fica no soquete, e a conexão é fechada.
+            # Refused without reading: the body stays in the socket, and the connection is closed.
             self.close_connection = True
             self.send_error(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "Body too large")
             return None
         return self.rfile.read(size) if size else b""
 
     def send_429(self, retry_after_seconds: int) -> None:
-        """Pedidos demais: 429 com Retry-After, que é o que um cliente correto lê."""
+        """Too many requests: 429 with Retry-After, which is what a correct client reads."""
         lang = self.resolve_language()
         body = render_notice_page(
             translate("auth.too_many", lang),
@@ -621,7 +618,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.write_body(body)
 
     def serve_credentials_updated(self) -> None:
-        """Confirma a troca de senha sem exigir a credencial que acabou de mudar."""
+        """Confirms the password change without requiring the credential that just changed."""
         lang = self.resolve_language()
         self.respond_html(
             render_notice_page(
@@ -632,16 +629,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def serve_cron_status(self) -> None:
-        """Estado do agendador. O histórico só traz contagens e ações, nunca credencial."""
+        """Scheduler state. The history only carries counts and actions, never a credential."""
         cron = self.cron_scheduler.get_status() if self.cron_scheduler else {"active": False}
         self.respond_json(json.dumps(cron, ensure_ascii=False, indent=2).encode("utf-8"))
 
     def serve_healthz(self) -> None:
-        """Health check do Docker: barato, sem cache do navegador e sem exceção no log.
+        """Docker health check: cheap, no browser cache and no exception in the log.
 
-        A sondagem ao gateway passa por probe_gateway, que memoriza o resultado;
-        sem isso cada probe pagava até 3s de HTTP de saída e estourava o timeout
-        do healthcheck, que fechava o socket e gerava BrokenPipeError.
+        The gateway probe goes through probe_gateway, which memoizes the result;
+        without that every probe paid up to 3s of outbound HTTP and blew the
+        healthcheck timeout, which closed the socket and generated BrokenPipeError.
         """
         gateway_ok = self.probe_gateway()
 
@@ -657,17 +654,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.write_body(body)
 
-    # -- entrada ------------------------------------------------------------
+    # -- sign-in ------------------------------------------------------------
 
 
     def serve_favicon(self) -> None:
-        """204: o ícone da aba vem do data URI embutido, não de um arquivo.
+        """204: the tab icon comes from the embedded data URI, not from a file.
 
-        Servir o SVG por aqui o deixaria atrás da autenticação, e a aba ficaria
-        sem ícone até o operador entrar -- foi por isso que ele virou data URI.
-        Mas devolver 404 faria o navegador registrar um erro em toda visita, já
-        que ele pede `/favicon.ico` por conta própria. 204 encerra a conversa
-        sem corpo e sem erro.
+        Serving the SVG from here would put it behind authentication, and the tab would
+        have no icon until the operator signed in -- that is why it became a data URI.
+        But returning 404 would make the browser log an error on every visit, since it
+        requests `/favicon.ico` on its own. 204 ends the conversation with no body and
+        no error.
         """
         self.send_response(HTTPStatus.NO_CONTENT)
         for name, value in self.SECURITY_HEADERS:
@@ -679,15 +676,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
     def login_page(
         self, lang: str, error: str = "", with_challenge: bool = True, message: str = ""
     ) -> bytes:
-        """Monta o formulário de entrada com o desafio que o endereço merece.
+        """Builds the sign-in form with the challenge the address deserves.
 
         The page always shows the challenge. The server requires an answer after a few
         failures, and checks it whenever one is sent.
 
-        `com_desafio=False` é a recusa do acesso federado, e o motivo é o
-        oposto: lá a página tem de sair IDÊNTICA para toda falha, e um desafio
-        sorteado a cada recusa mudaria o corpo -- que é exatamente o sinal que
-        conta ao atacante em que ponto do fluxo ele parou.
+        `with_challenge=False` is the federated access refusal, for the opposite
+        reason: there the page has to come out IDENTICAL for every failure, and a new
+        random challenge on each refusal would change the body -- which is exactly the
+        signal that tells the attacker at which point of the flow they stopped.
         """
         challenge = protection.new_challenge() if with_challenge else ""
         cfg = sso.load(self.prefs_path(), self.sso_base_dir())
@@ -709,15 +706,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def serve_login_page(self, error: str = "", message: str = "") -> None:
-        """Formulário de entrada: a porta do navegador para o painel."""
+        """Sign-in form: the browser's door into the dashboard."""
         self.respond_html(self.login_page(self.resolve_language(), error, message=message))
 
     def is_secure_connection(self) -> bool:
-        """Determina se a requisição veio por canal seguro (HTTPS).
+        """Determines whether the request came over a secure channel (HTTPS).
 
-        Detecta via proxy reverso (cabeçalhos X-Forwarded-Proto, X-Forwarded-Scheme,
-        X-Forwarded-Ssl, Front-End-Https) ou quando o SSO foi configurado com uma
-        base_url https:// e o pedido veio endereçado ao host dela.
+        Detects it through a reverse proxy (headers X-Forwarded-Proto,
+        X-Forwarded-Scheme, X-Forwarded-Ssl, Front-End-Https) or when SSO was
+        configured with an https:// base_url and the request came addressed to its host.
         """
         proto = (self.headers.get("X-Forwarded-Proto") or "").lower().strip()
         if proto == "https":
@@ -734,12 +731,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             base = cfg.get("base_url") if isinstance(cfg, dict) else getattr(cfg, "base_url", "")
             base = str(base or "").strip()
             if self.sso_is_on() and base.lower().startswith("https://"):
-                # Só para o pedido endereçado ao nome público. Quem entra pela
-                # porta publicada em HTTP puro (o caminho de volta quando o
-                # provedor de identidade está fora) receberia um cookie que o
-                # navegador não devolve, e ficaria sem sessão.
-                # Nome E porta: essa porta costuma ser alcançada pelo mesmo
-                # nome do endereço público, só com outro número depois dele.
+                # Only for a request addressed to the public name. Whoever gets in through the
+                # port published in plain HTTP (the way back when the identity provider is
+                # down) would receive a cookie that the browser does not send back, and would
+                # be left without a session.
+                # Name AND port: that port is usually reached by the same name as the public
+                # address, just with another number after it.
                 public_url = urlparse(base)
                 request = urlparse("//" + str(self.headers.get("Host") or ""))
                 same_name = bool(public_url.hostname) and request.hostname == public_url.hostname
@@ -749,9 +746,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def handle_login(self) -> None:
-        """Valida a credencial do formulário e emite o cookie de sessão."""
-        # Antes de contar: uma página de outro site, no navegador do operador,
-        # gastava a janela dele e o deixava de fora.
+        """Validates the form credential and issues the session cookie."""
+        # Before counting: a page from another site, in the operator's browser, used up
+        # their window and locked them out.
         if not boundary.same_origin(self.headers, browser=True):
             lang = self.resolve_language()
             self.respond_html(
@@ -761,7 +758,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         address = self.client_ip()
 
-        # Teto por janela: o que para o script que tenta mil senhas por minuto.
+        # Cap per window: what stops the script that tries a thousand passwords a minute.
         if not self.charge_attempt(address):
             return
 
@@ -777,7 +774,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.serve_login_page(translate("auth.password_disabled", self.resolve_language()))
             return
 
-        # Desafio captcha para evitar bots automatizados.
+        # Captcha challenge to keep automated bots out.
         challenge = (fields.get("challenge") or [""])[0]
         answer = (fields.get("answer") or [""])[0]
         if challenge or protection.needs_challenge(address):
@@ -789,22 +786,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self.serve_login_page(translate("auth.challenge_failed", self.resolve_language()))
                 return
 
-        # A espera cresce a cada falha seguida. É do lado do servidor: não há
-        # nada no cliente para desligar.
+        # The delay grows on each consecutive failure. It is server side: there is
+        # nothing in the client to turn off.
         delay = protection.failure_delay(address)
         if delay:
             time.sleep(delay)
 
-        # Um login iniciado com a senha anterior não pode emitir um
-        # cookie assinado com o segredo posterior à troca.
+        # A sign-in started with the previous password must not issue a cookie signed
+        # with the secret from after the change.
         with session.CREDENTIALS_LOCK:
             credential_is_valid = self.settings and self.settings.verify_credentials(user, password)
             cookie = session.issue_session(
                 user, recovery=self.settings.is_recovery_credential(user, password)
             ) if credential_is_valid else None
         if cookie is None:
-            # Mensagem única para usuário errado e senha errada: distinguir os
-            # dois conta a quem tenta qual metade já acertou.
+            # A single message for wrong user and wrong password: telling them apart tells
+            # whoever is trying which half they already got right.
             protection.record_failure(address)
             get_logger().warning("[LOGIN] credencial recusada no formulário, de %s", address)
             self.serve_login_page(translate("auth.login_failed", self.resolve_language()))
@@ -822,7 +819,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def charge_attempt(self, address: str) -> bool:
-        """Conta uma tentativa no teto do formulário. False quando já respondeu 429."""
+        """Counts one attempt against the form cap. False when it already answered 429."""
         allowed, retry_after = protection.register_attempt(address)
         if allowed:
             return True
@@ -832,7 +829,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def handle_logout(self) -> None:
-        """Encerra a sessão no servidor e apaga o cookie. O Basic Auth não tem equivalente."""
+        """Ends the session on the server and erases the cookie. Basic Auth has no equivalent."""
         if not boundary.sign_out_allowed(self.command, self.headers):
             self.send_error(HTTPStatus.FORBIDDEN, "Sign-out refused: use the panel's button")
             return
@@ -848,14 +845,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    # -- acesso federado ----------------------------------------------------
+    # -- federated access ---------------------------------------------------
     #
-    # As rotas públicas a mais, e todas passam pelo MESMO teto por endereço do
-    # formulário de login: a ida ao provedor e a volta dele acontecem sem
-    # sessão -- é a sessão que elas existem para criar.
+    # The extra public routes, and all go through the SAME per-address cap as the
+    # sign-in form: the trip to the provider and back happen without a session --
+    # the session is what they exist to create.
 
     def sso_throttle(self) -> bool:
-        """Aplica o teto por endereço. Devolve True quando já respondeu 429."""
+        """Applies the per-address cap. Returns True when it already answered 429."""
         return not self.charge_attempt(protection.sso_key(self.client_ip()))
 
     def refused_as_embed(self) -> bool:
@@ -866,23 +863,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return True
 
     def record_sso_failure(self, reason: Any) -> None:
-        """O motivo vai para o log interno; a tela recebe a mensagem genérica.
+        """The reason goes to the internal log; the screen gets the generic message.
 
-        Nada do que passa por aqui carrega credencial: nem o `code`, nem os
-        tokens, nem o segredo do cliente. O que se registra é o passo que falhou.
+        Nothing that passes through here carries a credential: neither the `code`, nor
+        the tokens, nor the client secret. What is recorded is the step that failed.
         """
         get_logger().warning("[SSO] fluxo recusado: %s", reason)
 
     def refuse_sso(self) -> None:
-        """Mensagem ÚNICA para toda falha do fluxo federado.
+        """A SINGLE message for every failure of the federated flow.
 
-        Distinguir "state trocado" de "e-mail fora da lista" conta ao atacante
-        em que ponto do fluxo ele parou. O formulário local vem junto: quem tem
-        senha entra mesmo com o provedor recusando.
+        Telling "state swapped" from "email not on the list" tells the attacker at
+        which point of the flow they stopped. The local form comes along: whoever has a
+        password gets in even with the provider refusing.
 
-        O cookie de estado é de uso único: recusada a volta, ele sai junto, para
-        que uma segunda tentativa com o mesmo `state` não encontre nada com que
-        comparar.
+        The state cookie is single-use: once the return is refused, it goes too, so
+        that a second attempt with the same `state` finds nothing to compare with.
         """
         lang = self.resolve_language()
         body = self.login_page(lang, translate("sso.failed", lang), with_challenge=False)
@@ -896,19 +892,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.write_body(body)
 
     def land_federated_session(self, email: str) -> None:
-        """Emite o MESMO cookie assinado do formulário e aterrissa em "/".
+        """Issues the SAME signed cookie as the form and lands on "/".
 
-        NÃO é um 302: no Chrome, uma cadeia de redirecionamento iniciada em
-        outro site não carrega o cookie `SameSite=Strict` no salto seguinte, e o
-        operador cairia em `/login` com uma sessão válida no bolso.
+        It is NOT a 302: in Chrome, a redirect chain started on another site does not
+        carry the `SameSite=Strict` cookie on the next hop, and the operator would land
+        on `/login` with a valid session in their pocket.
 
-        O destino é SEMPRE "/". Nenhum parâmetro de retorno vira destino, aqui
-        ou em qualquer lugar: isso seria redirecionamento aberto autenticado.
+        The destination is ALWAYS "/". No return parameter becomes a destination, here
+        or anywhere: that would be an authenticated open redirect.
         """
         lang = self.resolve_language()
         body = self.landing_page(lang)
-        # O prefixo "sso:" distingue no rodapé e no log quem entrou pela porta
-        # federada, sem inventar uma segunda forma de sessão: o cookie é o mesmo.
+        # The "sso:" prefix marks in the footer and the log who came in through the
+        # federated door, without inventing a second form of session: it is the same cookie.
         get_logger().info("[SSO] sessão emitida para uma identidade federada")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -920,37 +916,37 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 session.issue_session(sso.FEDERATED_SESSION_PREFIX + email), secure=secure
             ),
         )
-        # O cookie de ida já cumpriu o papel: uso único.
+        # The outbound cookie has done its job: single use.
         self.send_header("Set-Cookie", session.clear_state_cookie_header(secure=secure))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.write_body(body)
 
     def check_local_password(self, password: str) -> bool:
-        """Confere a senha do PAINEL, nunca a identidade federada da sessão.
+        """Checks the DASHBOARD password, never the federated identity of the session.
 
-        Quem entrou pelo provedor de identidade não tem senha local -- e é
-        exatamente por isso que ela é exigida ao salvar a configuração: é o que
-        um cookie sequestrado não entrega. A credencial de recuperação entra
-        sempre, com provedor vivo ou morto: é ela que salva quem precisa
-        DESLIGAR o acesso federado e não lembra a senha do painel.
+        Whoever came in through the identity provider has no local password -- and that
+        is exactly why it is required to save the configuration: it is what a hijacked
+        cookie does not deliver. The recovery credential always works, with the
+        provider up or down: it is what saves whoever needs to DISABLE federated access
+        and does not remember the dashboard password.
         """
         if not self.settings or not password:
             return False
         user = self.authenticated_user
         if not user or user.startswith(sso.FEDERATED_SESSION_PREFIX):
-            # A sessão federada não tem conta local: vale a do painel, e não o
-            # e-mail de quem entrou.
+            # The federated session has no local account: the dashboard's one applies, not
+            # the email of whoever came in.
             user = self.settings.get_local_user()
         if self.settings.verify_credentials(user, password):
             return True
         return self.settings.verify_credentials("admin", password)
 
     def sso_config(self) -> "sso.SSOConfig":
-        """Configuração do acesso federado, lida uma vez por requisição.
+        """Federated access configuration, read once per request.
 
-        A leitura é barata mas não é de graça -- são onze chaves no SQLite -- e
-        o mesmo pedido a consulta na autenticação, na tela e no despacho.
+        The read is cheap but not free -- it is eleven keys in SQLite -- and the same
+        request consults it in authentication, on the screen and in dispatch.
         """
         stored = getattr(self, "_sso_config_cache", None)
         if stored is None:
@@ -964,14 +960,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return stored
 
     def sso_is_on(self) -> bool:
-        """Há provedor configurado E completo? É o que decide se as rotas existem."""
+        """Is a provider configured AND complete? This decides whether the routes exist."""
         return self.sso_config().is_on()
 
     def sso_base_dir(self) -> str:
-        """Diretório do segredo do cliente: o mesmo das credenciais locais.
+        """Directory of the client secret: the same as the local credentials.
 
-        Nunca $HOME por atalho -- o segredo tem de cair no volume de dados, ou
-        ele some quando o container é recriado e o SSO se desliga sozinho.
+        Never $HOME as a shortcut -- the secret has to land in the data volume, or it
+        disappears when the container is recreated and SSO turns itself off.
         """
         if not self.settings:
             return ""
@@ -980,7 +976,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return os.path.dirname(self.settings.get_auth_file_path())
 
     def landing_page(self, lang: str) -> bytes:
-        """A tela intermediária que carrega o cookie recém-emitido."""
+        """The intermediate screen that carries the freshly issued cookie."""
         return render_notice_page(
             translate("sso.entering", lang),
             translate("sso.entering_body", lang),
@@ -988,7 +984,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def start_oidc(self) -> None:
-        """Ida ao provedor, com PKCE S256 e o estado num cookie assinado."""
+        """Trip to the provider, with PKCE S256 and the state in a signed cookie."""
         if self.refused_as_embed() or self.sso_throttle():
             return
         config = self.sso_config()
@@ -1002,8 +998,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             document = sso.discover(cfg_obj.issuer)
         except sso.SSOFailure as error:
-            # Descoberta quebrada não trava o login local: a tela volta com o
-            # formulário de sempre.
+            # Broken discovery does not block local sign-in: the screen comes back with the
+            # usual form.
             self.record_sso_failure(error)
             self.refuse_sso()
             return
@@ -1029,7 +1025,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def receive_oidc(self) -> None:
-        """Volta do provedor. Valida TUDO antes de emitir sessão."""
+        """Return from the provider. Validates EVERYTHING before issuing a session."""
         if self.refused_as_embed() or self.sso_throttle():
             return
         config = self.sso_config()
@@ -1048,7 +1044,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             if not stored:
                 raise sso.SSOFailure("volta sem cookie de estado íntegro")
-            # Uso único, e consumido ANTES de qualquer outra conferência.
+            # Single use, and consumed BEFORE any other check.
             if sso.state_already_used(stored["state"]):
                 raise sso.SSOFailure("estado já gasto: volta repetida")
             if not sso.same_text((query.get("state") or [""])[0], stored["state"]):
@@ -1077,7 +1073,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.land_federated_session(email)
 
     def start_saml(self) -> None:
-        """AuthnRequest por HTTP-Redirect binding, com o ID guardado no servidor."""
+        """AuthnRequest over the HTTP-Redirect binding, with the ID kept on the server."""
         if self.refused_as_embed() or self.sso_throttle():
             return
         config = self.sso_config()
@@ -1089,8 +1085,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.refuse_sso()
             return
         identifier = sso.new_request_id()
-        # No SERVIDOR, e não em cookie: o ACS é um POST vindo de outro site, e
-        # `SameSite=Lax` não viaja em POST cross-site.
+        # On the SERVER, not in a cookie: the ACS is a POST coming from another site,
+        # and `SameSite=Lax` does not travel on a cross-site POST.
         sso.register_pending(identifier)
         self.send_response(HTTPStatus.FOUND)
         self.send_header(
@@ -1103,11 +1099,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def receive_saml(self) -> None:
-        """ACS: recebe a asserção do provedor e valida antes de emitir sessão.
+        """ACS: receives the provider assertion and validates it before issuing a session.
 
-        Não passa pela guarda de mesma origem, e não precisa: por definição este
-        POST vem de outro site, e a autenticidade vem da assinatura XML e do
-        `InResponseTo`, não do cabeçalho Origin.
+        It does not go through the same-origin guard, and does not need to: by
+        definition this POST comes from another site, and authenticity comes from the
+        XML signature and `InResponseTo`, not from the Origin header.
         """
         if self.refused_as_embed() or self.sso_throttle():
             return
@@ -1120,8 +1116,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.refuse_sso()
             return
 
-        # O corpo é lido AQUI, dentro do handler -- nunca no despacho, que roda
-        # antes de qualquer decisão sobre quem está do outro lado.
+        # The body is read HERE, inside the handler -- never in dispatch, which runs
+        # before any decision about who is on the other side.
         body = self.read_body()
         if body is None:
             return
@@ -1146,10 +1142,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.land_federated_session(email)
 
     def serve_saml_metadata(self) -> None:
-        """Descrição do serviço, servida SÓ com sessão.
+        """Service description, served ONLY with a session.
 
-        Não aumenta a lista de rotas públicas: o operador baixa o arquivo
-        autenticado e o entrega ao provedor, e não há pressa nenhuma nisso.
+        It does not grow the list of public routes: the operator downloads the file
+        while authenticated and hands it to the provider, and there is no hurry at all
+        in that.
         """
         config = self.sso_config()
         if not config:
@@ -1173,13 +1170,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.write_body(body)
 
     def handle_sso_settings(self, fields: Dict[str, List[str]]) -> None:
-        """Grava a configuração do acesso federado. Exige a senha local atual.
+        """Writes the federated access configuration. Requires the current local password.
 
-        Três trancas, e as três são necessárias: sessão (do `do_POST`), guarda
-        de mesma origem (idem) e a SENHA LOCAL ATUAL, pedida aqui. A terceira
-        existe porque quem sequestra uma sessão de oito horas poderia apontar o
-        painel para um provedor hostil e se pôr na lista de autorizados --
-        persistência permanente ganha com um cookie roubado.
+        Three locks, and all three are needed: session (from `do_POST`), same-origin
+        guard (likewise) and the CURRENT LOCAL PASSWORD, asked here. The third exists
+        because whoever hijacks an eight-hour session could point the dashboard at a
+        hostile provider and put themselves on the allowed list -- permanent
+        persistence gained with a stolen cookie.
         """
         lang = self.resolve_language()
         if not self.charge_attempt(self.client_ip()):
@@ -1336,14 +1333,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             json.dumps(legacy.connection_result(ok, msg), ensure_ascii=False).encode("utf-8")
         )
 
-    # -- preferências -------------------------------------------------------
+    # -- preferences --------------------------------------------------------
 
     def prefs_path(self) -> str:
-        """Banco de preferências próprio do sincronizador, nunca o do gateway."""
+        """The synchronizer's own preferences database, never the gateway's."""
         return self.settings.get_prefs_path() if self.settings else ""
 
     def resolve_language(self) -> str:
-        """Idioma em vigor: query param, cookie do navegador, SQLite, ou padrão (inglês)."""
+        """Language in force: query param, browser cookie, SQLite, or default (English)."""
         query = parse_qs(urlparse(self.path).query)
         if "lang" in query and query["lang"]:
             lang = normalize_language(query["lang"][0])
@@ -1362,25 +1359,25 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
         return DEFAULT_LANGUAGE
 
-    # -- ações --------------------------------------------------------------
+    # -- actions ------------------------------------------------------------
 
     def invalidate_caches(self) -> None:
-        """Descarta o que foi memorizado para que a próxima renderização releia tudo.
+        """Discards what was memoized so the next rendering rereads everything.
 
-        Sem isto, o resultado da sondagem ao gateway continuaria valendo por até
-        GATEWAY_PROBE_TTL_SECONDS e o painel exibiria um estado anterior à ação
-        que o operador acabou de disparar.
+        Without this, the gateway probe result would stay valid for up to
+        GATEWAY_PROBE_TTL_SECONDS and the dashboard would show a state from before the
+        action the operator just triggered.
         """
         with _gateway_probe_lock:
             _gateway_probe_cache.clear()
 
     def handle_dashboard_action(self, route: str, fields: Dict[str, List[str]]) -> None:
-        """Executa uma ação do painel e devolve o operador à página renderizada."""
+        """Runs a dashboard action and returns the operator to the rendered page."""
         if route == "/actions/refresh":
-            # Só recarrega a tela: zera o que foi memorizado e volta para a
-            # página, que é montada de novo no servidor. Quem roda um ciclo é
-            # "Sync now", que aponta para /acoes/cron -- dois botões vizinhos
-            # parecendo fazer a mesma coisa faziam o operador escolher no escuro.
+            # Only reloads the screen: clears what was memoized and goes back to the page,
+            # which is built again on the server. What runs a cycle is "Sync now", which
+            # points to /actions/cron -- two neighboring buttons that seemed to do the same
+            # thing made the operator choose in the dark.
             self.invalidate_caches()
             self.redirect_to_dashboard(
                 "info", translate("action.refreshed", self.resolve_language())
@@ -1399,7 +1396,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
     def handle_language(self, fields: Dict[str, List[str]]) -> None:
-        """Grava o idioma escolhido, emite cookie e volta para a página anterior ou raiz."""
+        """Stores the chosen language, issues the cookie, returns to the previous page or root."""
         chosen = normalize_language((fields.get("lang", [""])[0] or "").strip())
         if self.settings:
             set_preference(self.prefs_path(), "language", chosen)
@@ -1408,9 +1405,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if referer:
             try:
                 parsed = urlparse(referer)
-                # Só um caminho deste painel serve de destino. "//host/x" e
-                # "/\host/x" o navegador lê como outro site, e um caminho sem
-                # barra na frente nem é um caminho daqui.
+                # Only a path of this dashboard works as a destination. The browser reads
+                # "//host/x" and "/\host/x" as another site, and a path with no leading slash
+                # is not even a path of ours.
                 if parsed.path.startswith("/") and parsed.path[1:2] not in ("/", "\\"):
                     target = parsed.path
                     if parsed.query:
@@ -1433,12 +1430,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def handle_cron_action(self) -> None:
-        """Dispara o agendador agora, registrando a execução no histórico dele.
+        """Triggers the scheduler now, recording the run in its history.
 
-        É a ÚNICA rota que roda um ciclo sob demanda. Havia também
-        `/acoes/sincronizar`, que fazia exatamente o mesmo trabalho por fora do
-        agendador: dois botões para a mesma ação, e o ciclo disparado pelo
-        primeiro não aparecia no histórico que a tela mostra.
+        It is the ONLY route that runs a cycle on demand. A second route that did the
+        same work outside the scheduler meant two buttons for one action, and the cycle
+        triggered by the first did not show up in the history the screen displays.
         """
         lang = self.resolve_language()
         if not self.cron_scheduler:
@@ -1449,8 +1445,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         except Exception as error:
             self.redirect_to_dashboard("danger", translate("cron.failed", lang, error=error))
             return
-        # O ciclo mexe no estado do gateway: o que ficou memorizado antes dele
-        # deixaria a tela mostrando o mundo anterior ao clique.
+        # The cycle changes the gateway state: what was memoized before it would leave
+        # the screen showing the world from before the click.
         self.invalidate_caches()
         # A cycle that failed inspected nothing worth counting: say why.
         if not entry.get("success", True) and entry.get("error"):
@@ -1464,15 +1460,15 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 lang,
                 duration=entry.get("durationMs", 0),
                 inspected=entry.get("totalInspected", 0),
-                # O nome do campo ainda muda entre os irmãos -- `findingsCount`
-                # de um lado, `refreshedCount` do outro. Unificá-lo é trabalho
-                # do `cron.py`, não daqui.
+                # The field name still differs between the siblings -- `findingsCount` on one
+                # side, `refreshedCount` on the other. Unifying it is a job for `cron.py`, not
+                # for this place.
                 findings=entry.get("findingsCount", entry.get("refreshedCount", 0)),
             ),
         )
 
     def handle_gateway_test(self) -> None:
-        """Sonda o gateway agora, sem esperar o que estava memorizado expirar."""
+        """Probes the gateway now, without waiting for the memoized result to expire."""
         lang = self.resolve_language()
         self.invalidate_caches()
         online = self.probe_gateway()
@@ -1483,8 +1479,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         )
 
     def save_credentials(self, user: str, password: str) -> bool:
-        # Um nome que a sessão leria como de single sign-on (`sso:<e-mail>`)
-        # seria conferido contra a allowlist e recusado a cada pedido.
+        # A name the session would read as a single sign-on one (`sso:<email>`) would
+        # be checked against the allowlist and refused on every request.
         if not sso.federated_session_still_valid(user, None):
             return False
         with session.CREDENTIALS_LOCK:
@@ -1494,16 +1490,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return True
 
     def requires_current_password(self) -> bool:
-        """Trocar a senha pede a atual a toda sessão, menos à de recuperação.
+        """Changing the password asks for the current one in every session but recovery.
 
-        A credencial de recuperação é o "esqueci a senha": não há e-mail, e quem a
-        tem já provou o que a senha atual provaria. Quem veio por Basic mandou a
-        senha neste mesmo pedido.
+        The recovery credential is the "forgot my password": there is no email, and
+        whoever has it already proved what the current password would prove. Whoever
+        came in through Basic sent the password in this same request.
         """
         return self.current_session is not None and not self.current_session.recovery
 
     def current_password_matches(self, current_password: str, refusal: Callable[[], None]) -> bool:
-        """True quando a troca pode seguir; senão já respondeu (429 ou `recusa`)."""
+        """True when the change can proceed; else it already answered (429 or `refusal`)."""
         if not self.requires_current_password():
             return True
         address = self.client_ip()
@@ -1518,13 +1514,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return False
 
     def handle_credentials(self, fields: Dict[str, List[str]]) -> None:
-        """Troca usuário e senha do painel, com a política de força inteira."""
+        """Changes the dashboard user and password, with the full strength policy."""
         lang = self.resolve_language()
         user = (fields.get("user", [""])[0] or "").strip()
         password = (fields.get("password", [""])[0] or "").strip()
 
-        # Todas as regras violadas de uma vez: uma por tentativa faria o
-        # operador descobrir a política aos poucos.
+        # All broken rules at once: one per attempt would make the operator discover
+        # the policy bit by bit.
         problems = self.settings.check_password_strength(password) if self.settings else []
         if problems:
             self.redirect_to_dashboard(
@@ -1532,8 +1528,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             return
         if self.settings and getattr(self.settings, "dashboard_auth_from_env", False):
-            # O mesmo texto do modal, sem a marcação: o aviso é escapado antes
-            # de ir para a tela, e as etiquetas <code> apareceriam cruas ali.
+            # The same text as the modal, without the markup: the notice is escaped before
+            # going to the screen, and the <code> tags would show up raw there.
             self.redirect_to_dashboard("warning", strip_markup(translate("auth.env_managed", lang)))
             return
         if not self.current_password_matches(
@@ -1552,13 +1548,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
     # -- gateway ------------------------------------------------------------
 
     def probe_gateway(self) -> bool:
-        """Sonda o gateway com cache: o resultado vale por GATEWAY_PROBE_TTL_SECONDS.
+        """Probes the gateway with a cache: the result lasts GATEWAY_PROBE_TTL_SECONDS.
 
-        Quem faz a pergunta é o `gateway.py`, que sabe o endereço e o que conta
-        como "respondeu" NESTE gateway. Aqui fica só o cache -- e ele é comum
-        aos três, porque o /healthz é chamado a cada 15s pelo Docker e sem cache
-        cada chamada pagaria uma requisição de saída de até 3s, estourando o
-        timeout do probe.
+        The one asking the question is `gateway.py`, which knows the address and what
+        counts as "responded" in THIS gateway. Only the cache stays here -- and it is
+        common to all three, because /healthz is called every 15s by Docker and without
+        a cache each call would pay for an outbound request of up to 3s, blowing the
+        probe timeout.
         """
         target = self.gateway_url()
         if not target:
@@ -1579,30 +1575,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return responded
 
     def gateway_url(self) -> str:
-        """Endereço do gateway que este painel acompanha."""
+        """Address of the gateway this dashboard watches."""
         target = getattr(self.engine.client, "base_url", "") if self.engine else ""
         return target or (self.settings.litellm_url if self.settings else "")
 
     def check_gateway_reachable(self, target: str) -> bool:
-        """Pergunta ao `gateway.py` se o gateway respondeu. A regra é dele."""
+        """Asks `gateway.py` whether the gateway responded. The rule is its own."""
         try:
             return bool(self.engine and self.engine.client.health())
         except Exception:
             return False
 
     def db_counts(self) -> Dict[str, int]:
-        """Este irmão não tem banco próprio: o estado vive no gateway."""
+        """This sibling has no database of its own: the state lives in the gateway."""
         return {}
 
-    # -- renderização -------------------------------------------------------
+    # -- rendering ----------------------------------------------------------
 
     @classmethod
     def execute_cycle(cls) -> Dict[str, Any]:
-        """Roda um ciclo, guarda o resultado e descarta a sondagem memorizada.
+        """Runs a cycle, stores the result and discards the memoized probe.
 
-        É esta função, e não `engine.sync_all`, que o agendador recebe: a tela lê
-        esta memória. A sondagem guardada antes do ciclo pode desmentir o que ele
-        acabou de ler, e o `/healthz` seguia em 200 por 30 s com a chave recusada.
+        The scheduler receives this function, not `engine.sync_all`: the screen reads
+        this memory. A probe stored before the cycle can contradict it, and
+        `/healthz` stayed at 200 for 30 s with the key refused.
         """
         with cls._lock:
             cls.last_cycle = cls.engine.sync_all() if cls.engine else {}
@@ -1614,7 +1610,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         return DashboardHandler.execute_cycle()
 
     def collect_dashboard_state(self) -> Dict[str, Any]:
-        """Lê tudo o que a página precisa. Roda no servidor: a master key nunca sai daqui."""
+        """Reads all the page needs. Runs server-side: the master key never leaves here."""
         state = DashboardHandler.last_cycle or self.run_cycle()
 
         keys: List[Any] = []
@@ -1632,14 +1628,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             try:
                 models = [RegisteredModelRecord(m) for m in self.engine.client.list_models()]
             except Exception:
-                # Lista vazia sem motivo fazia a tela dizer que o gateway
-                # respondeu -- justamente quando ele nao respondeu.
+                # An empty list with no reason made the screen say the gateway had responded
+                # -- exactly when it had not.
                 models = []
                 catalog_state = "unreachable"
-            # O apelido do time NÃO vem no /key/list (o campo existe na
-            # serialização e chega sempre nulo). A única fonte é o /team/list,
-            # e é por isso que esta leitura existe: sem ela a tabela mostraria
-            # o UUID cru ao lado de um achado de limite que cita o apelido.
+            # The team alias does NOT come in /key/list (the field exists in the
+            # serialization and always arrives null). The only source is /team/list, and
+            # that is why this read exists: without it the table would show the raw UUID
+            # next to a limit finding that quotes the alias.
             try:
                 team_aliases = {
                     str(t["team_id"]): str(t.get("team_alias") or t["team_id"])
@@ -1648,13 +1644,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 }
                 live["teams"] = len(team_aliases)
             except Exception:
-                # Rota indisponível não pode derrubar a página: sem o mapa a
-                # célula volta ao UUID, que é o comportamento de antes.
+                # An unavailable route must not take the page down: without the map the cell
+                # falls back to the UUID, which is the previous behavior.
                 team_aliases = {}
-            # Combos de resiliência = fallbacks do roteador. Gateway antigo não
-            # tem `/router/settings`, e o cliente já devolve vazio nesse caso;
-            # o `except` cobre o resto (cliente sem o método, rede caindo no
-            # meio) para que o cartão fique vazio em vez de sumir.
+            # Resilience combos = the router fallbacks. An old gateway does not have
+            # `/router/settings`, and the client already returns empty in that case; the
+            # `except` covers the rest (a client without the method, the network dropping
+            # halfway) so that the card stays empty instead of disappearing.
             try:
                 combos = fallback_combos(self.engine.client.router_settings())
                 live["combos"] = len(combos)
@@ -1662,8 +1658,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 combos = []
 
         details = state.get("details") or []
-        # O estado do modelo só existe quando a validação viva está ligada; a
-        # tabela mostra travessão onde não houve veredito, em vez de inventar um.
+        # The model state only exists when live validation is on; the table shows a
+        # dash where there was no verdict, instead of making one up.
         model_states = {
             d.get("model_id") or d.get("name"): d.get("status")
             for d in details
@@ -1674,8 +1670,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
         measured = _gateway_probe_measures.get(self.gateway_url(), {})
 
         return {
-            # As conexões não têm rota própria no gateway: elas SÃO os destinos
-            # declarados pelos modelos, agrupados por (provedor, api_base).
+            # Connections have no route of their own in the gateway: they ARE the
+            # destinations declared by the models, grouped by (provider, api_base).
             "connections": group_connections(models),
             "combos": combos,
             "keys": keys,
@@ -1696,7 +1692,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         }
 
     def serve_dashboard(self, query: Dict[str, List[str]]) -> None:
-        """Renderiza a página inteira no servidor, com os dados já embutidos."""
+        """Renders the whole page on the server, with the data already embedded."""
         state = localized(self.collect_dashboard_state(), self.resolve_language())
 
         flash = None
@@ -1737,16 +1733,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
-        # A página carrega dados vivos: nunca pode vir do cache do navegador.
+        # The page carries live data: it must never come from the browser cache.
         self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
         self.write_body(content)
 
     def serve_api_status(self) -> None:
-        """Projeção explícita: só os campos que o painel realmente consome.
+        """Explicit projection: only the fields the dashboard really consumes.
 
-        Nenhum token, nenhuma chave de provedor -- só contagens.
+        No token, no provider key -- only counts.
         """
         state = DashboardHandler.last_cycle or {}
         payload = {
@@ -1763,11 +1759,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 
 def start_web(settings: Settings, engine: Any) -> QuietThreadingHTTPServer:
-    """Sobe o painel numa thread própria e devolve o servidor.
+    """Starts the dashboard on its own thread and returns the server.
 
-    O agendador é criado sempre, mesmo com `CRON_ENABLED=0`: só assim o botão
-    "Sync now" continua funcionando e o histórico existe para ser lido. O que a
-    flag controla é o laço automático, não a existência do agendador.
+    The scheduler is always created, even with `CRON_ENABLED=0`: only then does the
+    "Sync now" button keep working and the history exist to be read. What the flag
+    controls is the automatic loop, not the existence of the scheduler.
     """
     DashboardHandler.settings = settings
     DashboardHandler.engine = engine
@@ -1780,19 +1776,19 @@ def start_web(settings: Settings, engine: Any) -> QuietThreadingHTTPServer:
     DashboardHandler.cron_scheduler = scheduler
 
     server = QuietThreadingHTTPServer((settings.web_host, settings.web_port), DashboardHandler)
-    # Pendurado no servidor para que quem o desligar (CLI, teste) também consiga
-    # parar o agendador: são o mesmo ciclo de vida.
+    # Attached to the server so that whoever shuts it down (CLI, test) can also
+    # stop the scheduler: the two share one lifecycle.
     server.cron_scheduler = scheduler
-    # E o ciclo do painel fica alcançável de fora: com o agendador desligado
-    # (`CRON_ENABLED=0`) quem roda os ciclos é o laço do CLI, e chamar
-    # `engine.sync_all` direto de lá deixaria a tela presa no primeiro resultado.
+    # The dashboard cycle stays reachable from outside: with the scheduler off
+    # (`CRON_ENABLED=0`) the CLI loop runs the cycles, and calling `engine.sync_all`
+    # there would leave the screen stuck on the first result.
     server.execute_cycle = DashboardHandler.execute_cycle
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
-    # Depois do bind: com a porta ocupada, `start_web` levanta e ninguém ficaria
-    # com um agendador órfão inspecionando o gateway em segundo plano.
+    # After the bind: if the port is taken, `start_web` raises and nobody is left
+    # with an orphan scheduler inspecting the gateway in the background.
     if settings.cron_enabled:
         scheduler.start()
     return server

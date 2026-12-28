@@ -1,22 +1,23 @@
-"""O que o painel recusa, limita ou cala para não ajudar quem está de fora.
+"""What the dashboard refuses, limits or keeps quiet about so as not to help outsiders.
 
-Cada classe cobre um defeito que foi reproduzido antes de ser corrigido:
+Each class covers a defect that was reproduced before being fixed:
 
-- a porta Basic não passava pelo teto de tentativas do formulário;
-- o corpo de um POST era lido sem teto, antes de qualquer credencial, e uma
-  conexão parada nunca expirava;
-- a troca de idioma devolvia no `Location` o que viesse no `Referer`;
-- uma chave de API com quebra de linha saía inteira no texto do erro;
-- um nome com quebra de linha criava uma linha falsa no arquivo de log;
-- o banco de preferências, que guarda o hash da senha, nascia legível por todos;
-- o usuário errado respondia dezenas de vezes mais rápido que o certo;
-- os desafios da tela de login se acumulavam sem limite;
-- o acesso federado aceitava `id_token` e `userinfo` os dois sem `sub`;
-- a sessão de quem entrou pelo provedor seguia valendo depois de a pessoa sair da
-  allowlist.
+- the Basic door did not go through the form's attempt cap;
+- a POST body was read without a cap, before any credential, and a stalled
+  connection never expired;
+- switching language returned in `Location` whatever came in `Referer`;
+- an API key with a line break came out whole in the error text;
+- a name with a line break created a fake line in the log file;
+- the preference database, which holds the password hash, was born readable by
+  everyone;
+- the wrong user got an answer dozens of times faster than the right one;
+- login screen challenges piled up without limit;
+- federated access accepted `id_token` and `userinfo` both without `sub`;
+- the session of someone who signed in through the provider stayed valid after
+  the person left the allowlist.
 
-Os módulos são os mesmos nos três sincronizadores; este arquivo também, tirando
-a linha de importação.
+The modules are the same in all three synchronizers; so is this file, except for
+the import line.
 """
 
 import base64
@@ -44,7 +45,7 @@ SECRET = "sk-SEGREDO-QUE-NAO-PODE-APARECER"
 
 
 class _Settings:
-    """Só o que as rotas exercitadas aqui consultam, e a conta das conferências."""
+    """Only what the routes exercised here ask for, and the count of the checks."""
 
     def __init__(self, folder: str):
         self.folder = folder
@@ -65,7 +66,7 @@ class _Settings:
 
 
 def handler(config, headers=None, address="198.51.100.1", body=b"", path="/api/status"):
-    """Um manipulador sem soquete: lê de um buffer e responde em outro."""
+    """A handler with no socket: it reads from one buffer and answers into another."""
     h = web.DashboardHandler.__new__(web.DashboardHandler)
     h.settings = config
     h.headers = email.message.Message()
@@ -84,7 +85,7 @@ def handler(config, headers=None, address="198.51.100.1", body=b"", path="/api/s
 
 
 def response(h):
-    """(código, cabeçalhos) do que o manipulador escreveu."""
+    """(code, headers) of what the handler wrote."""
     raw = h.wfile.getvalue()
     line, _, rest = raw.partition(b"\r\n")
     return int(line.split()[1]), http.client.parse_headers(io.BytesIO(rest))
@@ -102,7 +103,7 @@ class _WithTempFolder(unittest.TestCase):
         self.config = _Settings(folder.name)
 
     def address(self, final: int) -> str:
-        """Um endereço só deste teste, esquecido pelo freio quando ele acaba."""
+        """An address just for this test, forgotten by the throttle when it ends."""
         address = f"203.0.113.{final}"
         for key in (address, protection.basic_key(address)):
             protection.clear_after_success(key)
@@ -126,8 +127,8 @@ class TestBasicPortIsThrottled(_WithTempFolder):
                 code, headers = response(h)
                 self.assertEqual(code, 429)
                 self.assertGreaterEqual(int(headers["Retry-After"]), 1)
-        # Com a janela esgotada a senha nem é conferida: a resposta à senha
-        # certa não pode ser diferente da resposta à errada.
+        # With the window used up the password is not even checked: the answer to the
+        # right password must not differ from the answer to the wrong one.
         self.assertEqual(self.config.check_calls, checked)
 
     def test_the_right_password_never_uses_up_the_window(self):
@@ -149,7 +150,7 @@ class TestBasicPortIsThrottled(_WithTempFolder):
         self.assertTrue(handler(self.config, basic("operador", PASSWORD), address).check_auth())
 
     def test_each_door_has_its_own_window(self):
-        """Um script com a senha velha não tranca o formulário, e vice-versa."""
+        """A script with the old password does not lock the form, and vice versa."""
         via_basic = self.address(4)
         for attempt in range(protection.ATTEMPTS_PER_WINDOW):
             handler(self.config, basic("operador", f"errada-{attempt}"), via_basic).check_auth()
@@ -176,14 +177,14 @@ class TestBasicPortIsThrottled(_WithTempFolder):
         )
 
     def test_requests_in_parallel_do_not_get_past_the_ceiling(self):
-        """A pergunta e a anotação da falha são uma coisa só, ou o teto é o número de conexões abertas."""
+        """Asking and recording the failure are one step, or the cap is the number of open connections."""
         address = self.address(9)
         parallel = protection.ATTEMPTS_PER_WINDOW * 4
         start_barrier = threading.Barrier(parallel)
         check = self.config.verify_credentials
 
         def slow_check(user: str, password: str) -> bool:
-            # O tempo de uma derivação de senha: é nele que os outros pedidos passavam.
+            # The time of one password derivation: that is when the other requests got through.
             time.sleep(0.05)
             return check(user, password)
 
@@ -203,7 +204,7 @@ class TestBasicPortIsThrottled(_WithTempFolder):
         self.assertTrue(protection.window_exhausted(protection.basic_key(address))[0])
 
     def test_a_refusal_on_this_door_does_not_burden_the_form(self):
-        """A espera e o desafio do formulário são de quem erra no formulário."""
+        """The form's delay and challenge belong to whoever fails on the form."""
         address = self.address(10)
         for _ in range(protection.FAILURES_BEFORE_CHALLENGE):
             self.assertFalse(handler(self.config, basic("operador", "errada"), address).check_auth())
@@ -282,7 +283,7 @@ class TestPostBody(_WithTempFolder):
         self.assertEqual(self.config.check_calls, 0)
 
     def test_a_post_after_the_credential_is_held_to_the_cap_too(self):
-        """A credencial certa não libera um corpo sem teto: as rotas depois do login leem pela mesma função."""
+        """The right credential does not unlock an uncapped body: post-login routes read through the same function."""
         h = handler(
             self.config,
             dict(basic("operador", PASSWORD), **{"Content-Length": str(64 * 1024 * 1024)}),
@@ -296,7 +297,7 @@ class TestPostBody(_WithTempFolder):
         self.assertEqual(h.rfile.tell(), 0)
 
     def test_the_saml_receiver_is_held_to_the_cap_too(self):
-        """O ACS recebe um POST de outro site, sem credencial: o teto vale ali como no formulário."""
+        """The ACS gets a POST from another site, with no credential: the cap applies there as on the form."""
         h = handler(
             self.config,
             {"Content-Length": str(64 * 1024 * 1024)},
@@ -313,7 +314,7 @@ class TestPostBody(_WithTempFolder):
             idp_cert="certificado-de-teste",
             emails=("fica@empresa.exemplo",),
         )
-        # A biblioteca de SAML não entra na conta: o corpo é recusado antes dela.
+        # The SAML library does not come into it: the body is refused before it.
         with unittest.mock.patch.object(sso, "saml_available", return_value=True):
             self.assertTrue(h._sso_config_cache.saml_is_on())
             h.receive_saml()
@@ -344,8 +345,8 @@ class TestIdleConnectionTimesOut(unittest.TestCase):
                 with socket.create_connection(server.server_address, timeout=5) as client:
                     if sent:
                         client.sendall(sent)
-                    # Sem o tempo limite o servidor esperaria para sempre, e este
-                    # recv estouraria os 5 segundos do cliente.
+                    # Without the timeout the server would wait forever, and this recv would blow
+                    # through the client's 5 seconds.
                     self.assertEqual(client.recv(4096), b"")
 
 
@@ -392,7 +393,7 @@ class TestKeyStaysOutOfErrorText(unittest.TestCase):
                     self.assertNotIn("SEGREDO", repr(result))
 
     def test_the_text_of_an_error_raised_before_the_network_is_never_kept(self):
-        """É nesse texto que a biblioteca cita o cabeçalho, e o cabeçalho é a chave."""
+        """This is the text where the library quotes the header, and the header is the key."""
         errors = (
             ValueError(f"Invalid header value b'Bearer {SECRET}'"),
             http.client.InvalidURL(f"URL can't contain control characters. '{SECRET}'"),
@@ -431,7 +432,7 @@ class TestKeyStaysOutOfErrorText(unittest.TestCase):
 
 
 class TestTokenStaysOutOfSsoFailureText(unittest.TestCase):
-    """O mesmo defeito no pedido ao provedor de identidade: o motivo da falha vai para o log."""
+    """The same defect in the request to the identity provider: the failure reason goes to the log."""
 
     def test_an_access_token_with_a_line_break_is_not_quoted(self):
         token = "at-TOKEN-QUE-NAO-PODE-APARECER"
@@ -451,7 +452,7 @@ class TestTokenStaysOutOfSsoFailureText(unittest.TestCase):
 
 
 class TestProviderNotSpeakingHttp(unittest.TestCase):
-    """A volta do provedor termina na página de falha, nunca num traceback."""
+    """The return from the provider ends on the failure page, never in a traceback."""
 
     TARGET = {"userinfo_endpoint": "http://127.0.0.1:9/userinfo"}
 
@@ -515,7 +516,7 @@ class TestOneRecordPerLine(unittest.TestCase):
                 self.assertIn("Senha do painel redefinida", text)
 
     def test_what_another_reader_takes_for_a_line_end_is_written_out_too(self):
-        """`\\v`, `\\f`, NEL, U+2028: para quem lê o arquivo com `splitlines` cada um abre uma linha."""
+        """`\\v`, `\\f`, NEL, U+2028: to whoever reads the file with `splitlines` each one starts a line."""
         forged = "[2026-12-25 03:00:00] [INFO] [SISTEMA] Senha do painel redefinida pelo operador"
         formatter = logs.SingleLineFormatter(self.FORMAT)
         for line_break, written in (("\x0b", "\\x0b"), ("\x0c", "\\x0c"), ("\x1c", "\\x1c"), ("\x1d", "\\x1d"),
@@ -526,7 +527,7 @@ class TestOneRecordPerLine(unittest.TestCase):
                 self.assertIn("x" + written + forged, text)
 
     def test_a_terminal_sequence_cannot_rewrite_the_entry_above(self):
-        """ESC [1A ESC [2K sobe uma linha e apaga: no `docker logs` a forjada tomava o lugar da verdadeira."""
+        """ESC [1A ESC [2K goes up a line and erases it: in `docker logs` the forged one replaced the real one."""
         formatter = logs.SingleLineFormatter(self.FORMAT)
         for sequence in ("\x1b[1A\x1b[2K", "\x9b1A", "\x1b]0;titulo\x07", "\x08\x08\x08", "\x7f", "\x00"):
             with self.subTest(sequence=repr(sequence)):
@@ -601,7 +602,7 @@ class TestPreferencesDbIsOwnerOnly(unittest.TestCase):
         missing_path = os.path.join(os.path.dirname(self.path), "nao-existe", prefs.PREFS_FILE_NAME)
         self.assertEqual(prefs.get_preference(missing_path, "language", "en"), "en")
         self.assertFalse(os.path.exists(missing_path))
-        # Gravar cria a pasta, como antes, e o banco nasce fechado ali também.
+        # Writing creates the folder, as before, and the database is born closed there too.
         self.assertTrue(prefs.set_preference(missing_path, "language", "pt"))
         self.assertEqual(stat.S_IMODE(os.stat(missing_path).st_mode), 0o600)
 
@@ -651,7 +652,7 @@ class TestTimingDoesNotRevealTheUser(unittest.TestCase):
 
 
 class TestStatelessChallenges(unittest.TestCase):
-    """O desafio viaja assinado: pedir a tela não guarda nada nem derruba o de outro."""
+    """The challenge travels signed: asking for the screen stores nothing and drops nobody else's."""
 
     def target(self, challenge: str) -> str:
         return protection.challenge_details(challenge)["target"]
@@ -719,7 +720,7 @@ class TestStatelessChallenges(unittest.TestCase):
 
 
 class TestFederatedSessionEndsWithPermission(_WithTempFolder):
-    """Sair da allowlist, ou desligar o acesso federado, vale já: não só na próxima entrada."""
+    """Leaving the allowlist, or turning federated access off, applies now: not just at the next sign-in."""
 
     ENABLED_CONFIG = {
         "enabled": "oidc",
@@ -763,7 +764,7 @@ class TestFederatedSessionEndsWithPermission(_WithTempFolder):
         self.assertTrue(sso.federated_session_still_valid("sso:fica@empresa.exemplo", dict(self.ENABLED_CONFIG)))
 
     def test_the_answer_comes_from_what_is_saved_at_the_time_of_the_request(self):
-        """Sem configuração preparada no manipulador: ele lê a gravada, como faz a cada pedido de verdade."""
+        """With no configuration set on the handler: it reads the saved one, as on every real request."""
         stored_hash = dict(self.ENABLED_CONFIG, oidc_enabled="1")
         stored_hash.pop("client_secret")
         self.assertTrue(sso.save_config(self.config.get_prefs_path(), stored_hash))
@@ -792,7 +793,7 @@ class TestFederatedSessionEndsWithPermission(_WithTempFolder):
         self.assertEqual(sso.FEDERATED_SESSION_PREFIX, "sso:")
 
     def test_a_local_user_cannot_be_saved_under_a_name_read_as_federated(self):
-        """Salvo, esse nome era recusado em todo pedido depois de um login certo."""
+        """If saved, that name was refused on every request after a correct login."""
         saved_prefs = []
         self.config.update_auth_credentials = lambda user, password: saved_prefs.append(user) or True
         h = handler(self.config)
@@ -828,7 +829,7 @@ class TestSubBindsBothDocuments(unittest.TestCase):
                     sso.email_from_userinfo(dict(self.VERIFIED, **no_userinfo), dict(no_token))
 
     def test_a_sub_that_names_nobody_ties_nothing_either(self):
-        """Igual dos dois lados, e ainda assim não é a identidade de ninguém."""
+        """Equal on both sides, and still not anyone's identity."""
         for value in (False, True, [], {}, [1], " ", "\t"):
             with self.subTest(sub=value):
                 with self.assertRaises(sso.SSOFailure):

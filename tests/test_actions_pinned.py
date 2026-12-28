@@ -1,7 +1,7 @@
-"""Action de terceiro entra por commit, nunca por tag.
+"""A third-party action is pinned by commit, never by tag.
 
-Quem controla o repositório da action pode apontar uma tag para outro código; o
-SHA de um commit não muda. O comentário ao lado guarda a versão para quem lê.
+Whoever controls the action's repository can point a tag at different code; a
+commit SHA does not change. The comment next to it keeps the version for readers.
 """
 
 import re

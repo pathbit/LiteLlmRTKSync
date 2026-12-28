@@ -1,9 +1,9 @@
-"""`GET /api/status` diz se o gateway respondeu, sem mudar o que `status` significa.
+"""`GET /api/status` says whether the gateway answered, without changing what `status` means.
 
-`status` continua sendo "online": quer dizer que ESTE serviço respondeu, e há
-monitor que depende disso. Faltava a outra metade, o gateway atrás dele. O
-campo `gatewayReachable` traz o resultado da mesma sondagem do `/healthz`:
-`true` ou `false` (ou `null`, se nenhum endereço de gateway estiver configurado).
+`status` stays "online": it means THIS service answered, and there are monitors
+that depend on that. The other half was missing, the gateway behind it. The
+`gatewayReachable` field carries the result of the same probe as `/healthz`:
+`true` or `false` (or `null`, if no gateway address is configured).
 """
 
 import base64
@@ -19,7 +19,7 @@ from litellm_rtksync.web import DashboardHandler, start_web
 
 
 class FakeClient:
-    """Proxy de mentira: responde, ou não, conforme o teste pede."""
+    """Fake proxy: it answers, or not, as the test asks."""
 
     def __init__(self, respond: bool):
         self.respond = respond
@@ -92,7 +92,7 @@ class TestStatusSaysWhetherGatewayAnswers(unittest.TestCase):
     def test_a_gateway_that_does_not_answer_is_not_reachable(self):
         data = self._status(respond=False)
         self.assertIs(data["gatewayReachable"], False)
-        # `status` fala deste serviço, que respondeu.
+        # `status` speaks about this service, which answered.
         self.assertEqual(data["status"], "online")
 
 

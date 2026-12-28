@@ -1,12 +1,14 @@
-"""Com acesso federado em `https://`, o pedido feito ao host público conta como seguro.
+"""With federated access on `https://`, a request made to the public host counts as secure.
 
-É isso que põe `Secure` no cookie de sessão quando não há proxy reverso
-anunciando HTTPS. Só para o pedido endereçado ao host da `base_url`: quem entra
-pela porta publicada em HTTP puro (o caminho de volta quando o provedor de
-identidade está fora) precisa de um cookie que o navegador devolva. A regra é a mesma linha de `web.py` nos três irmãos, mas a
-configuração do acesso federado não tem o mesmo tipo em todos: nos irmãos é um
-dicionário, aqui é um objeto `ConfiguracaoSSO`. A linha lia só o dicionário;
-com o objeto ela levantava, o `except` engolia e o cookie saía sem `Secure`.
+That is what puts `Secure` on the session cookie when there is no reverse proxy
+announcing HTTPS. Only for a request addressed to the host of `base_url`:
+whoever comes in through the port published in plain HTTP (the way back when the
+identity provider is down) needs a cookie the browser sends back. The rule is the
+same line of `web.py` in the three siblings, but the federated access
+configuration does not have the same type in all of them: in the siblings it is a
+dictionary, here it is an `SSOConfig` object. The line read only the dictionary;
+with the object it raised, the `except` swallowed it and the cookie went out
+without `Secure`.
 """
 
 import unittest
@@ -15,7 +17,7 @@ from litellm_rtksync import sso, web
 
 
 def configuration(base_url: str, enabled_case: bool = True) -> sso.SSOConfig:
-    """OIDC completo (provedor, cliente, segredo, allowlist), com a base dada."""
+    """Complete OIDC (provider, client, secret, allowlist), with the given base."""
     return sso.SSOConfig(
         provider="oidc" if enabled_case else "",
         oidc_enabled=enabled_case,
@@ -28,7 +30,7 @@ def configuration(base_url: str, enabled_case: bool = True) -> sso.SSOConfig:
 
 
 def handler(config, host: str = ""):
-    """Um manipulador sem requisição: só o cabeçalho Host (quando dado) e a configuração."""
+    """A handler with no request: only the Host header (when given) and the configuration."""
     h = web.DashboardHandler.__new__(web.DashboardHandler)
     h.headers = {"Host": host} if host else {}
     h.settings = None
@@ -45,14 +47,14 @@ class TestSecureConnectionViaSso(unittest.TestCase):
                 self.assertTrue(handler(config, host).is_secure_connection())
 
     def test_a_request_to_another_host_keeps_a_cookie_the_browser_sends_back(self):
-        """A porta publicada em HTTP puro é o caminho de volta: `Secure` ali tiraria a sessão."""
+        """The port published in plain HTTP is the way back: `Secure` there would take the session away."""
         config = configuration("https://painel.exemplo")
         for host in ("192.0.2.10:9093", "localhost:9093", "outro.exemplo", "painel.exemplo.outro", ""):
             with self.subTest(host=host):
                 self.assertFalse(handler(config, host).is_secure_connection())
 
     def test_the_published_port_under_the_public_name_is_not_the_public_address(self):
-        """O mesmo nome com a porta publicada é HTTP puro: é o caminho de volta mais comum."""
+        """The same name with the published port is plain HTTP: it is the most common way back."""
         config = configuration("https://painel.exemplo")
         for host in ("painel.exemplo:9093", "PAINEL.exemplo:9093", "painel.exemplo:80", "painel.exemplo:porta"):
             with self.subTest(host=host):
@@ -69,7 +71,7 @@ class TestSecureConnectionViaSso(unittest.TestCase):
         self.assertFalse(handler(configuration("http://painel.exemplo"), "painel.exemplo").is_secure_connection())
 
     def test_a_stored_https_address_with_single_sign_on_off_does_not(self):
-        """Desligado, o painel é acessado como antes; `Secure` em HTTP puro derrubaria a sessão."""
+        """Switched off, the dashboard is accessed as before; `Secure` over plain HTTP would drop the session."""
         config = configuration("https://painel.exemplo", enabled_case=False)
         self.assertFalse(config.is_on())
         self.assertFalse(handler(config, "painel.exemplo").is_secure_connection())

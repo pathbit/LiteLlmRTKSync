@@ -1,30 +1,31 @@
 #!/usr/bin/env python3
-"""Resolve a formula de dimensionamento com os numeros medidos e publicados.
+"""Solves the sizing formula with the measured and published numbers.
 
-Tres classes de entrada, e a diferenca entre elas importa mais que os valores:
+Three classes of input, and the difference between them matters more than the
+values:
 
-- MEDIDA: `PROFILES`, copiada da saida de `measure_agent_usage.py` numa
-  maquina e num instante especificos (veja `PROFILE_SOURCE`). E instantaneo,
-  nao constante do universo: o historico cresce, e rodar o medidor de novo da
-  outro perfil. Troque `PROFILES` pela SUA saida antes de decidir qualquer
-  coisa com as tabelas daqui.
-- PUBLICADA: `API_TIERS`, a tabela de rate limits por tier da API da Anthropic.
-- ARBITRADA: `CONCURRENCY` e `SLACK`. Nao foram medidos em lugar nenhum --
-  estao variados de proposito para mostrar o quanto deslocam a resposta. Este
-  script e onde esses dois numeros foram escolhidos, entao ele NAO e fonte
-  deles: quem quiser o proprio `c` mede concorrencia no log de gasto.
+- MEASURED: `PROFILES`, copied from the output of `measure_agent_usage.py` on a
+  specific machine at a specific instant (see `PROFILE_SOURCE`). It is a
+  snapshot, not a constant of the universe: the history grows, and running the
+  meter again gives another profile. Replace `PROFILES` with YOUR output before
+  deciding anything with the tables here.
+- PUBLISHED: `API_TIERS`, the table of Anthropic API rate limits per tier.
+- CHOSEN: `CONCURRENCY` and `SLACK`. They were not measured anywhere -- they are
+  varied on purpose to show how far they move the answer. This script is where
+  those two numbers were picked, so it is NOT their source: whoever wants their
+  own `c` measures concurrency in the spend log.
 """
 
 import math
 
-# --- medido: perfil de UMA sessao ativa de agente ---
+# --- measured: profile of ONE active agent session ---
 PROFILE_SOURCE = "measure_agent_usage.py, instantaneo de 2026-09-13T02:11:02Z, uma maquina"
 PROFILES = {
     "median": {"rate_per_hour": 213, "billable_input": 3745, "output": 732},
     "p90": {"rate_per_hour": 342, "billable_input": 7668, "output": 1351},
 }
 
-# --- publicado: teto por tier da API (Opus 5 / Sonnet 5) ---
+# --- published: API cap per tier (Opus 5 / Sonnet 5) ---
 API_TIERS = {
     "Start": {"rpm": 1_000, "itpm": 2_000_000, "otpm": 400_000},
     "Build": {"rpm": 5_000, "itpm": 5_000_000, "otpm": 1_000_000},
@@ -32,13 +33,13 @@ API_TIERS = {
 }
 
 TEAM_SIZES = [3, 12, 40]
-# Arbitrados: nao medidos, variados de proposito. Veja o docstring.
+# Chosen: not measured, varied on purpose. See the docstring.
 CONCURRENCY = [0.4, 0.6, 1.0]
 SLACK = 0.30
 
 
 def burst_demand(team_size, concurrency, profile, slack=SLACK):
-    """Demanda por minuto: e o teto que estoura primeiro."""
+    """Demand per minute: it is the cap that blows first."""
     simultaneous = team_size * concurrency
     rpm = simultaneous * profile["rate_per_hour"] / 60 * (1 + slack)
     return simultaneous, rpm, rpm * profile["billable_input"], rpm * profile["output"]

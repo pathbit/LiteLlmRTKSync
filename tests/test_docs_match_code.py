@@ -1,21 +1,21 @@
-"""A documentação não pode afirmar o que o código não faz.
+"""The documentation must not claim what the code does not do.
 
-Documentação envelhece em silêncio. Uma variável renomeada, uma flag que saiu
-do CLI, uma rota que mudou de nome — nada disso quebra um teste, nem aparece
-num diff de revisão. Quem descobre é o leitor, quando o comando não funciona, e
-ele não tem como saber que o errado é o texto.
+Documentation ages in silence. A renamed variable, a flag dropped from the CLI, a
+route that changed its name — none of this breaks a test or shows up in a review
+diff. The one who finds out is the reader, when the command does not work, and
+they have no way to know that the text is what is wrong.
 
-Este teste roda o verificador de `tools/validate_docs.py` sobre o repositório
-inteiro e falha quando uma página cita uma variável de ambiente que ninguém lê,
-uma flag que o CLI não tem, ou uma rota que o servidor não serve.
+This test runs the checker in `tools/validate_docs.py` over the whole repository
+and fails when a page cites an environment variable that nobody reads, a flag the
+CLI does not have, or a route the server does not serve.
 
-Casos reais que motivaram isto, todos encontrados assim:
+Real cases that motivated this, all found this way:
 
-- a página de saída de rede do 9RTKSync descrevia o gateway do irmão, com
-  campos que não existem aqui;
-- a wiki do OmniRTKSync anunciava uma resposta de `/healthz` que o servidor
-  nunca devolveu;
-- o README do LiteLlmRTKSync citava uma rota `POST /api/sync` inexistente.
+- the 9RTKSync egress page described the sibling's gateway, with fields that do
+  not exist here;
+- the OmniRTKSync wiki announced a `/healthz` response that the server never
+  returned;
+- the LiteLlmRTKSync README cited a nonexistent `POST /api/sync` route.
 """
 
 import os

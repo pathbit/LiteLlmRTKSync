@@ -1,14 +1,15 @@
-"""Este projeto nasceu portando código dos irmãos, e sobrou identidade deles.
+"""This project was born porting code from its siblings, and some of their identity was left over.
 
-O log deste sincronizador se chamava `omnirtksync.log`, o logger respondia por
-`omnirtksync` e o diretório de fallback era `~/.omnirtksync/logs` — tudo
-copiado do OmniRTKSync e nunca renomeado. Nada disso quebra teste nem aparece
-em revisão: aparece quando alguém procura o log deste serviço e encontra o nome
-do outro, ou pior, quando os dois rodam na mesma máquina, apontam para o mesmo
-`~/.omnirtksync/logs` e escrevem no mesmo arquivo.
+The log of this synchronizer was called `omnirtksync.log`, the logger answered to
+`omnirtksync` and the fallback directory was `~/.omnirtksync/logs` — all copied
+from OmniRTKSync and never renamed. None of this breaks a test or shows up in
+review: it shows up when someone looks for this service's log and finds the name
+of the other one, or worse, when both run on the same machine, point at the same
+`~/.omnirtksync/logs` and write to the same file.
 
-A prosa que compara este projeto com os irmãos é bem-vinda e continua valendo —
-o que não pode é um **identificador** deste projeto carregar o nome do outro.
+Prose that compares this project with its siblings is welcome and still stands —
+what cannot happen is an **identifier** of this project carrying the other one's
+name.
 """
 
 import os
@@ -18,7 +19,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE_DIR = os.path.join(ROOT, "src", "litellm_rtksync")
 
-# Nome de outro projeto usado como identificador: arquivo, logger, diretório.
+# Another project's name used as an identifier: file, logger, directory.
 SUSPECTS = re.compile(
     r"""(?ix)
     (["'][^"']*\b(?:omni|nine)rtksync[^"']*["'])   # string com o nome do irmão
@@ -54,18 +55,18 @@ class TestNoForeignProjectIdentifiers(unittest.TestCase):
         self.assertEqual(LOG_FILE_NAME, "litellmrtksync.log")
 
     def test_the_fallback_directory_is_this_project_s(self):
-        """O diretório de reserva carrega o apelido DESTE produto, não o do irmão.
+        """The fallback directory carries the short name of THIS product, not the sibling's.
 
-        Confere o valor resolvido, e não o texto do módulo: desde o cânone o
-        apelido vem de `identity.py`, então o literal já não aparece em
-        `logs.py` — e um teste que procurasse o literal passaria a reprovar
-        justamente a correção que o fez sumir.
+        It checks the resolved value, not the text of the module: since the canon the
+        short name comes from `identity.py`, so the literal no longer appears in
+        `logs.py` — and a test that looked for the literal would start failing exactly
+        the fix that made it disappear.
         """
         import os
 
         from litellm_rtksync import logs
 
-        # Sem LOG_DIR e sem banco, o destino é o home do usuário.
+        # Without LOG_DIR and without a database, the destination is the user's home.
         previous = os.environ.pop("LOG_DIR", None)
         try:
             target = logs.resolve_log_dir()

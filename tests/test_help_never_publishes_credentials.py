@@ -1,13 +1,13 @@
-"""O texto de --help não pode anunciar credencial de fábrica.
+"""The --help text cannot announce a factory credential.
 
-O repositório já garantia que a tela não mostra "admin / pathbit"
-(test_web_security), mas o `--help` ficou de fora da guarda e continuava
-imprimindo "(padrão: pathbit)" -- em arquivo versionado, numa linha que todo
-operador lê antes de subir o serviço. Uma senha de fábrica anunciada vira a
-senha real de toda instalação que copiou e colou.
+The repository already guaranteed that the screen does not show "admin / pathbit"
+(test_web_security), but `--help` was left out of the guard and kept printing
+"(default: pathbit)" -- in a versioned file, on a line every operator reads
+before bringing the service up. An announced factory password becomes the real
+password of every installation that copied and pasted it.
 
-Agravante do caso original: o valor também era falso. O padrão real é string
-vazia, e o painel gera uma credencial de recuperação no primeiro boot.
+What made the original case worse: the value was also false. The real default is
+an empty string, and the dashboard generates a recovery credential on first boot.
 """
 
 import pathlib
@@ -17,19 +17,19 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "src" / "litellm_rtksync"
 
-# Senhas de fábrica conhecidas dos gateways que este projeto acompanha. A senha
-# REAL da instalação não entra aqui: ela é lida do .env em tempo de execução,
-# logo abaixo. A primeira versão deste arquivo trazia o valor real escrito à
-# mão -- um teste criado para impedir credencial em arquivo versionado
-# carregando uma, que é o tipo de ironia que passa despercebida por meses.
+# Known factory passwords of the gateways this project follows. The REAL password
+# of the installation does not go here: it is read from .env at run time, right
+# below. The first version of this file carried the real value written by hand --
+# a test created to prevent a credential in a versioned file carrying one, which
+# is the kind of irony that goes unnoticed for months.
 FACTORY_CREDENTIALS = ("pathbit", "123456", "changeme", "admin123")
 
 
 def real_passwords_of_this_install():
-    """Lê do .env (gitignored) o que NUNCA pode aparecer em arquivo versionado.
+    """Reads from .env (gitignored) what can NEVER appear in a versioned file.
 
-    Mais forte do que uma lista fixa: protege a senha que o operador escolheu,
-    qualquer que seja ela, e não só as que alguém lembrou de escrever aqui.
+    Stronger than a fixed list: it protects the password the operator chose,
+    whatever it is, and not only the ones someone remembered to write here.
     """
     env = ROOT / ".env"
     if not env.exists():
@@ -41,8 +41,8 @@ def real_passwords_of_this_install():
             continue
         key, _, value = line.partition("=")
         value = value.strip().strip('"').strip("'")
-        # Só o que é credencial, e só se for específico o bastante para uma
-        # busca não dar falso positivo em texto comum.
+        # Only what is a credential, and only if it is specific enough for a search not
+        # to give a false positive on ordinary text.
         if len(value) >= 8 and any(
             mark in key.upper()
             for mark in ("PASSWORD", "SECRET", "TOKEN", "KEY", "PASSWD")
@@ -68,7 +68,7 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
         )
 
     def test_the_default_password_in_code_stays_empty(self):
-        """Se alguém reintroduzir um padrão, o texto de ajuda volta a mentir."""
+        """If someone reintroduces a default, the help text goes back to lying."""
         config = (SOURCE_DIR / "config.py").read_text(encoding="utf-8")
         self.assertRegex(
             config,
@@ -78,10 +78,10 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
 
 
     def test_no_real_password_appears_in_a_tracked_file(self):
-        """A senha escolhida pelo operador não pode estar em lugar nenhum do repo.
+        """The password the operator chose cannot be anywhere in the repo.
 
-        Varre o que o git rastreia -- não o disco -- porque é o que sai daqui
-        quando alguém clona ou publica.
+        Scans what git tracks -- not the disk -- because that is what leaves here when
+        someone clones or publishes.
         """
         import subprocess
 
@@ -97,10 +97,10 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
                 check=True,
             )
         except (FileNotFoundError, subprocess.CalledProcessError):
-            # O contêiner de teste do LiteLlm não traz git. Sem a lista do que
-            # é rastreado, a varredura mediria o disco -- onde o .env mora de
-            # propósito -- e acusaria justamente o arquivo que deve conter a
-            # senha. Pular é mais honesto do que medir a coisa errada.
+            # The LiteLlm test container does not ship git. Without the list of what is
+            # tracked, the scan would measure the disk -- where .env lives on purpose -- and
+            # would accuse exactly the file that is supposed to hold the password. Skipping
+            # is more honest than measuring the wrong thing.
             self.skipTest("git indisponível: não dá para saber o que é versionado")
         tracked = output.stdout.split()
 

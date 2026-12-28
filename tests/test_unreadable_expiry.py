@@ -1,4 +1,4 @@
-"""Uma validade gravada que não dá para ler tem estado próprio, e não passa por "ativa"."""
+"""A stored expiry that cannot be read has a status of its own, and does not pass as "active"."""
 
 import unittest
 

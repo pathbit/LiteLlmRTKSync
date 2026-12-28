@@ -1,14 +1,14 @@
-"""Nenhuma chave de tradução pode chegar crua à tela.
+"""No translation key may reach the screen raw.
 
-`translate()` devolve a própria chave quando não encontra o texto. O efeito é
-silencioso: nada quebra, nenhum teste falha, e o operador lê `egress.title` no
-lugar de "Saída de rede" — foi exatamente o que aconteceu aqui, cinco vezes no
-mesmo painel, até alguém abrir a tela e reparar.
+`translate()` returns the key itself when it does not find the text. The effect
+is silent: nothing breaks, no test fails, and the operator reads `egress.title`
+instead of "Network egress" — that is exactly what happened here, five times on
+the same dashboard, until someone opened the screen and noticed.
 
-A guarda cobre as chaves escritas literalmente. As montadas em tempo de execução
-(`translate(f"health.{status}")`) ficam de fora de propósito: varrê-las por
-regex acusaria como órfãs as nove `health.*` que existem e são usadas, e uma
-guarda que mente perde a autoridade de reprovar.
+The guard covers the keys written literally. The ones built at run time
+(`translate(f"health.{status}")`) are left out on purpose: scanning them by
+regex would report as orphans the nine `health.*` keys that exist and are used,
+and a guard that lies loses the authority to fail.
 """
 
 import pathlib
@@ -21,8 +21,8 @@ CATALOG = SOURCE_DIR / "i18n.py"
 
 LOCALES = SOURCE_DIR / "locales"
 
-# translate("chave.literal", ...) — só o primeiro argumento, e só quando é
-# string literal. f-strings e variáveis não casam, que é o que se quer.
+# translate("literal.key", ...) — only the first argument, and only when it is a
+# string literal. f-strings and variables do not match, which is what we want.
 LITERAL_USE = re.compile(r'translate\(\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"')
 DECLARATION = re.compile(r'^\s*"([a-z0-9_]+(?:\.[a-z0-9_]+)+)"\s*:', re.M)
 
@@ -59,7 +59,7 @@ class NoRawKeyOnScreen(unittest.TestCase):
         )
 
     def test_the_three_languages_declare_the_same_set(self):
-        """Faltar num idioma é o mesmo defeito, visível só para quem usa aquele idioma."""
+        """Missing in one language is the same defect, visible only to those who use that language."""
         if LOCALES.is_dir():
             sets = []
             for lang in ("en", "pt", "es"):
@@ -68,7 +68,7 @@ class NoRawKeyOnScreen(unittest.TestCase):
                 sets.append(set(DECLARATION.findall(catalog_file.read_text(encoding="utf-8"))))
         else:
             text = CATALOG.read_text(encoding="utf-8")
-            # Cada bloco de idioma começa numa linha do tipo `"en": {`
+            # Each language block starts on a line such as `"en": {`
             blocks = re.split(r'^\s*"(?:en|pt|es)"\s*:\s*\{', text, flags=re.M)[1:]
             self.assertEqual(len(blocks), 3, "esperava três blocos de idioma no catálogo")
             sets = [set(DECLARATION.findall(b)) for b in blocks]

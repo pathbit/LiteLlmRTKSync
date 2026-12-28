@@ -1,4 +1,4 @@
-"""Uma resposta não passa de um teto, e um ciclo não passa de um prazo."""
+"""A response does not go past a cap, and a cycle does not go past a deadline."""
 
 import io
 import json

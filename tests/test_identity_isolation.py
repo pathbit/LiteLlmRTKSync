@@ -1,19 +1,19 @@
-"""A identidade mora em UM arquivo, e este teste é o que torna a frase verdadeira.
+"""Identity lives in ONE file, and this test is what makes that sentence true.
 
-Os três sincronizadores são a mesma aplicação com cor, nome, logo e gateway
-diferentes. Isso só se sustenta se o que difere estiver todo num lugar: enquanto
-"9Router" aparecer em vinte e três arquivos, qualquer convergência é uma
-promessa, e não um fato verificável.
+The three synchronizers are the same application with a different color, name,
+logo and gateway. That only holds up if what differs is all in one place: as long
+as "9Router" shows up in twenty-three files, any convergence is a promise, not a
+verifiable fact.
 
-Este teste roda SOZINHO -- não precisa dos irmãos ao lado. É ele que impede a
-divergência de voltar por baixo de `test_siblings_identical.py`: uma cor
-reintroduzida em `render.py` quebraria a comparação nos três repositórios ao
-mesmo tempo, e a saída mais fácil seria reintroduzi-la nos três. Aqui a
-reintrodução reprova sozinha, no repositório que a cometeu.
+This test runs ALONE -- it does not need the siblings next to it. It is what
+keeps the divergence from coming back underneath `test_siblings_identical.py`: a
+color reintroduced in `render.py` would break the comparison in the three
+repositories at once, and the easiest way out would be to reintroduce it in all
+three. Here the reintroduction fails on its own, in the repository that did it.
 
-A lista de arquivos isentos está vazia de propósito. Se algum dia precisar de
-uma exceção, ela vira constante nomeada aqui em cima, com o motivo escrito ao
-lado -- para aparecer no diff de quem a criou.
+The list of exempt files is empty on purpose. If an exception is ever needed, it
+becomes a named constant up here, with the reason written next to it -- so that
+it shows up in the diff of whoever created it.
 """
 
 import pathlib
@@ -21,23 +21,24 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# O pacote é o único diretório sob src/ que declara identidade: descobri-lo em
-# vez de escrever o nome mantém este teste igual nos três repositórios.
+# The package is the only directory under src/ that declares an identity: finding
+# it instead of writing the name keeps this test equal in the three repositories.
 PACKAGE_DIR = next(
     p for p in sorted((ROOT / "src").iterdir()) if (p / "identity.py").is_file()
 )
 
-# O único arquivo autorizado a escrever identidade literal.
+# The only file allowed to write identity literally.
 BOUNDARY_MODULE = "identity.py"
 
-# Nenhum arquivo isento. Uma lista vazia é uma afirmação, não um esquecimento.
+# No file is exempt. An empty list is a statement, not an oversight.
 EXEMPT: tuple = ()
 
-# A única cor que pode ser escrita fora de `identity.py`, e o motivo: ela é
-# ESTRUTURAL, não identidade. Os três painéis declaram exatamente este valor
-# para `--text`, e `test_visual_identity.py` cobra isso. Se ela mudasse num
-# painel só, quem reprovaria seria aquele teste, não este. Está nomeada aqui
-# para aparecer no diff de quem um dia quiser uma segunda exceção.
+# The only color that may be written outside `identity.py`, and the reason: it is
+# STRUCTURAL, not identity. The three dashboards declare exactly this value for
+# `--text`, and `test_visual_identity.py` enforces that. If it changed in only
+# one dashboard, that test would be the one to fail, not this one. It is named
+# here so that it shows up in the diff of whoever one day wants a second
+# exception.
 STRUCTURAL_COLORS = {"#e6e8ee"}
 
 FORBIDDEN_NAMES = [
@@ -83,7 +84,7 @@ class IdentityStaysInItsFile(unittest.TestCase):
         )
 
     def test_the_boundary_exists_and_imports_nothing_from_the_package(self):
-        """Sem import interno, ou o arquivo que todos importam vira um ciclo."""
+        """No internal import, or the file everyone imports becomes a cycle."""
         source = (PACKAGE_DIR / BOUNDARY_MODULE).read_text(encoding="utf-8")
         internal_imports = [
             line

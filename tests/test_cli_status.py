@@ -73,9 +73,9 @@ class StatusCommandTests(unittest.TestCase):
         self.assertNotIn("synthetic-key", error)
 
     def test_a_malformed_answer_is_an_operational_error_not_a_limit_finding(self):
-        """Saída 1 quer dizer "há limite incoerente": um traceback não pode sair com ela."""
-        # Um total de páginas ilegível levantava ValueError; hoje o cliente o
-        # relata pelo nome, e aqui a leitura é posta para levantar de propósito.
+        """Exit code 1 means "there is an incoherent limit": a traceback must not exit with it."""
+        # An unreadable page total used to raise ValueError; today the client reports it
+        # by name, and here the read is made to raise on purpose.
         for health_status in (200, 503):
             with self.subTest(health_status=health_status), patch.object(
                 GatewayClient, "list_keys", side_effect=ValueError("resposta malformada")

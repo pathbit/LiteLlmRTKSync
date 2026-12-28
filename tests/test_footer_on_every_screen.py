@@ -1,17 +1,18 @@
-"""A assinatura da Pathbit aparece em TODA tela, e uma vez só.
+"""The Pathbit signature appears on EVERY screen, and only once.
 
-O pedido foi "nos footers coloque algo assim em tudo". "Em tudo" é literal: o
-rodapé existia apenas no painel, e a tela de LOGIN -- a única que alguém vê sem
-estar autenticado, e portanto a mais pública das quatro -- não tinha nenhum.
+The request was "put something like this in the footers, everywhere".
+"Everywhere" is literal: the footer existed only on the dashboard, and the LOGIN
+screen -- the only one anyone sees without being authenticated, and therefore the
+most public of the four -- had none.
 
-Este teste renderiza as quatro telas e conta a assinatura em cada uma. Conta,
-e não procura: quando o rodapé passou a vir de uma função, a versão escrita à
-mão continuou no painel por um momento, e as duas apareceram juntas. "Existe"
-não era suficiente; "existe uma vez" é.
+This test renders the four screens and counts the signature on each one. It
+counts instead of searching: when the footer started coming from a function, the
+hand-written version stayed on the dashboard for a moment, and the two showed up
+together. "It exists" was not enough; "it exists once" is.
 
-O ano não é conferido contra um literal de propósito -- ele vem do relógio, e um
-teste que fixasse 2026 quebraria sozinho em primeiro de janeiro, que é
-exatamente o defeito que o `datetime.now().year` existe para evitar.
+The year is deliberately not checked against a literal -- it comes from the
+clock, and a test that pinned 2026 would break on its own on January first, which
+is exactly the defect that `datetime.now().year` exists to avoid.
 """
 
 import datetime
@@ -41,16 +42,16 @@ class FooterOnEveryScreen(unittest.TestCase):
         self.render = import_module(f"{PACKAGE_DIR}.render")
 
     def screens(self):
-        """As telas do PRODUTO -- que não são todas as páginas servidas.
+        """The PRODUCT screens -- which are not all the pages served.
 
-        `render_notice_page` fica de fora, e a razão é de segurança: ela é o
-        corpo das respostas 401 e 429, servidas a quem ainda não se autenticou,
-        e a assinatura traz "Pathbit" e o ano na mesma linha -- exatamente os
-        dois pedaços da senha deste projeto. Existe um teste
-        (`test_the_401_body_never_teaches_the_credentials`) que proíbe essas
-        palavras ali, porque um dia houve naquele corpo um banner que ensinava a
-        credencial. A saída certa não é afrouxar aquele teste: é não dar a ele
-        nada para encontrar.
+        `render_notice_page` is left out, and the reason is security: it is the body of
+        the 401 and 429 responses, served to someone who has not authenticated yet, and
+        the signature brings "Pathbit" and the year on the same line -- exactly the two
+        pieces of this project's password. There is a test
+        (`test_the_401_body_never_teaches_the_credentials`) that forbids those words
+        there, because one day that body carried a banner that taught the credential.
+        The right way out is not to loosen that test: it is to give it nothing to
+        find.
         """
         return {
             "entrada": lambda: self.render.render_landing_page("pt"),
@@ -59,7 +60,7 @@ class FooterOnEveryScreen(unittest.TestCase):
         }
 
     def test_notice_page_has_no_signature(self):
-        """O corpo do 401 e do 429 não pode carregar pista da credencial."""
+        """The body of the 401 and the 429 cannot carry a hint of the credential."""
         html = self.html(lambda: self.render.render_notice_page("título", "corpo"))
         self.assertNotIn(
             "Pathbit", html,
@@ -94,7 +95,7 @@ class FooterOnEveryScreen(unittest.TestCase):
         )
 
     def test_the_heart_is_an_icon_never_an_emoji(self):
-        """O cabeçalho do render fixa "Bootstrap Icons, nunca emoji"."""
+        """The header of render states "Bootstrap Icons, never emoji"."""
         html = self.html(self.screens()["login"])
         self.assertIn("bi-heart-fill", html, "o coração tem de ser Bootstrap Icon")
         for emoji in ("💜", "❤", "♥"):
@@ -105,11 +106,11 @@ class FooterOnEveryScreen(unittest.TestCase):
             )
 
     def test_footer_sits_at_the_end_of_login_page(self):
-        """O rodape fica no final da pagina (abaixo do cartao), nao ao lado.
+        """The footer sits at the end of the page (below the card), not beside it.
 
-        O body precisa ser d-flex flex-column min-vh-100 para que o flexbox
-        organize os elementos verticalmente, e o card deve ficar dentro de um
-        wrapper com flex-grow-1 empurrando o rodape para a base da tela.
+        The body needs to be d-flex flex-column min-vh-100 so that flexbox lays the
+        elements out vertically, and the card has to be inside a wrapper with
+        flex-grow-1 pushing the footer to the bottom of the screen.
         """
         html = self.html(self.screens()["login"])
         self.assertIn("d-flex flex-column min-vh-100 justify-content-between", html)
@@ -119,7 +120,7 @@ class FooterOnEveryScreen(unittest.TestCase):
         self.assertGreater(footer_position, pos_card, "O rodapé deve ficar abaixo do cartão de login")
 
     def test_logout_message_shows_on_login(self):
-        """Quando o usuario faz logout, o login deve exibir o banner informativo."""
+        """When the user signs out, the login page has to show the information banner."""
         html = self.render.render_login_page(message="Sessão encerrada com sucesso.").decode("utf-8")
         self.assertIn("alert-info", html)
         self.assertIn("Sessão encerrada com sucesso.", html)

@@ -1,17 +1,19 @@
-"""Os três painéis servem exatamente as mesmas rotas.
+"""The three dashboards serve exactly the same routes.
 
-Uma rota que existe num irmão e não nos outros é o jeito mais silencioso de os
-três se separarem: nada quebra, a suíte fica verde, e a diferença só aparece
-quando alguém segue a documentação de um produto usando o outro.
+A route that exists in one sibling and not in the others is the quietest way for
+the three to drift apart: nothing breaks, the suite stays green, and the
+difference only shows up when someone follows the documentation of one product
+while using another.
 
-Aconteceu de verdade com o SAML: a implementação foi portada para o `sso.py` dos
-três -- as funções `saml_disponivel`, `url_de_ida_saml` e `processa_resposta_saml`
-existem em todos -- mas as rotas `/sso/saml/*` ficaram só no LiteLlmRTKSync.
-Resultado: dois produtos com o código de federação inteiro e nenhuma porta para
-entrar nele. O `sso.py` convergiu, o `web.py` não, e nenhum teste percebeu.
+It really happened with SAML: the implementation was ported to the `sso.py` of
+all three -- the functions `saml_available`, `saml_redirect_url` and
+`process_saml_response` exist in every one -- but the `/sso/saml/*` routes stayed
+only in LiteLlmRTKSync. Result: two products with all the federation code and no
+door to get into it. `sso.py` converged, `web.py` did not, and no test noticed.
 
-Este teste lê o conjunto de rotas declarado por cada `web.py` e exige que os três
-sejam iguais. Ele não roda o servidor: compara o contrato, que é o que diverge.
+This test reads the set of routes declared by each `web.py` and requires the
+three to be equal. It does not run the server: it compares the contract, which is
+what diverges.
 """
 
 import pathlib
@@ -21,9 +23,9 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIBLINGS = ("9RTKSync", "OmniRTKSync", "LiteLlmRTKSync")
 
-# Rotas que o produto TEM de servir, independentemente do gateway por trás.
-# Entram aqui as que algum pedido explícito criou -- assim o teste também
-# documenta por que cada uma existe.
+# Routes the product MUST serve, regardless of the gateway behind it. The ones
+# that some explicit request created go in here -- so the test also documents
+# why each one exists.
 REQUIRED_ROUTES = {
     "/": "a tela inicial",
     "/login": "o formulário próprio, que substituiu o Basic Auth",
@@ -50,27 +52,27 @@ def package_of(root):
 
 
 def routes_of(web_path):
-    """As rotas que o servidor declara, sem rodá-lo.
+    """The routes the server declares, without running it.
 
-    Lê só onde rota é DECLARADA -- o conjunto `KNOWN_ROUTES` e as comparações
-    de caminho no despacho. Pegar qualquer literal `"/..."` do arquivo era
-    frágil: uma URL de CDN numa docstring ou um `log("acesso a /logs negado")`
-    viraria rota, e o teste acusaria divergência que não existe.
+    It reads only where a route is DECLARED -- the `KNOWN_ROUTES` set and the path
+    comparisons in the dispatch. Picking up any `"/..."` literal of the file was
+    fragile: a CDN URL in a docstring or a `log("access to /logs denied")` would
+    become a route, and the test would report a divergence that does not exist.
     """
     text = web_path.read_text(encoding="utf-8")
     routes = set()
 
-    # 1. O conjunto declarado, que é o que decide entre servir e devolver 404.
+    # 1. The declared set, which is what decides between serving and returning 404.
     block = re.search(r"KNOWN_ROUTES\s*=\s*\{(.*?)\}", text, re.S)
     if block:
         routes |= set(re.findall(r'"(/[a-z0-9/_.-]*)"', block.group(1)))
 
-    # 2. O despacho: `if caminho == "/x"` / `elif self.path == "/x"` e o
-    #    startswith que trata uma família inteira.
+    # 2. The dispatch: `if path == "/x"` / `elif self.path == "/x"` and the
+    #    startswith that handles a whole family.
     routes |= set(re.findall(r'path\s*==\s*"(/[a-z0-9/_.-]*)"', text))
     routes |= set(re.findall(r'startswith\(\s*"(/[a-z0-9/_.-]*)"', text))
 
-    # 3. Os prefixos declarados cobrem tudo abaixo deles.
+    # 3. The declared prefixes cover everything below them.
     block = re.search(r"KNOWN_PREFIXES\s*=\s*\((.*?)\)", text, re.S)
     if block:
         routes |= set(re.findall(r'"(/[a-z0-9/_.-]*)"', block.group(1)))
@@ -79,7 +81,7 @@ def routes_of(web_path):
 
 
 def covered_by_prefix(route, routes):
-    """Uma rota servida por um prefixo declarado conta como servida."""
+    """A route served by a declared prefix counts as served."""
     return any(p.endswith("/") and route.startswith(p) for p in routes)
 
 
@@ -101,7 +103,7 @@ class AllThreeServeTheSameRoutes(unittest.TestCase):
                 )
 
     def test_no_sibling_serves_a_route_others_lack(self):
-        """Simetria nos dois sentidos: sobrar rota também é divergir."""
+        """Symmetry in both directions: a route left over is divergence too."""
         for sibling in SIBLINGS:
             sibling_root = ROOT.parent / sibling
             if sibling_root.resolve() == ROOT or not sibling_root.is_dir():

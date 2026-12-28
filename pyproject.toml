@@ -20,16 +20,17 @@ classifiers = [
     "Topic :: Utilities",
 ]
 
-# OIDC nao aparece aqui de proposito: ele sai inteiro com a biblioteca padrao
-# (urllib, hashlib, hmac, secrets, base64), e nao ha dependencia a declarar.
+# OIDC does not show up here on purpose: it works entirely with the standard
+# library (urllib, hashlib, hmac, secrets, base64), and there is no dependency
+# to declare.
 #
-# SAML2 exige dependencia externa, e nao ha versao honesta com a biblioteca
-# padrao: `xml.etree.canonicalize` implementa C14N 2.0 e o SAML assina sobre
-# exclusive c14n 1.0; nao ha verificacao RSA na biblioteca padrao; e defender-se
-# de XML Signature Wrapping exige amarrar a referencia da assinatura ao elemento
-# efetivamente lido. Fica como extra, importado de forma preguicosa: quem so
-# quer OIDC nao carrega nada, e sem a biblioteca a aba SAML da tela aparece
-# desabilitada em vez de o painel quebrar.
+# SAML2 needs an external dependency, and there is no honest version with the
+# standard library: `xml.etree.canonicalize` implements C14N 2.0 and SAML signs
+# over exclusive c14n 1.0; there is no RSA verification in the standard library;
+# and defending against XML Signature Wrapping requires tying the signature
+# reference to the element actually read. It stays an extra, imported lazily:
+# whoever only wants OIDC loads nothing, and without the library the SAML tab on
+# the screen shows up disabled instead of the dashboard breaking.
 [project.optional-dependencies]
 saml = ["python3-saml>=1.16"]
 test = [
@@ -54,10 +55,10 @@ where = ["src"]
 [tool.setuptools.package-data]
 "*" = ["locales/*.json"]
 
-# A suite deste repositorio mora em tests/, e so ali. Sem esta linha o
-# `python3 -m pytest` varre o diretorio inteiro e tenta coletar o clone do
-# upstream em tmp/litellm -- centenas de erros de import de um projeto que nao e
-# este, e a suite daqui nem chega a rodar.
+# This repository's suite lives in tests/, and only there. Without this line
+# `python3 -m pytest` scans the whole directory and tries to collect the
+# upstream clone in tmp/litellm -- hundreds of import errors from a project that
+# is not this one, and the suite here does not even run.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]

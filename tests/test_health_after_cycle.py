@@ -1,14 +1,14 @@
-"""O `/healthz` não fica preso ao que a sondagem viu ANTES do ciclo.
+"""`/healthz` does not stay stuck on what the probe saw BEFORE the cycle.
 
-A sondagem ao gateway é memorizada por 30 s. Na partida, o healthcheck chega
-antes da primeira leitura administrativa: só o liveliness respondeu, a sondagem
-diz "sim" e esse "sim" ficava guardado. O ciclo terminava logo depois com a
-master key recusada, e o `/healthz` seguia respondendo 200 (e o cartão ONLINE)
-até a memória vencer. Medido na bancada ao vivo: 200 por 30 s com a chave errada.
+The gateway probe is cached for 30 s. At startup, the healthcheck arrives before
+the first management read: only liveliness had answered, the probe says "yes"
+and that "yes" was kept. The cycle ended right after with the master key refused,
+and `/healthz` went on answering 200 (and the card ONLINE) until the cache
+expired. Measured on the live test bench: 200 for 30 s with the wrong key.
 
-O ciclo agora descarta a sondagem memorizada, nos dois sentidos: o "sim" antigo
-não sobrevive a uma leitura recusada, e o "não" antigo não sobrevive a uma
-leitura que deu certo.
+The cycle now discards the cached probe, in both directions: the old "yes" does
+not survive a refused read, and the old "no" does not survive a read that
+succeeded.
 """
 
 import json
@@ -59,7 +59,7 @@ class FakeHttpResponse:
 
 
 class FakeProxy:
-    """Responde como a variante em vigor; o teste troca a variante no meio."""
+    """Answers like the variant in force; the test swaps the variant midway."""
 
     def __init__(self, variant):
         self.variant = variant
@@ -96,7 +96,7 @@ class TestHealthAfterCycle(unittest.TestCase):
             web_host="127.0.0.1",
             web_port=0,
             validate_credentials=False,
-            # Sem o laço automático: o teste decide quando o ciclo roda.
+            # Without the automatic loop: the test decides when the cycle runs.
             cron_enabled=False,
         )
         self.proxy = FakeProxy(variant)
@@ -114,13 +114,13 @@ class TestHealthAfterCycle(unittest.TestCase):
 
     def test_a_probe_from_before_the_cycle_does_not_outlive_a_refused_key(self):
         self.start_server(MASTER_KEY_REFUSED)
-        # Antes de qualquer leitura administrativa vale só o liveliness.
+        # Before any management read only liveliness counts.
         self.assertEqual(self.healthz(), (200, b"OK"))
 
         digest = self.server.execute_cycle()
         self.assertFalse(digest["success"])
 
-        # Logo depois do ciclo, sem esperar a memória da sondagem vencer.
+        # Right after the cycle, without waiting for the cached probe to expire.
         self.assertEqual(self.healthz(), (503, b"LITELLM_UNREACHABLE"))
 
     def test_a_refusal_from_before_the_cycle_does_not_outlive_a_good_read(self):
@@ -140,7 +140,7 @@ class TestHealthRechecksAfterLiveliness(unittest.TestCase):
         client = GatewayClient("http://proxy-do-teste:4000", "sk-master-falsa", opener=None)
 
         def slow_liveliness(path, *a, **k):
-            # Enquanto o liveliness "viaja", o ciclo anota a leitura recusada.
+            # While liveliness is "in flight", the cycle records the refused read.
             client._record_read("/key/list", disproven=True)
             return "I'm alive!"
 

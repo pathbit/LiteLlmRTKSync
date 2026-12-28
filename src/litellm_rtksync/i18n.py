@@ -1,19 +1,19 @@
-"""Internacionalização da interface do painel.
+"""Internationalization of the dashboard interface.
 
-Idioma padrão: português (pt-br). Inglês e espanhol são opcionais e escolhidos
-pelo seletor de bandeiras no topo do painel e no cabeçalho do login. A escolha é
-persistida em SQLite (ver prefs.py), em cookies e em localStorage/sessionStorage,
-sobrevivendo a troca de navegador, reinicializações e limpezas de sessão.
+Default language: Portuguese (pt-br). English and Spanish are optional and
+chosen through the flag selector at the top of the dashboard and in the login
+header. The choice is persisted in SQLite (see prefs.py), in cookies and in
+localStorage/sessionStorage, surviving a browser change, restarts and session
+cleanups.
 
-Os catálogos de tradução ficam armazenados em arquivos JSON em `locales/*.json`,
-sendo carregados dinamicamente na inicialização e sob demanda via
-`recarrega_traducoes()`.
+The translation catalogs are stored as JSON files in `locales/*.json` and are
+loaded dynamically at startup and on demand via `reload_translations()`.
 
-Chave ausente numa tradução cai para o padrão, nunca para a chave crua.
+A key missing from a translation falls back to the default, never to the raw key.
 
-O catálogo é o mesmo texto nos três irmãos. O nome do produto e o do gateway
-nunca são escritos aqui: entram por interpolação a partir de `identity.py`,
-que é o único arquivo onde eles moram.
+The catalog is the same text in all three siblings. The product name and the
+gateway name are never written here: they come in by interpolation from
+`identity.py`, which is the only file where they live.
 """
 
 import json
@@ -24,7 +24,7 @@ from .identity import PRODUCT_LABELS, GATEWAY_NAME
 
 DEFAULT_LANGUAGE = "pt"
 
-# Código do idioma -> (rótulo nativo, classe de bandeira do flag-icons)
+# Language code -> (native label, flag-icons flag class)
 LANGUAGES: Dict[str, tuple] = {
     "pt": ("Português", "fi-br"),
     "en": ("English", "fi-us"),
@@ -35,7 +35,7 @@ LOCALES_DIR = pathlib.Path(__file__).resolve().parent / "locales"
 
 
 def load_catalog(language: str) -> Dict[str, str]:
-    """Carrega o catálogo do arquivo JSON, interpolando o gateway de identity.py."""
+    """Loads the catalog from the JSON file, interpolating the gateway from identity.py."""
     path = LOCALES_DIR / f"{language}.json"
     if path.is_file():
         try:
@@ -51,7 +51,7 @@ def load_catalog(language: str) -> Dict[str, str]:
 
 
 def load_all_translations() -> Dict[str, Dict[str, str]]:
-    """Carrega todos os idiomas suportados do disco."""
+    """Loads all supported languages from disk."""
     translations: Dict[str, Dict[str, str]] = {}
     for code in LANGUAGES:
         translations[code] = load_catalog(code)
@@ -62,7 +62,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = load_all_translations()
 
 
 def reload_translations() -> None:
-    """Recarrega os catálogos JSON do disco em tempo de execução."""
+    """Reloads the JSON catalogs from disk at runtime."""
     global TRANSLATIONS
     fresh = load_all_translations()
     for lang, catalog in fresh.items():
@@ -71,7 +71,7 @@ def reload_translations() -> None:
 
 
 def normalize_language(code: str) -> str:
-    """Normaliza um código de idioma para um dos suportados, caindo no padrão."""
+    """Normalizes a language code to a supported one, falling back to the default."""
     if not code:
         return DEFAULT_LANGUAGE
     base = str(code).strip().lower().replace("_", "-").split("-")[0]
@@ -79,11 +79,11 @@ def normalize_language(code: str) -> str:
 
 
 def translate(key: str, lang: str = DEFAULT_LANGUAGE, **params) -> str:
-    """Traduz uma chave, com fallback para o idioma padrão e interpolação opcional."""
+    """Translates a key, with fallback to the default language and optional interpolation."""
     lang = normalize_language(lang)
-    # O rótulo do produto vem primeiro: são as poucas chaves que dependem do que
-    # ESTE gateway faz, e elas moram em identity.py justamente para que o
-    # catálogo possa ser o mesmo texto nos três irmãos.
+    # The product label comes first: these are the few keys that depend on what
+    # THIS gateway does, and they live in identity.py precisely so that the
+    # catalog can be the same text in all three siblings.
     text = PRODUCT_LABELS.get(lang, {}).get(key)
     if text is None:
         text = TRANSLATIONS.get(lang, {}).get(key)

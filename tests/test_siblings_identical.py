@@ -1,36 +1,37 @@
-"""Os módulos comuns são o MESMO texto nos três irmãos, byte a byte.
+"""The common modules are the SAME text in the three siblings, byte for byte.
 
-9RTKSync, OmniRTKSync e LiteLlmRTKSync são a mesma aplicação. O que muda entre
-eles é cor, nome, logo, identidade visual e a quem cada um se conecta — e isso
-mora inteiro em `identity.py` (o que é identidade) e em `gateway.py` (o que é
-domínio do gateway). Todo o resto tem de ser o mesmo arquivo, ou "são quase
-clones" vira uma promessa que ninguém consegue conferir.
+9RTKSync, OmniRTKSync and LiteLlmRTKSync are the same application. What changes
+between them is color, name, logo, visual identity and whom each one connects to
+-- and that lives entirely in `identity.py` (what is identity) and in
+`gateway.py` (what is the gateway's domain). Everything else has to be the same
+file, or "they are almost clones" becomes a promise nobody can check.
 
-São DUAS medidas aqui, e elas não usam a mesma régua -- vale saber qual é qual
-antes de ler um número:
+There are TWO measures here, and they do not use the same ruler -- it is worth
+knowing which is which before reading a number:
 
-- `IDENTICOS` compara byte a byte, sem NORMALIZAR nada: zero substituição. Isso
-  só é possível porque (a) todo import intra-pacote é relativo nos três, de modo
-  que o nome do pacote não aparece no texto dos módulos, e (b) depois do cânone,
-  cor, nome de produto e nome de gateway só existem em `identity.py`, que não
-  está na lista. Um teste que normaliza é um teste que aceita divergência: a
-  cada `re.sub` a mais, um agente ganha uma brecha. Se algum dia for preciso
-  normalizar alguma coisa, a resposta certa é mover aquilo para `identity.py`;
-- `TETOS_DE_DIVERGENCIA` é a catraca dos módulos que AINDA estão convergindo, e
-  essa, sim, normaliza a identidade antes de medir -- senão o número seria
-  dominado pelo que muda de propósito.
+- `IDENTICAL_MODULES` compares byte for byte, without NORMALIZING anything: zero
+  substitution. That is only possible because (a) every intra-package import is
+  relative in all three, so the package name does not appear in the text of the
+  modules, and (b) after the canon, color, product name and gateway name exist
+  only in `identity.py`, which is not on the list. A test that normalizes is a
+  test that accepts divergence: with each extra `re.sub`, an agent gains a
+  loophole. If it is ever necessary to normalize something, the right answer is
+  to move that into `identity.py`;
+- `DIVERGENCE_CEILINGS` is the ratchet of the modules that are STILL converging,
+  and that one does normalize identity before measuring -- otherwise the number
+  would be dominated by what changes on purpose.
 
-Por isso zerar a catraca não promove um módulo sozinho: pode sobrar um `9Router`
-literal que a normalização escondeu. O módulo só entra em `IDENTICOS` quando a
-divergência normalizada chega a zero E os termos de identidade sumiram do texto
-bruto.
+That is why zeroing the ratchet does not promote a module by itself: a literal
+`9Router` that the normalization hid may be left over. The module only enters
+`IDENTICAL_MODULES` when the normalized divergence reaches zero AND the identity
+terms have disappeared from the raw text.
 
-Num clone isolado, sem os irmãos ao lado, o teste pula em vez de reprovar —
-ninguém deve precisar dos três repositórios para rodar a suíte de um.
+In an isolated clone, without the siblings next to it, the test skips instead of
+failing -- nobody should need the three repositories to run the suite of one.
 
-A lista cresce a cada módulo que converge. Ela é curta de propósito: só entra
-aqui o que JÁ é idêntico, para que o teste fique verde desde o primeiro dia e
-qualquer regressão apareça imediatamente, e não no fim de uma migração.
+The list grows with each module that converges. It is short on purpose: only what
+is ALREADY identical goes in here, so that the test stays green from the first
+day and any regression shows up immediately, not at the end of a migration.
 """
 
 import difflib
@@ -39,10 +40,10 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# Nome do diretório de cada irmão ao lado deste repositório.
+# Directory name of each sibling next to this repository.
 SIBLINGS = ("9RTKSync", "OmniRTKSync", "LiteLlmRTKSync")
 
-# Módulos que têm de ser o mesmo texto nos três, relativos a `src/<pacote>/`.
+# Modules that have to be the same text in all three, relative to `src/<package>/`.
 IDENTICAL_MODULES = (
     "auth.py",
     "credential_check.py",
@@ -58,51 +59,52 @@ IDENTICAL_MODULES = (
     "sso.py",
 )
 
-# Módulos que AINDA divergem, com o teto medido em 13/09/2026. A convergência
-# é trabalho de várias rodadas, e uma lista que só aceitasse zero deixaria a
-# guarda vermelha por semanas -- vermelho permanente é ruído, e ruído se ignora.
+# Modules that STILL diverge, with the ceiling measured on 2026-09-13. The
+# convergence is work for several rounds, and a list that only accepted zero would
+# leave the guard red for weeks -- permanent red is noise, and noise is ignored.
 #
-# Então isto é uma catraca: cada número só pode DESCER. Uma rodada que aumente a
-# divergência reprova na hora, mesmo que a suíte inteira esteja verde, porque
-# foi assim que os três se separaram em primeiro lugar -- ninguém percebeu.
+# So this is a ratchet: each number can only go DOWN. A round that increases the
+# divergence fails on the spot, even if the whole suite is green, because that is
+# how the three drifted apart in the first place -- nobody noticed.
 #
-# Quando um módulo chega a zero, ele sai daqui e entra em IDENTICOS. Esse é o
-# fim da linha: a lista de baixo vazia e a de cima com tudo.
+# When a module reaches zero, it leaves here and goes into IDENTICAL_MODULES. That
+# is the end of the line: the list below empty and the one above with everything.
 #
-# A medida normaliza o que DEVE mudar (nome do pacote, do produto, prefixo de
-# container e nome do gateway) antes de comparar; o que sobra é divergência de
-# verdade.
+# The measure normalizes what MUST change (name of the package, of the product,
+# container prefix and name of the gateway) before comparing; what is left is
+# real divergence.
 #
-# E a medida é feita em ORDEM CANÔNICA: o par é sempre comparado na direção
-# dada por IRMAOS, nunca "eu contra ele". Isso não é preciosismo -- o difflib
-# indexa a segunda sequência e devolve número diferente quando se troca a ordem
-# (o mesmo sso.py deu 1354 de um lado e 1388 do outro). Sem ordem fixa, a suíte
-# do 9RTKSync passava e a do LiteLlmRTKSync reprovava com os arquivos idênticos,
-# e o teto viraria uma régua que estica conforme quem mede.
+# And the measure is taken in CANONICAL ORDER: the pair is always compared in the
+# direction given by SIBLINGS, never "me against them". This is not fussiness --
+# difflib indexes the second sequence and returns a different number when the
+# order is swapped (the same sso.py gave 1354 from one side and 1388 from the
+# other). Without a fixed order, the 9RTKSync suite passed and the
+# LiteLlmRTKSync one failed with identical files, and the ceiling would become a
+# ruler that stretches according to who measures.
 #
-# Medidos em 13/09/2026, no par que mais diverge de cada módulo. Sem folga de
-# propósito: um teto com margem é permissão para piorar um pouco, e "um pouco"
-# foi como se chegou a mil linhas de diferença.
-# O teto de `web.py` subiu de 759 para 765 numa unica ocasiao, e a razao fica
-# registrada aqui porque a catraca existe justamente para exigir isso: seis
-# linhas entraram no LiteLlmRTKSync para corrigir uma tela que MENTIA. Com o
-# gateway fora do ar, `list_models()` levantava, o `except` devolvia lista vazia
-# e o painel dizia "o gateway respondeu com o catalogo vazio" -- o operador ia
-# procurar um cadastro faltando em vez de olhar o gateway.
+# Measured on 2026-09-13, on the pair that diverges most for each module. No
+# slack on purpose: a ceiling with a margin is permission to get a little worse,
+# and "a little" is how a thousand lines of difference were reached.
+# The ceiling of `web.py` went up from 759 to 765 on a single occasion, and the
+# reason is recorded here because the ratchet exists precisely to demand it: six
+# lines went into LiteLlmRTKSync to fix a screen that LIED. With the gateway
+# down, `list_models()` raised, the `except` returned an empty list and the
+# dashboard said "the gateway answered with an empty catalog" -- the operator
+# went looking for a missing registration instead of looking at the gateway.
 #
-# Nos irmaos o estado do catalogo nasce em `gateway.py` e chega pronto ao
-# `web.py` em duas linhas; no LiteLlmRTKSync a leitura acontece no proprio
-# `web.py`, entao sao quatro. A convergencia completa desse ponto e mover a
-# leitura para `gateway.py`, e isso continua em aberto.
-# `web.py` desceu de 578 para 574 em 25/12/2026: o import de `gateway` no
-# OmniRTKSync passou a ter o formato de uma linha por instrução dos irmãos.
+# In the siblings the catalog status is born in `gateway.py` and reaches `web.py`
+# ready, in two lines; in LiteLlmRTKSync the read happens in `web.py` itself, so
+# it takes four. The complete convergence of this point is to move the read into
+# `gateway.py`, and that is still open.
+# `web.py` went down from 578 to 574 on 2026-12-25: the `gateway` import in
+# OmniRTKSync took the one-line-per-statement format of the siblings.
 DIVERGENCE_CEILINGS = {
     "models.py": 7,
     "render.py": 560,
     "web.py": 573,
 }
 
-# O que cada produto troca de propósito, e que não conta como divergência.
+# What each product changes on purpose, and does not count as divergence.
 IDENTITY_REPLACEMENTS = (
     ("nine_rtksync", "omni_rtksync", "litellm_rtksync"),
     ("9RTKSync", "OmniRTKSync", "LiteLlmRTKSync"),
@@ -110,20 +112,20 @@ IDENTITY_REPLACEMENTS = (
     ("9Router", "OmniRoute", "LiteLLM"),
 )
 
-# Limite de linhas do diff mostrado na falha: o suficiente para ver o que mudou
-# sem despejar um arquivo inteiro no terminal.
+# Line limit of the diff shown on failure: enough to see what changed without
+# dumping a whole file into the terminal.
 DIFF_LINES = 40
 
 
 def canonical_order(name: str) -> int:
-    """Posição do repositório em IRMAOS; um clone renomeado vai para o fim.
+    """Position of the repository in SIBLINGS; a renamed clone goes to the end.
 
-    Serve para fixar a direção da comparação. A comparação ignora maiúsculas
-    porque nesta máquina o mesmo repositório é alcançado como `9RTKSync` e como
-    `9rtksync` -- o instalador editável gravou o caminho em minúsculas, e o
-    sistema de arquivos não distingue. Sem o `.lower()`, quem rodasse a suíte a
-    partir do caminho minúsculo caía no fim da ordem, media todos os pares
-    invertidos e via números que não batem com nenhum teto.
+    It serves to fix the direction of the comparison. The comparison ignores case
+    because on this machine the same repository is reached as `9RTKSync` and as
+    `9rtksync` -- the editable installer recorded the path in lowercase, and the file
+    system does not tell them apart. Without `.lower()`, whoever ran the suite from
+    the lowercase path fell to the end of the order, measured every pair reversed and
+    saw numbers that match no ceiling.
     """
     target = name.lower()
     for i, sibling in enumerate(SIBLINGS):
@@ -133,7 +135,7 @@ def canonical_order(name: str) -> int:
 
 
 def package_of(root: pathlib.Path):
-    """O diretório do pacote dentro de um repositório, pelo `identity.py`."""
+    """The package directory inside a repository, found through `identity.py`."""
     origin = root / "src"
     if not origin.is_dir():
         return None
@@ -193,12 +195,12 @@ class CommonModulesAreTheSameText(unittest.TestCase):
                     )
 
     def test_divergence_of_converging_modules_does_not_grow(self):
-        """Catraca: o que ainda difere só pode diferir menos a cada rodada.
+        """Ratchet: what still differs can only differ less each round.
 
-        Sem isto, a convergência depende de alguém lembrar de medir. Foi a falta
-        dessa medida que deixou o `sso.py` divergir em mil linhas entre irmãos
-        que saíram do mesmo desenho -- cada agente escreveu do seu jeito e
-        ninguém comparou.
+        Without this, convergence depends on someone remembering to measure. It was the
+        lack of this measure that let `sso.py` diverge by a thousand lines between
+        siblings that came out of the same design -- each agent wrote it their own way
+        and nobody compared.
         """
         my_package = package_of(ROOT)
         self.assertIsNotNone(my_package)
@@ -223,9 +225,9 @@ class CommonModulesAreTheSameText(unittest.TestCase):
                 mine, theirs = my_package / file_path, sibling_package / file_path
                 if not (mine.is_file() and theirs.is_file()):
                     continue
-                # Ordem canônica: quem vem antes em IRMAOS é sempre o lado
-                # esquerdo, seja ele "eu" ou "ele". Assim os três repositórios
-                # medem o mesmo par e chegam ao mesmo número.
+                # Canonical order: whoever comes first in SIBLINGS is always the left side,
+                # be it "me" or "them". That way the three repositories measure the same pair
+                # and arrive at the same number.
                 if canonical_order(sibling) < canonical_order(ROOT.name):
                     left, right = theirs, mine
                 else:

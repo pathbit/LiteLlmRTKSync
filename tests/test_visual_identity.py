@@ -1,19 +1,19 @@
-"""Contrato de identidade visual: mesma casca nos três painéis, paleta própria.
+"""Visual identity contract: same shell in the three dashboards, own palette.
 
-A regra do produto é uma só -- "os frontends devem ter os mesmos componentes,
-mas as cores mudam". Isso só se sustenta se a diferença entre os painéis estiver
-inteiramente nos VALORES de um conjunto fechado de tokens, e nunca na existência
-deles: um token a mais num painel é um componente que só ele sabe desenhar, e a
-simetria acaba ali.
+The product rule is just one -- "the frontends must have the same components, but
+the colors change". That only holds up if the difference between the dashboards
+is entirely in the VALUES of a closed set of tokens, and never in their
+existence: one extra token in a dashboard is a component only it knows how to
+draw, and the symmetry ends there.
 
-Desde o cânone, os valores não moram mais em `render.py`: moram em
-`identity.py`, o único arquivo do pacote que pode divergir dos irmãos. Este
-teste passou a ler de lá, e é por isso que ele mesmo é IDÊNTICO nos três
-repositórios — se o contrato fosse diferente em algum deles, este arquivo
-precisaria ser diferente, e `tests/test_siblings_identical.py` reprovaria.
+Since the canon, the values no longer live in `render.py`: they live in
+`identity.py`, the only file of the package that may diverge from the siblings.
+This test started reading from there, and that is why it is itself IDENTICAL in
+the three repositories — if the contract were different in any of them, this file
+would need to be different, and `tests/test_siblings_identical.py` would fail.
 
-Esta guarda existe porque a alternativa é alguém abrir as três telas lado a lado
-e reparar. Isso funcionou até parar de funcionar.
+This guard exists because the alternative is someone opening the three screens
+side by side and noticing. That worked until it stopped working.
 """
 
 import importlib
@@ -24,15 +24,15 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-# O pacote é o único diretório sob src/ que declara identidade. Descobri-lo em
-# vez de escrever o nome é o que permite este arquivo ser o mesmo nos três.
+# The package is the only directory under src/ that declares an identity. Finding
+# it instead of writing the name is what lets this file be the same in all three.
 PACKAGE_DIR = next(
     p for p in sorted((ROOT / "src").iterdir()) if (p / "identity.py").is_file()
 )
 RENDER = PACKAGE_DIR / "render.py"
 
-# Contrato fechado de identidade: exatamente estes nomes, nem um a mais. Um
-# nome extra aqui é uma decisão de produto que só um dos três tomou.
+# Closed identity contract: exactly these names, not one more. An extra name here
+# is a product decision that only one of the three made.
 IDENTITY_CONTRACT = frozenset(
     {
         "PRODUCT_NAME",
@@ -47,27 +47,27 @@ IDENTITY_CONTRACT = frozenset(
         "PALETTE",
         "SESSION_COOKIE_NAME",
         "STATE_COOKIE_NAME",
-        # As poucas chaves de tradução que dependem do que este gateway faz: o
-        # 9Router e o OmniRoute renovam credencial OAuth, o LiteLLM só
-        # inspeciona. Ficam aqui para que o catálogo de i18n.py possa ser o
-        # MESMO TEXTO nos três -- e é: os três arquivos têm o mesmo md5.
+        # The few translation keys that depend on what this gateway does: 9Router and
+        # OmniRoute refresh OAuth credentials, LiteLLM only inspects. They stay here so
+        # that the catalog of i18n.py can be the SAME TEXT in all three -- and it is: the
+        # three files have the same md5.
         "PRODUCT_LABELS",
     }
 )
 
-# Tokens de PAPEL: existem nos três, com valores diferentes em cada um.
+# ROLE tokens: they exist in all three, with different values in each one.
 CHROMATIC_ROLES = {
     "--bg", "--surface", "--surface-2", "--line",
     "--accent", "--accent-2", "--brand-a", "--brand-b", "--text-dim",
 }
 
-# `--text` é estrutural, mas o tema o emite junto da paleta: é conferido no
-# CSS DESENHADO, e não no código de render.py.
+# `--text` is structural, but the theme emits it along with the palette: it is
+# checked in the DRAWN CSS, not in the code of render.py.
 CANONICAL_TEXT_COLOR = "#e6e8ee"
 
-# Tokens ESTRUTURAIS: existem nos três com o MESMO valor. São o que faz o
-# Bootstrap obedecer à paleta em vez de trazer a dele, e por isso continuam
-# escritos em render.py -- não são identidade de ninguém.
+# STRUCTURAL tokens: they exist in all three with the SAME value. They are what
+# makes Bootstrap obey the palette instead of bringing its own, and that is why
+# they remain written in render.py -- they are nobody's identity.
 STRUCTURAL = {
     "--bs-btn-bg": "var(--accent)",
     "--bs-btn-border-color": "var(--accent)",
@@ -84,7 +84,7 @@ STRUCTURAL = {
 
 
 def identity_module():
-    """Carrega identity.py pelo caminho, sem depender do nome do pacote."""
+    """Loads identity.py by path, without depending on the package name."""
     target = PACKAGE_DIR / "identity.py"
     spec = importlib.util.spec_from_file_location("identity_under_test", target)
     module = importlib.util.module_from_spec(spec)
@@ -93,7 +93,7 @@ def identity_module():
 
 
 def tokens_of(text):
-    """Extrai `--token: valor;` de um trecho de CSS ou de código."""
+    """Extracts `--token: value;` from a stretch of CSS or code."""
     return {
         m.group(1): m.group(2).strip()
         for m in re.finditer(r"(--[a-z0-9-]+)\s*:\s*([^;{}]+);", text)
@@ -101,19 +101,19 @@ def tokens_of(text):
 
 
 def tokens_written_in_render():
-    """Tokens ainda declarados com valor literal dentro de render.py."""
+    """Tokens still declared with a literal value inside render.py."""
     return tokens_of(RENDER.read_text(encoding="utf-8"))
 
 
 def rendered_theme():
-    """O bloco `:root` como o painel realmente o serve."""
+    """The `:root` block as the dashboard really serves it."""
     module = importlib.import_module(f"{PACKAGE_DIR.name}.render")
     return tokens_of(module.theme_tokens())
 
 
 class IdentityContract(unittest.TestCase):
     def test_declares_exactly_the_contract_names(self):
-        """Nem a menos (peça sem identidade), nem a mais (decisão de um só)."""
+        """Neither fewer (a piece without identity), nor more (a decision of only one)."""
         declared_names = {
             name
             for name in vars(identity_module())
@@ -128,7 +128,7 @@ class IdentityContract(unittest.TestCase):
         )
 
     def test_palette_has_exactly_the_chromatic_roles(self):
-        """Nove papéis, nos três. Um a mais é um componente que só este desenha."""
+        """Nine roles, in all three. One more is a component only this one draws."""
         palette = set(identity_module().PALETTE)
         self.assertEqual(
             palette,
@@ -139,7 +139,7 @@ class IdentityContract(unittest.TestCase):
         )
 
     def test_each_chromatic_role_is_a_literal_color(self):
-        """Um `var(...)` aqui seria um papel que depende de outro para existir."""
+        """A `var(...)` here would be a role that depends on another one to exist."""
         for token, value in identity_module().PALETTE.items():
             self.assertRegex(
                 value,
@@ -150,7 +150,7 @@ class IdentityContract(unittest.TestCase):
 
 class TokenContract(unittest.TestCase):
     def test_render_declares_only_structural_tokens(self):
-        """Papel cromático em render.py é identidade vazando de volta para o comum."""
+        """A chromatic role in render.py is identity leaking back into the common code."""
         declared_names = tokens_written_in_render()
         leaked = set(declared_names) & CHROMATIC_ROLES
         self.assertEqual(
@@ -163,13 +163,13 @@ class TokenContract(unittest.TestCase):
         self.assertEqual(missing_vars, set(), f"tokens estruturais ausentes: {sorted(missing_vars)}")
 
     def test_rendered_theme_is_the_palette_plus_text(self):
-        """O `:root` servido ao navegador tem os nove papéis e a cor do texto."""
+        """The `:root` served to the browser has the nine roles and the text color."""
         expected_value = dict(identity_module().PALETTE)
         expected_value["--text"] = CANONICAL_TEXT_COLOR
         self.assertEqual(rendered_theme(), expected_value)
 
     def test_structural_tokens_have_canonical_values(self):
-        """O que não é cor tem de ser idêntico nos três, ou o componente muda de forma."""
+        """What is not color has to be identical in all three, or the component changes shape."""
         declared_names = tokens_written_in_render()
         for token, expected_value in STRUCTURAL.items():
             self.assertEqual(
@@ -181,18 +181,18 @@ class TokenContract(unittest.TestCase):
 
 class PaletteConsistency(unittest.TestCase):
     def test_each_chromatic_role_has_its_own_color(self):
-        """Dois papéis com a mesma cor é um papel que deixou de existir.
+        """Two roles with the same color is a role that stopped existing.
 
-        Se a borda e a marca valem o mesmo, elas viraram a mesma coisa na tela:
-        a separação entre superfícies some, ou a marca deixa de se destacar. O
-        token continua lá, mas não cumpre papel nenhum.
+        If the border and the brand have the same value, they became the same thing on
+        the screen: the separation between surfaces disappears, or the brand stops
+        standing out. The token is still there, but it plays no role at all.
         """
         palette = identity_module().PALETTE
 
-        # Espelhamento deliberado, igual nos três painéis: o gradiente da marca
-        # termina exatamente na cor de destaque, então `--brand-b` repete
-        # `--accent` por decisão de design, e não por descuido. Fica declarado
-        # aqui para que a guarda cubra o resto sem dar falso positivo nele.
+        # Deliberate mirroring, the same in the three dashboards: the brand gradient ends
+        # exactly on the accent color, so `--brand-b` repeats `--accent` by design
+        # decision, not by carelessness. It is declared here so that the guard covers the
+        # rest without giving a false positive on it.
         INTENTIONAL_MIRRORS = {frozenset({"--accent", "--brand-b"})}
 
         by_color = {}
@@ -206,7 +206,7 @@ class PaletteConsistency(unittest.TestCase):
         self.assertEqual(collisions, {}, "papéis diferentes com a mesma cor: " + repr(collisions))
 
     def test_depth_ladder_rises(self):
-        """bg mais escuro que surface, surface que surface-2, e a linha acima de todos."""
+        """bg darker than surface, surface than surface-2, and the line above them all."""
         palette = identity_module().PALETTE
 
         def luminance(token):
@@ -224,7 +224,7 @@ class PaletteConsistency(unittest.TestCase):
         )
 
     def test_favicon_uses_the_surface_tone(self):
-        """A moldura do ícone é `--surface`: a cor-base fica escura demais em 32px."""
+        """The icon frame is `--surface`: the base color is too dark at 32px."""
         ident = identity_module()
         self.assertEqual(
             ident.FAVICON_COLOR.lower(),

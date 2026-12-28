@@ -1,14 +1,13 @@
-"""Superfície do painel: autenticação, CSRF, cabeçalhos e vazamento.
+"""Surface of the dashboard: authentication, CSRF, headers and leaks.
 
-As mesmas regras dos projetos irmãos, porque foram aprendidas do mesmo jeito:
+The same rules as the sibling projects, because they were learned the same way:
 
-- o corpo do 401 é o que o navegador exibe ao apertar **ESC** no diálogo do
-  Basic Auth, então ele não pode ensinar credencial nenhuma;
-- os cabeçalhos de segurança valem em **toda** resposta, não só na página
-  principal;
-- um POST de outra origem chega com o Basic Auth anexado pelo próprio
-  navegador, então precisa ser recusado;
-- `unlimited` nunca aparece: validade não declarada é validade não declarada.
+- the body of the 401 is what the browser shows when **ESC** is pressed on the
+  Basic Auth dialog, so it cannot teach any credential;
+- the security headers apply to **every** response, not only to the main page;
+- a POST from another origin arrives with Basic Auth attached by the browser
+  itself, so it needs to be refused;
+- `unlimited` never appears: an undeclared expiry is an undeclared expiry.
 """
 
 import base64
@@ -33,7 +32,7 @@ class NoFollowRedirects(urllib.request.HTTPRedirectHandler):
 
 
 class FakeClient:
-    """Proxy de mentira: o teste é do painel, não da rede."""
+    """Fake proxy: the test is about the dashboard, not the network."""
 
     def health(self):
         return True
@@ -93,7 +92,7 @@ class TestDashboard(unittest.TestCase):
         DashboardHandler.cron_scheduler = None
         cls.tmp.cleanup()
 
-    # -- auxiliares ---------------------------------------------------------
+    # -- helpers ------------------------------------------------------------
 
     def auth_header(self, cred=None):
         cred = cred or f"admin:{self.recovery}"
@@ -123,14 +122,14 @@ class TestDashboard(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, e.headers.get("Location", "")
 
-    # -- autenticação -------------------------------------------------------
+    # -- authentication -----------------------------------------------------
 
     def test_the_panel_requires_credentials(self):
         status, _, _ = self.fetch("/", authenticated=False)
         self.assertEqual(status, 401)
 
     def test_the_401_body_never_teaches_a_credential(self):
-        """É exatamente o que o navegador mostra ao apertar ESC."""
+        """It is exactly what the browser shows when ESC is pressed."""
         _, body, _ = self.fetch("/", authenticated=False)
         lowered = body.lower()
         for forbidden in ("senha padr", "default password", "admin / ", "admin:"):
@@ -150,11 +149,11 @@ class TestDashboard(unittest.TestCase):
         self.assertEqual(status, 200)
 
     def test_the_credentials_updated_page_is_served_before_auth(self):
-        """Senão, trocar a senha terminaria num 401 cru: o navegador ainda manda a antiga."""
+        """Otherwise, changing the password would end in a raw 401: the browser still sends the old one."""
         status, _, _ = self.fetch("/credentials-updated", authenticated=False)
         self.assertEqual(status, 200)
 
-    # -- cabeçalhos ---------------------------------------------------------
+    # -- headers ------------------------------------------------------------
 
     REQUIRED_HEADERS = ("Referrer-Policy", "X-Content-Type-Options",
                     "X-Frame-Options", "Content-Security-Policy")
@@ -202,7 +201,7 @@ class TestDashboard(unittest.TestCase):
         self.assertEqual(status, 303)
 
     def test_a_matching_origin_wins_over_an_unexpected_fetch_site(self):
-        """Um valor inesperado de Sec-Fetch-Site não pode recusar POST legítimo."""
+        """An unexpected Sec-Fetch-Site value cannot refuse a legitimate POST."""
         status, target = self.post(
             "/actions/refresh",
             headers={"Origin": self.base_url, "Sec-Fetch-Site": "valor-que-nao-conhecemos"},
@@ -210,7 +209,7 @@ class TestDashboard(unittest.TestCase):
         self.assertEqual(status, 303)
         self.assertNotIn("tone=danger", target)
 
-    # -- política de senha --------------------------------------------------
+    # -- password policy ----------------------------------------------------
 
     def test_a_weak_password_is_refused_listing_every_broken_rule(self):
         status, target = self.post(
@@ -221,7 +220,7 @@ class TestDashboard(unittest.TestCase):
         self.assertEqual(status, 303)
         self.assertIn("tone=danger", target)
 
-    # -- vazamento ----------------------------------------------------------
+    # -- leaks --------------------------------------------------------------
 
     def test_the_page_never_carries_a_provider_key_or_a_token(self):
         _, body, _ = self.fetch("/")
@@ -245,16 +244,16 @@ class TestDashboard(unittest.TestCase):
         emojis = re.findall(r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF]", body)
         self.assertEqual(emojis, [], f"emojis na página: {emojis}")
 
-    # -- ações do agendador -------------------------------------------------
+    # -- scheduler actions --------------------------------------------------
 
     def test_the_panel_serves_the_same_actions_as_its_siblings(self):
-        """A barra do topo tem três controles nos três painéis, nesta ordem.
+        """The top bar has three controls in the three dashboards, in this order.
 
-        `/acoes/atualizar` saiu: recarregar a página e rodar o ciclo viraram um
-        botão só ("Sync now"), porque dois botões vizinhos que parecem fazer a
-        mesma coisa fazem o operador escolher no escuro. O modal de credenciais
-        continua servido, mas a partir do rodapé — trocar a própria senha não é
-        uma ação de sincronização e não pertence àquela barra.
+        `/actions/refresh` is gone: reloading the page and running the cycle became a
+        single button ("Sync now"), because two neighboring buttons that seem to do the
+        same thing make the operator choose in the dark. The credentials modal is still
+        served, but from the footer — changing your own password is not a sync action
+        and does not belong in that bar.
         """
         _, body, _ = self.fetch("/")
         for action in ("/actions/language", "/actions/cron", "/logout",
@@ -267,11 +266,11 @@ class TestDashboard(unittest.TestCase):
         )
 
     def test_there_is_only_one_route_that_runs_a_cycle(self):
-        """`/acoes/sincronizar` foi unificada em `/acoes/cron`, como nos irmãos.
+        """`/actions/synchronize` was merged into `/actions/cron`, as in the siblings.
 
-        Duas rotas para a mesma ação davam dois botões que faziam a mesma coisa,
-        e o ciclo disparado pela primeira não entrava no histórico do agendador —
-        a tela mostrava "nenhum ciclo executado" logo depois de executar um.
+        Two routes for the same action gave two buttons that did the same thing, and the
+        cycle fired by the first one did not enter the scheduler history — the screen
+        showed "no cycle has run" right after running one.
         """
         _, body, _ = self.fetch("/")
         self.assertNotIn("/actions/synchronize", body)
@@ -279,7 +278,7 @@ class TestDashboard(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_the_header_primary_button_runs_the_scheduler_cycle(self):
-        """O botão primário do cabeçalho é o mesmo dos irmãos e aponta para o cron."""
+        """The primary button of the header is the same as in the siblings and points to cron."""
         _, body, _ = self.fetch("/")
         self.assertIn('<form method="post" action="/actions/cron" class="m-0">\n'
                       '          <button class="btn btn-primary btn-sm" type="submit">', body)
@@ -291,7 +290,7 @@ class TestDashboard(unittest.TestCase):
         self.assertIn("notice=", target)
 
     def test_refreshing_only_reloads_and_does_not_claim_a_cycle_ran(self):
-        """`/acoes/atualizar` recarrega a tela; quem inspeciona é `/acoes/cron`."""
+        """`/actions/refresh` reloads the screen; what inspects is `/actions/cron`."""
         status, target = self.post("/actions/refresh", headers=self.SAME_ORIGIN)
         self.assertEqual(status, 303)
         self.assertIn("tone=info", target)
@@ -304,9 +303,9 @@ class TestDashboard(unittest.TestCase):
         state = json.loads(body)
         self.assertGreaterEqual(state["totalRuns"], 1)
         self.assertGreaterEqual(len(state["history"]), 1)
-        # O ciclo do painel inspeciona 2 chaves e 1 modelo do proxy de mentira.
+        # The dashboard cycle inspects 2 keys and 1 model of the fake proxy.
         self.assertEqual(state["history"][0]["totalInspected"], 3)
-        # E encontra a incoerência de limite que o ClienteFalso planta.
+        # And it finds the limit incoherence that FakeClient plants.
         self.assertGreaterEqual(state["history"][0]["findingsCount"], 1)
 
     def test_the_scheduler_status_never_carries_a_key(self):
@@ -320,20 +319,20 @@ class TestDashboard(unittest.TestCase):
         self.assertIn('id="historyModal"', body)
         self.assertIn('data-bs-target="#historyModal"', body)
 
-    # -- conteúdo -----------------------------------------------------------
+    # -- content ------------------------------------------------------------
 
     def test_each_row_offers_a_detail_modal(self):
-        """Mesmo padrão dos irmãos: coluna estreita com (i), detalhe por extenso."""
+        """Same pattern as the siblings: narrow column with (i), detail spelled out."""
         _, body, _ = self.fetch("/")
         for target in ("key-detail-0", "model-detail-0"):
             self.assertIn(f'data-bs-target="#{target}"', body, f"botão (i) de {target} ausente")
             self.assertIn(f'id="{target}"', body, f"modal {target} ausente")
 
     def test_no_detail_modal_is_nested_inside_a_table(self):
-        """Um `<div>` dentro de `<tbody>` é HTML inválido, e o navegador o move sozinho.
+        """A `<div>` inside `<tbody>` is invalid HTML, and the browser moves it on its own.
 
-        O modal precisa sair DEPOIS de `</table>`; dentro dela, o Bootstrap
-        acabaria com o diálogo remontado num lugar que ninguém escreveu.
+        The modal needs to come out AFTER `</table>`; inside it, Bootstrap would end up
+        with the dialog reassembled in a place nobody wrote.
         """
         _, body, _ = self.fetch("/")
         for table_html in re.findall(r"<table\b.*?</table>", body, re.S):
@@ -353,8 +352,8 @@ class TestDashboard(unittest.TestCase):
         self.assertIn("…" + SECRET_TOKEN[-6:], body)
 
     def test_the_team_column_shows_the_alias_not_the_raw_id(self):
-        # O achado de limite já citava 'time-restrito'; a tabela ao lado mostrava
-        # 't1'. Mesmo dado, dois nomes na mesma tela.
+        # The limit finding already mentioned 'team-restricted'; the table next to it
+        # showed 't1'. Same data, two names on the same screen.
         _, body, _ = self.fetch("/")
         self.assertIn("time-restrito", body)
         self.assertIn('title="t1"', body,
@@ -393,12 +392,12 @@ class TestDashboard(unittest.TestCase):
 
 
 class TestTeamLabel(unittest.TestCase):
-    """O apelido do time na tabela de chaves.
+    """The team alias in the keys table.
 
-    O `/key/list` do LiteLLM devolve `team_alias` sempre nulo — medido contra o
-    proxy real, inclusive com `include_team_keys=true`. O apelido só existe no
-    `/team/list`, então a tela depende de um join que o painel precisa fazer.
-    Sem servidor: é render puro e uma chamada de método com objeto de mentira.
+    LiteLLM's `/key/list` always returns `team_alias` null — measured against the
+    real proxy, including with `include_team_keys=true`. The alias only exists in
+    `/team/list`, so the screen depends on a join that the dashboard has to do.
+    No server: it is pure render and a method call with a fake object.
     """
 
     def keys(self, *team_ids):
@@ -411,8 +410,8 @@ class TestTeamLabel(unittest.TestCase):
         self.assertIn('title="t1"', html)
 
     def test_an_unknown_team_falls_back_to_the_id(self):
-        # Chave de um time que o /team/list não devolveu: mostrar o id é o certo,
-        # inventar rótulo não é.
+        # Key of a team that /team/list did not return: showing the id is right,
+        # inventing a label is not.
         html = render_keys_table(self.keys("t-fantasma"), 900, "en", {"t1": "time-restrito"})
         self.assertIn("t-fantasma", html)
 
@@ -430,10 +429,10 @@ class TestTeamLabel(unittest.TestCase):
         self.assertIn("time-restrito", modal)
 
     def build_state(self, client):
-        """Chama `collect_dashboard_state` com um objeto mínimo no lugar do handler.
+        """Calls `collect_dashboard_state` with a minimal object in place of the handler.
 
-        O handler é um `BaseHTTPRequestHandler`: instanciar de verdade exigiria
-        socket. O método só usa estes atributos, então basta oferecê-los.
+        The handler is a `BaseHTTPRequestHandler`: really instantiating it would require
+        a socket. The method only uses these attributes, so offering them is enough.
         """
         engine = type("Motor", (), {"client": client})()
         stub = type("Stub", (), {
@@ -463,7 +462,7 @@ class TestTeamLabel(unittest.TestCase):
         self.assertEqual(self.build_state(WithoutAlias())["team_aliases"], {"t9": "t9"})
 
     def test_a_broken_team_route_does_not_take_the_page_down(self):
-        # Versão de proxy sem /team/list não pode apagar a tabela de chaves.
+        # A proxy version without /team/list cannot erase the keys table.
         class BrokenRoute(FakeClient):
             def list_teams(self):
                 raise RuntimeError("/team/list indisponível")

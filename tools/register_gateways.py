@@ -1,64 +1,65 @@
 #!/usr/bin/env python3
-"""Cadastra os gateways encadeados — 9Router e OmniRoute — como provedores do LiteLLM.
+"""Registers the chained gateways — 9Router and OmniRoute — as LiteLLM providers.
 
-O 9Router é o `litellmrtk-9router`, que sobe nesta mesma stack; o OmniRoute
-continua sendo o gateway de uma stack vizinha.
+The 9Router is `litellmrtk-9router`, which comes up in this same stack;
+OmniRoute is still the gateway of a neighbor stack.
 
-O QUE ISTO RESOLVE
+WHAT THIS SOLVES
 
-Uma requisição que chega no LiteLLM sai por um dos dois gateways, e é o gateway
-que escolhe a conta e o provedor final. Para isso o proxy precisa de duas coisas
-que não vêm de graça:
+A request arriving at LiteLLM leaves through one of the two gateways, and the
+gateway picks the account and the final provider. For that the proxy needs two
+things that do not come for free:
 
-  1. ALCANCE. O 9Router é de casa: `litellmrtk-9router` sobe no mesmo compose
-     desta stack e é alcançado pela rede de gestão própria, sem depender de
-     mais nada. Foi a mudança que tornou a stack autossuficiente — antes este
-     script apontava para `9rtk-router`, que pertence à stack do 9RTKSync, e o
-     encadeamento só funcionava com o vizinho no ar.
+  1. REACH. 9Router is one of ours: `litellmrtk-9router` comes up in the same
+     compose as this stack and is reached over the stack's own management
+     network, depending on nothing else. That change made the stack
+     self-sufficient — before, this script pointed at `9rtk-router`, which
+     belongs to the 9RTKSync stack, and chaining only worked with the neighbor
+     up.
 
-     O OmniRoute continua sendo de OUTRA stack, e para ele o encontro acontece
-     numa segunda rede, `rtk-inference-net`, declarada como externa nos composes
-     e que só os gateways e este proxy compartilham. Sem ela, `omnirtk-router`
-     sequer resolve de dentro do container do LiteLLM.
+     OmniRoute still belongs to ANOTHER stack, and for it the meeting happens on
+     a second network, `rtk-inference-net`, declared as external in the composes
+     and shared only by the gateways and this proxy. Without it, `omnirtk-router`
+     does not even resolve from inside the LiteLLM container.
 
          docker network create rtk-inference-net
 
-  2. CREDENCIAL. Os dois gateways exigem uma chave própria em `/v1/*`, emitida
-     pelo painel de cada um (`POST /api/keys`). A do 9Router e a do OmniRoute
-     são validadas contra o SQLite local de cada gateway: não são
-     intercambiáveis, e é por isso que são duas variáveis distintas.
+  2. CREDENTIAL. Both gateways require their own key on `/v1/*`, issued by each
+     one's dashboard (`POST /api/keys`). The 9Router one and the OmniRoute one
+     are validated against each gateway's local SQLite: they are not
+     interchangeable, which is why they are two separate variables.
 
-DE ONDE VÊM AS CHAVES
+WHERE THE KEYS COME FROM
 
-Do ambiente, nunca de argv — argumento de linha de comando aparece em `ps` e no
-histórico do shell. `NINEROUTER_API_KEY` e `OMNIROUTE_API_KEY` moram no `.env`
-do repositório, que é gitignored. Este script as lê, as envia ao proxy uma vez
-(que as guarda cifradas no Postgres, com `LITELLM_SALT_KEY`) e nunca imprime o
-valor — só prefixo e tamanho.
+From the environment, never from argv — a command-line argument shows up in `ps`
+and in shell history. `NINEROUTER_API_KEY` and `OMNIROUTE_API_KEY` live in the
+repository's `.env`, which is gitignored. This script reads them, sends them to
+the proxy once (which stores them encrypted in Postgres, with
+`LITELLM_SALT_KEY`) and never prints the value — only prefix and length.
 
-POR QUE CREDENCIAL NOMEADA, E NÃO `api_key` SOLTA NO MODELO
+WHY A NAMED CREDENTIAL, NOT A LOOSE `api_key` ON THE MODEL
 
-`/model/info` apaga o campo `api_key` da resposta. Quem for depurar depois
-"qual credencial este modelo usa?" fica sem resposta. Já o
-`litellm_credential_name` a API preserva — a procedência continua legível sem
-que o segredo vaze. E a referência `os.environ/NOME` NÃO serve aqui: dentro de
-uma credencial nomeada o LiteLLM grava a string literal, e o gateway responde
-"Invalid API Key" (medido, e documentado em `seed_test_bench.py`).
+`/model/info` erases the `api_key` field from the response. Whoever later debugs
+"which credential does this model use?" gets no answer. The API does keep
+`litellm_credential_name`, so the provenance stays readable without the secret
+leaking. And the `os.environ/NAME` reference does NOT work here: inside a named
+credential LiteLLM stores the literal string, and the gateway answers
+"Invalid API Key" (measured, and documented in `seed_test_bench.py`).
 
-IDEMPOTENTE
+IDEMPOTENT
 
-Roda quantas vezes quiser: consulta `/credentials` e `/model/info` por nome
-antes de criar, e informa o que já existia.
+Run it as many times as you like: it looks up `/credentials` and `/model/info`
+by name before creating, and reports what already existed.
 
-USO
+USAGE
 
-Este repositório não tem `.venv` (ao contrário dos irmãos): o script só usa a
-biblioteca padrão, então o `python3` do sistema basta.
+This repository has no `.venv` (unlike the siblings): the script only uses the
+standard library, so the system `python3` is enough.
 
-    python3 tools/register_gateways.py             # cadastra (idempotente)
-    python3 tools/register_gateways.py --dry-run   # só mostra o que faria
-    python3 tools/register_gateways.py --check  # o que já está cadastrado
-    python3 tools/register_gateways.py --probe    # chamada real em cada gateway
+    python3 tools/register_gateways.py             # register (idempotent)
+    python3 tools/register_gateways.py --dry-run   # only show what it would do
+    python3 tools/register_gateways.py --check  # what is already registered
+    python3 tools/register_gateways.py --probe    # real call on each gateway
 """
 
 import argparse
@@ -68,8 +69,8 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional
 
-# As peças de HTTP administrativo já existem na bancada; reaproveitá-las evita
-# um segundo cliente com outro tratamento de 401 e outra mensagem de erro.
+# The admin HTTP pieces already exist in the test bench; reusing them avoids a
+# second client with different 401 handling and a different error message.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from seed_test_bench import (  # noqa: E402
@@ -82,71 +83,73 @@ from seed_test_bench import (  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_URL = "http://127.0.0.1:8083"
 
-# Prefixo próprio, para distinguir do que a bancada (`bench-`) cria e para
-# que a limpeza de um nunca leve o outro junto.
+# Its own prefix, to tell it apart from what the test bench (`bench-`) creates
+# and so that cleaning up one never takes the other along.
 PREFIX = "gateway-"
 
-# Os dois gateways irmãos.
+# The two sibling gateways.
 #
-# `api_base` COM `/v1`: o LiteLLM concatena "chat/completions" ao que receber.
-# Sem o `/v1` a requisição iria para
-# `http://litellmrtk-9router:20128/chat/completions` e o gateway devolveria 404
-# — que o proxy relata como erro do provedor, não como erro de configuração, e a
-# pista se perde.
+# `api_base` WITH `/v1`: LiteLLM appends "chat/completions" to whatever it gets.
+# Without `/v1` the request would go to
+# `http://litellmrtk-9router:20128/chat/completions` and the gateway would return
+# 404 — which the proxy reports as a provider error, not a configuration error,
+# and the clue is lost.
 #
-# `api_base` pelo NOME DO SERVIÇO, nunca `127.0.0.1:8383`: dentro do container
-# do LiteLLM o loopback é o próprio LiteLLM.
+# `api_base` by SERVICE NAME, never `127.0.0.1:8383`: inside the LiteLLM
+# container the loopback is LiteLLM itself.
 #
-# O prefixo duplo em `model` não é engano. O LiteLLM consome só o primeiro
-# segmento (`openai/`, que escolhe o dialeto) e manda o resto intacto no corpo.
-# Então `openai/ag/gemini-3.8-flash` chega ao 9Router como `ag/gemini-3.8-flash`,
-# que é como ele nomeia um modelo: `provedor/modelo`.
+# The double prefix in `model` is not a mistake. LiteLLM consumes only the first
+# segment (`openai/`, which picks the dialect) and sends the rest intact in the
+# body. So `openai/ag/gemini-3.8-flash` reaches 9Router as `ag/gemini-3.8-flash`,
+# which is how it names a model: `provider/model`.
 #
-# Os dois modelos abaixo são os que responderam 200 com texto quando medidos
-# direto no gateway, e ambos usam provedor por CHAVE DE API de propósito.
+# The two models below are the ones that answered 200 with text when measured
+# directly on the gateway, and both use an API KEY provider on purpose.
 #
-# `ag/...` (Antigravity) foi a primeira escolha e é a errada aqui: o Antigravity
-# entra no 9Router por OAuth, e uma conta OAuth vive no banco do gateway, que
-# mora num volume. Quem segue o caminho documentado de recomeçar do zero
-# (`docker compose down -v`) apaga a conta junto, e a chamada passa a falhar com
-# `No active credentials for provider: antigravity` -- que parece defeito da
-# integração e é só uma conta que precisa ser reconectada à mão, pela tela.
-# Provedor por chave de API se recadastra por script, e por isso serve de teste.
+# `ag/...` (Antigravity) was the first choice and is the wrong one here:
+# Antigravity joins 9Router through OAuth, and an OAuth account lives in the
+# gateway database, which sits in a volume. Whoever follows the documented way to
+# start from scratch (`docker compose down -v`) deletes the account too, and the
+# call starts failing with `No active credentials for provider: antigravity` --
+# which looks like a defect in the integration and is just an account that has to
+# be reconnected by hand, on the screen. An API key provider is re-registered by
+# script, and so serves as a test.
 #
-# E "medido direto no gateway" é literal: estar no `/v1/models` NÃO basta. O
-# catálogo do OmniRoute anuncia 1749 ids, e `groq/llama-3.3-70b-versatile` é um
-# deles — mas o caminho de inferência recusa esse mesmo id com 400 "not
-# available in the active live catalog for provider 'groq'". Anúncio e serviço
-# são listas diferentes; só a chamada real decide. Veja
+# And "measured directly on the gateway" is literal: being in `/v1/models` is NOT
+# enough. The OmniRoute catalog advertises 1749 ids, and
+# `groq/llama-3.3-70b-versatile` is one of them — but the inference path refuses
+# that same id with 400 "not available in the active live catalog for provider
+# 'groq'". What is advertised and what is served are different lists; only the
+# real call decides. See docs/wiki/Chaining-Gateways.md.
+#
+# Why NOT a combo here: `auto/best-fast` lets OmniRoute itself pick account and
+# provider, which is great in production and terrible for a test. Measured on
+# four consecutive calls, the combo always landed on an EXTRACTION model, which
+# returned `{"answer":"..."}`, `{"response":"..."}`, an unrelated date and a
+# rambling text before getting the requested echo right. A test that fails like
+# this is not measuring the integration -- it is measuring which model the combo
+# drew, and yields both false negatives (transport right, text different) and
+# false positives (text similar by chance). The concrete model isolates what we
+# want to prove: that the request crossed the network, was authenticated and
+# came back. The combo is still available for real use -- see
 # docs/wiki/Chaining-Gateways.md.
-#
-# Por que NÃO um combo aqui: `auto/best-fast` deixa o próprio OmniRoute escolher
-# conta e provedor, o que é ótimo em produção e péssimo para um teste. Medido em
-# quatro chamadas seguidas, o combo caiu sempre num modelo de EXTRAÇÃO, que
-# devolveu `{"answer":"..."}`, `{"response":"..."}`, uma data sem relação e um
-# texto divagante antes de acertar o eco pedido. Um teste que falha assim não
-# está medindo a integração -- está medindo qual modelo o combo sorteou, e
-# produz tanto falso negativo (transporte certo, texto diferente) quanto falso
-# positivo (texto por acaso parecido). O modelo concreto isola o que se quer
-# provar: que a requisição atravessou a rede, foi autenticada e voltou.
-# O combo continua disponível para uso real -- veja docs/wiki/Chaining-Gateways.md.
 GATEWAYS: List[Dict[str, Any]] = [
     {
         "name": "9router",
         "model_name": f"{PREFIX}9router-gemini",
         "model": "openai/gemini/gemini-3.8-flash",
-        # O 9Router DESTA stack, alcançado pela rede de gestão própria. Já
-        # apontou para `http://9rtk-router:20128/v1`, que pertence à stack do
-        # 9RTKSync: funcionava e era frágil -- derrubar a stack do vizinho
-        # quebrava a inferência daqui, e subir só esta stack dava um proxy sem
-        # para onde encadear. Ver docs/wiki/Chaining-Gateways.md.
+        # THIS stack's 9Router, reached over its own management network. It used to
+        # point at `http://9rtk-router:20128/v1`, which belongs to the 9RTKSync stack:
+        # it worked but was fragile -- taking down the neighbor's stack broke inference
+        # here, and bringing up only this stack gave a proxy with nothing to chain to.
+        # See docs/wiki/Chaining-Gateways.md.
         "api_base": "http://litellmrtk-9router:20128/v1",
-        # Endereco publicado no host: a conferencia da chave roda daqui, de
-        # fora das redes Docker, onde o nome interno nao resolve.
+        # Address published on the host: the key check runs from here, from outside
+        # the Docker networks, where the internal name does not resolve.
         "api_base_host": "http://127.0.0.1:8383/v1",
         "env_var": "NINEROUTER_API_KEY",
         "credential_name": f"{PREFIX}cred-9router",
-        # Só para dizer ao operador onde conferir o rastro da chamada.
+        # Only to tell the operator where to check the trace of the call.
         "container": "litellmrtk-9router",
     },
     {
@@ -163,7 +166,7 @@ GATEWAYS: List[Dict[str, Any]] = [
 
 
 def mask(value: str) -> str:
-    """Prefixo e tamanho. O valor de uma credencial não vai para a saída."""
+    """Prefix and length. A credential's value never goes to the output."""
     if not value:
         return "(vazia)"
     return f"{value[:6]}*** (len={len(value)})"
@@ -178,13 +181,13 @@ def existing_credentials(api: AdminAPI) -> set:
 
 
 def existing_models(api: AdminAPI) -> Dict[str, Dict[str, Any]]:
-    """Nome do modelo -> o que o proxy tem cadastrado nele.
+    """Model name -> what the proxy has registered on it.
 
-    Devolve um mapa, e não um conjunto de nomes, porque "já existe" não é a
-    pergunta toda: o modelo pode existir apontando para o gateway ERRADO. Foi o
-    que aconteceu ao mudar o encadeamento de `9rtk-router` (stack vizinha) para
-    `litellmrtk-9router` (esta stack) -- o nome não mudou, então a verificação
-    por nome dizia "já existe" e o `api_base` antigo sobrevivia no Postgres.
+    Returns a map, not a set of names, because "already exists" is not the whole
+    question: the model may exist pointing at the WRONG gateway. That is what
+    happened when chaining moved from `9rtk-router` (neighbor stack) to
+    `litellmrtk-9router` (this stack) -- the name did not change, so the check by
+    name said "already exists" and the old `api_base` survived in Postgres.
     """
     mapping: Dict[str, Dict[str, Any]] = {}
     for model in api.list_models():
@@ -201,7 +204,7 @@ def existing_models(api: AdminAPI) -> Dict[str, Dict[str, Any]]:
 
 
 def registrar(api: AdminAPI, write: bool = True) -> int:
-    """Garante credencial e modelo de cada gateway. Devolve quantos criou."""
+    """Ensures each gateway's credential and model. Returns how many it created."""
     creds = existing_credentials(api)
     models = existing_models(api)
     created = 0
@@ -215,12 +218,12 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
             continue
         log(f"  chave {gw['env_var']} = {mask(key)}")
 
-        # A chave do .env pode estar morta. Ela vive no banco do gateway, e esse
-        # banco mora num volume: apagar o volume -- que é o caminho documentado
-        # para recomeçar do zero -- leva a chave junto, enquanto o .env continua
-        # guardando o valor antigo. Sem esta conferência o script cadastraria
-        # tudo com uma credencial que já não vale, e o erro só apareceria mais
-        # tarde, na inferência, dizendo a coisa errada.
+        # The key in .env may be dead. It lives in the gateway database, and that
+        # database sits in a volume: deleting the volume -- which is the documented way
+        # to start from scratch -- takes the key along, while .env keeps the old value.
+        # Without this check the script would register everything with a credential that
+        # is no longer valid, and the error would only show up later, at inference,
+        # saying the wrong thing.
         refusal = check_gateway_credential(gw)
         if refusal:
             log(f"  ! {refusal}")
@@ -229,20 +232,20 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
 
         cred_name = gw["credential_name"]
         if cred_name in creds:
-            # "Já existe" não basta: ela pode guardar a chave ANTERIOR. O proxy
-            # cifra o valor e nunca o devolve, então não há como comparar --
-            # dá para recriar, e só. Foi exatamente o que aconteceu ao recriar
-            # as stacks: a credencial sobreviveu no Postgres do LiteLLM com a
-            # chave que morreu junto com o volume do gateway, e a inferência
-            # respondia 401 dizendo que o problema era a master key do proxy.
+            # "Already exists" is not enough: it may hold the PREVIOUS key. The proxy
+            # encrypts the value and never returns it, so there is no way to compare --
+            # it can be recreated, and that is all. That is exactly what happened when the
+            # stacks were recreated: the credential survived in LiteLLM's Postgres with the
+            # key that died along with the gateway volume, and inference answered 401
+            # saying the problem was the proxy's master key.
             if not write:
                 log(f"  ~ credencial '{cred_name}' seria recriada com a chave atual")
             else:
                 try:
                     api.request("DELETE", f"/credentials/{cred_name}", None)
                 except BenchError:
-                    # Versões diferentes expõem rotas diferentes para apagar;
-                    # se não deu, o POST abaixo ainda pode sobrescrever.
+                    # Different versions expose different delete routes;
+                    # if it failed, the POST below can still overwrite.
                     pass
                 api.request("POST", "/credentials", {
                     "credential_name": cred_name,
@@ -256,9 +259,9 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
             api.request("POST", "/credentials", {
                 "credential_name": cred_name,
                 "credential_info": {"custom_llm_provider": "openai"},
-                # Valor literal: dentro de uma credencial nomeada a referência
-                # `os.environ/NOME` seria gravada como string e recusada pelo
-                # gateway. O proxy cifra isto no Postgres.
+                # Literal value: inside a named credential the `os.environ/NAME` reference
+                # would be stored as a string and refused by the gateway. The proxy encrypts
+                # this in Postgres.
                 "credential_values": {"api_key": key},
             })
             log(f"  + credencial '{cred_name}' criada a partir de {gw['env_var']}")
@@ -266,10 +269,10 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
         model_name = gw["model_name"]
         registered = models.get(model_name)
         if registered is not None:
-            # Confere o DESTINO, não só o nome. Um `api_base` obsoleto é
-            # silencioso: o modelo aparece na lista, o `--probe` até responde
-            # 200, e a chamada sai pelo gateway antigo -- a linha de prova
-            # aparece no log do vizinho, e não no do gateway desta stack.
+            # Check the DESTINATION, not just the name. A stale `api_base` is
+            # silent: the model shows up in the list, `--probe` even answers
+            # 200, and the call leaves through the old gateway -- the proof line
+            # shows up in the neighbor's log, not in this stack's gateway log.
             current = registered.get("api_base")
             if current == gw["api_base"]:
                 log(f"  = modelo '{model_name}' já existe → {current}")
@@ -277,14 +280,14 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
             if not write:
                 log(f"  ~ modelo '{model_name}' seria reapontado: {current} → {gw['api_base']}")
                 continue
-            # Recriar em vez de atualizar: `/model/update` não existe em toda
-            # versão do proxy, e apagar-e-criar dá o mesmo resultado com uma
-            # rota só. O id é derivado do nome, então ele volta igual.
+            # Recreate instead of update: `/model/update` does not exist in every
+            # proxy version, and delete-then-create gives the same result with a
+            # single route. The id derives from the name, so it comes back the same.
             try:
                 api.request("POST", "/model/delete", {"id": gw["model_name"]})
             except BenchError:
-                # Versões diferentes expõem rotas diferentes para apagar; se
-                # não deu, o POST abaixo ainda tenta sobrescrever.
+                # Different versions expose different delete routes; if it
+                # failed, the POST below still tries to overwrite.
                 pass
         elif not write:
             log(f"  + modelo '{model_name}' seria criado → {gw['model']}")
@@ -296,19 +299,19 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
                 "api_base": gw["api_base"],
                 "litellm_credential_name": cred_name,
             },
-            # O id deriva do NOME do modelo, não do gateway. Enquanto era
-            # fixo por gateway, trocar o nome do modelo colidia com o id que já
-            # estava no banco e o proxy devolvia
-            # `HTTP 500 Failed to add model to db` -- sem nomear o id nem o
-            # modelo, o que manda quem lê procurar defeito em qualquer outro
-            # lugar. Id estável para o mesmo nome (a idempotência continua),
-            # diferente para nome diferente.
+            # The id derives from the model NAME, not from the gateway. While it was
+            # fixed per gateway, changing the model name collided with the id already
+            # in the database and the proxy returned
+            # `HTTP 500 Failed to add model to db` -- naming neither the id nor the
+            # model, which sends the reader looking for a defect anywhere else.
+            # Stable id for the same name (idempotency holds), different for a
+            # different name.
             "model_info": {"id": gw["model_name"]},
         })
-        # O sucesso é anunciado DEPOIS do POST, nunca antes. No reapontamento o
-        # modelo antigo já foi apagado quando esta linha roda: anunciar antes
-        # faria a falha do POST imprimir "reapontado" seguido de "falhou", com
-        # o modelo sumido do proxy e a saída dizendo o contrário.
+        # Success is announced AFTER the POST, never before. When repointing, the
+        # old model has already been deleted when this line runs: announcing first
+        # would make a failed POST print "repointed" followed by "failed", with
+        # the model gone from the proxy and the output saying the opposite.
         if registered is None:
             created += 1
             log(f"  + modelo '{model_name}' criado → {gw['model']}")
@@ -320,7 +323,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
 
 
 def check(api: AdminAPI) -> None:
-    """Mostra como cada modelo de gateway ficou cadastrado."""
+    """Shows how each gateway model ended up registered."""
     log("\nmodelos de gateway registrados neste proxy:")
     found = False
     for m in api.list_models():
@@ -333,27 +336,27 @@ def check(api: AdminAPI) -> None:
         log(f"    model      = {params.get('model')}")
         log(f"    api_base   = {params.get('api_base')}")
         log(f"    credencial = {params.get('litellm_credential_name') or '(nenhuma)'}")
-        # `api_key` sai da resposta do /model/info de propósito; se aparecesse
-        # aqui, seria segredo vazando num comando de conferência.
+        # `api_key` is left out of the /model/info response on purpose; if it showed up
+        # here, it would be a secret leaking in a check command.
         log(f"    api_key na resposta = {'sim' if params.get('api_key') else 'não (esperado)'}")
     if not found:
         log("  (nenhum — rode sem --check para cadastrar)")
 
 
 def check_gateway_credential(gw: Dict[str, Any]) -> str:
-    """Pergunta ao PRÓPRIO gateway se a credencial ainda vale.
+    """Asks the gateway ITSELF whether the credential is still valid.
 
-    Devolve "" quando a chave é aceita, ou a razão da recusa. Vai direto ao
-    gateway, sem passar pelo LiteLLM: um 401 vindo do proxy é ambíguo -- pode
-    ser a master key do LiteLLM ou a chave do gateway, e a mensagem que o proxy
-    devolve culpa a primeira mesmo quando o problema é a segunda.
+    Returns "" when the key is accepted, or the reason for the refusal. It goes
+    straight to the gateway, bypassing LiteLLM: a 401 from the proxy is ambiguous --
+    it can be about LiteLLM's master key or the gateway key, and the message the
+    proxy returns blames the former even when the problem is the latter.
     """
     key = os.environ.get(gw["env_var"], "")
     if not key:
         return f"{gw['env_var']} vazia no ambiente"
 
-    # O endereço interno só resolve de dentro da rede de inferência; daqui, do
-    # host, usa-se a porta publicada.
+    # The internal address only resolves from inside the inference network; from
+    # here, on the host, use the published port.
     base = gw.get("api_base_host") or gw["api_base"]
     url = base.rstrip("/") + "/models"
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {key}"})
@@ -368,34 +371,34 @@ def check_gateway_credential(gw: Dict[str, Any]) -> str:
                     f"A chave provavelmente morreu com o volume do gateway: "
                     f"rode este script sem --probe para criar uma nova.")
         return f"{gw['env_var']} devolveu HTTP {error.code} em {url}"
-    except Exception as error:  # rede, DNS, gateway fora do ar
+    except Exception as error:  # network, DNS, gateway down
         return f"não consegui falar com {gw['name']} em {url}: {type(error).__name__}"
 
 
 def probe_gateways(api: AdminAPI) -> int:
-    """Chama de verdade cada modelo de gateway e diz como conferir no gateway.
+    """Really calls each gateway model and says how to check it on the gateway.
 
-    Uma resposta bonita não prova nada sozinha: ela poderia ter vindo de outro
-    lugar. Por isso cada chamada leva uma palavra-marca e o comando que mostra a
-    linha correspondente NO LOG DO GATEWAY é impresso junto — é o casamento das
-    duas coisas que prova que a requisição realmente passou por lá.
+    A nice answer proves nothing by itself: it could have come from somewhere else.
+    So every call carries a marker word, and the command that shows the matching
+    line IN THE GATEWAY LOG is printed along with it — it is the match of the two
+    that proves the request really went through there.
     """
     failures = 0
     for gw in GATEWAYS:
         mark = f"PROVA-{gw['name'].upper()}"
         log(f"\n[{gw['name']}] chamando '{gw['model_name']}' …")
 
-        # PRIMEIRO a chave, DEPOIS a inferência. A ordem não é estética.
+        # The key FIRST, inference SECOND. The order is not cosmetic.
         #
-        # A inferência do OmniRoute responde 200 sem credencial nenhuma
-        # (fall-through em clientApi.ts:89-95), então um chat bem-sucedido ali
-        # NÃO prova que a chave vale -- prova só que o caminho existe. Foi
-        # exatamente o que aconteceu depois de recriar as stacks: as chaves
-        # tinham morrido com os volumes, o 9Router recusou e o OmniRoute
-        # respondeu "PROVA-OMNIROUTE" alegremente com uma credencial inválida.
+        # OmniRoute inference answers 200 with no credential at all
+        # (fall-through in clientApi.ts:89-95), so a successful chat there
+        # does NOT prove the key is valid -- it only proves the path exists. That is
+        # exactly what happened after recreating the stacks: the keys had died
+        # with the volumes, 9Router refused and OmniRoute cheerfully answered
+        # "PROOF-OMNIROUTE" with an invalid credential.
         #
-        # `/v1/models` é a rota que os DOIS protegem, e por isso é ela que
-        # separa "a chave vale" de "o caminho existe".
+        # `/v1/models` is the route BOTH protect, and so it is the one that
+        # tells "the key is valid" apart from "the path exists".
         key_status = check_gateway_credential(gw)
         if key_status:
             log(f"  ✗ CREDENCIAL: {key_status}")
@@ -407,12 +410,12 @@ def probe_gateways(api: AdminAPI) -> int:
                 "model": gw["model_name"],
                 "messages": [{"role": "user",
                               "content": f"Responda exatamente com a palavra: {mark}"}],
-                # 200, e não 40: `max_tokens` é orçamento TOTAL de saída, e num
-                # modelo de raciocínio o pensamento come esse orçamento antes de
-                # sobrar texto. Com 40 o granite gastou 41 tokens de raciocínio e
-                # devolveu `content` VAZIO com `finish_reason: length` -- que se
-                # lê como falha de integração sem ser uma. Com 200 (86 de
-                # raciocínio) a palavra sai inteira.
+                # 200, not 40: `max_tokens` is the TOTAL output budget, and on a
+                # reasoning model thinking eats that budget before any text is
+                # left. With 40, granite spent 41 reasoning tokens and returned
+                # EMPTY `content` with `finish_reason: length` -- which reads like
+                # an integration failure without being one. With 200 (86 of
+                # reasoning) the word comes out whole.
                 "max_tokens": 200,
             })
         except BenchError as e:
@@ -424,12 +427,12 @@ def probe_gateways(api: AdminAPI) -> int:
         usage = r.get("usage") or {}
         log(f"  ✓ HTTP 200 · conteúdo: {content!r}")
         log(f"    tokens: entrada={usage.get('prompt_tokens')} saída={usage.get('completion_tokens')}")
-        # Comparação exata, não `in`: um modelo que ecoa o prompt inteiro traz a
-        # marca dentro da resposta e passaria por acerto sem ter respondido nada.
+        # Exact comparison, not `in`: a model that echoes the whole prompt has the
+        # marker inside its answer and would pass without having answered anything.
         if content != mark:
-            # Não é erro de conexão: o caminho fechou e o gateway respondeu. É o
-            # modelo que o gateway escolheu que não seguiu a instrução — num
-            # combo, quem escolhe é ele, e a escolha muda entre chamadas.
+            # Not a connection error: the path closed and the gateway answered. It is
+            # the model the gateway picked that did not follow the instruction — in a
+            # combo the gateway does the picking, and the pick changes between calls.
             log(f"    ! o texto não traz '{mark}' — o caminho funcionou, mas o modelo "
                 f"que o gateway escolheu respondeu outra coisa.")
         log(f"    confira no gateway:  docker logs {gw['container']} --since 2m | tail -20")
@@ -456,8 +459,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
 
-    # O `.env` do repositório completa o ambiente sem sobrescrever o que já
-    # estiver exportado. É de lá que saem a master key e as chaves dos gateways.
+    # The repository's `.env` completes the environment without overwriting what is
+    # already exported. The master key and the gateway keys come from there.
     load_env_file(os.path.join(ROOT, ".env"))
 
     master_key = os.environ.get("LITELLM_MASTER_KEY", "")

@@ -1,26 +1,28 @@
 #!/usr/bin/env python3
-"""Mede o perfil de consumo real de um agente a partir do historico do Claude Code.
+"""Measures an agent's real consumption profile from the Claude Code history.
 
-Le APENAS os campos numericos de `usage`, o `message.id` e o `timestamp`.
-Nenhum conteudo de conversa e lido, agregado ou impresso.
+Reads ONLY the numeric `usage` fields, `message.id` and `timestamp`. No
+conversation content is read, aggregated or printed.
 
-Cuidado que muda o resultado: uma unica resposta da API costuma ser gravada em
-VARIAS linhas `type: "assistant"` (texto + cada bloco de ferramenta), todas com
-o mesmo `message.id` e o mesmo objeto `usage`. Contar linhas infla requisicoes e
-tokens em ~2x. Aqui cada `message.id` conta uma vez.
+A caveat that changes the result: a single API response is usually written as
+SEVERAL `type: "assistant"` lines (text + each tool block), all with the same
+`message.id` and the same `usage` object. Counting lines inflates requests and
+tokens by ~2x. Here each `message.id` counts once.
 
-A saida tem DOIS recortes, e confundi-los da numeros incompativeis para a mesma
-grandeza:
+The output has TWO cuts, and confusing them gives incompatible numbers for the
+same quantity:
 
-- sob `== historico inteiro ==`: tudo o que existe em `~/.claude/projects`, sem
-  filtro nenhum. E o par de contagens que mede a inflacao por nao deduplicar.
-- sob `== amostra ==`: so as sessoes que passaram pelos dois filtros declarados
-  abaixo (`MIN_TURNS_PER_SESSION` e `MIN_ACTIVE_SECONDS`). Por isso o total de
-  turnos da amostra e varias vezes menor que os `message.id` distintos do
-  historico: sao universos diferentes, de proposito.
+- under `== full history ==`: everything in `~/.claude/projects`, with no filter
+  at all. It is the pair of counts that measures the inflation from not
+  deduplicating.
+- under `== sample ==`: only the sessions that passed the two filters declared
+  below (`MIN_TURNS_PER_SESSION` and `MIN_ACTIVE_SECONDS`). That is why the
+  sample's turn total is several times smaller than the number of distinct
+  `message.id` in the history: they are different universes, on purpose.
 
-O numero que sai daqui e um INSTANTANEO: o historico cresce a cada sessao, entao
-rodar de novo na mesma maquina da outro resultado. O que reproduz e o metodo.
+The number that comes out of here is a SNAPSHOT: the history grows with every
+session, so running again on the same machine gives another result. What
+reproduces is the method.
 """
 
 import glob
@@ -30,26 +32,26 @@ import statistics
 from datetime import datetime, timedelta
 
 HISTORY_ROOT = os.path.expanduser("~/.claude/projects")
-IDLE_GAP = timedelta(minutes=20)   # lacuna que encerra uma "hora ativa"
-MIN_TURNS_PER_SESSION = 10         # sessao curta demais nao diz nada sobre ritmo
+IDLE_GAP = timedelta(minutes=20)   # gap that ends an "active hour"
+MIN_TURNS_PER_SESSION = 10         # a session that is too short says nothing about pace
 MIN_ACTIVE_SECONDS = 300
 
 
 def read_session(path):
-    """Le um arquivo de sessao.
+    """Reads a session file.
 
-    Devolve `(turns, raw_lines)`:
+    Returns `(turns, raw_lines, ids)`:
 
-    - `turns`: os turnos unicos do arquivo, ordenados no tempo, ja deduplicados
-      por `message.id`;
-    - `raw_lines`: quantas linhas `type: "assistant"` com `usage` positivo o
-      arquivo tem ANTES de deduplicar -- e a contagem que sustenta o fator de
-      inflacao publicado pela pagina de dimensionamento;
-    - `ids`: os `message.id` vistos, para a uniao global (uma sessao retomada
-      recopia linhas da anterior, entao id repetido entre arquivos existe).
+    - `turns`: the file's unique turns, ordered in time, already deduplicated by
+      `message.id`;
+    - `raw_lines`: how many `type: "assistant"` lines with positive `usage` the
+      file has BEFORE deduplication -- the count that supports the inflation factor
+      published on the sizing page;
+    - `ids`: the `message.id` values seen, for the global union (a resumed session
+      copies lines from the previous one, so ids do repeat across files).
 
-    As tres grandezas saem da mesma leitura de proposito: e a unica forma de a
-    razao entre elas ser reproduzivel por quem rodar o script.
+    All three quantities come from the same read on purpose: it is the only way for
+    the ratio between them to be reproducible by whoever runs the script.
     """
     turns = {}
     raw_lines = 0
@@ -80,11 +82,11 @@ def read_session(path):
                     )
                 except Exception:
                     continue
-                # Contada ANTES de deduplicar: e o numerador do fator de inflacao.
+                # Counted BEFORE deduplication: it is the numerator of the inflation factor.
                 raw_lines += 1
-                # Deduplicacao: uma resposta da API = um message.id, nao uma linha.
-                # Entre as linhas que repetem o id, fica a de maior contagem: as
-                # primeiras podem trazer `output_tokens` ainda parcial.
+                # Deduplication: one API response = one message.id, not one line.
+                # Among the lines that repeat the id, the one with the largest count stays: the
+                # first ones may carry a still partial `output_tokens`.
                 message_id = message.get("id") or f"{path}:{when.isoformat()}"
                 candidate = (when, fresh_input + cache_write, output, cache_read)
                 previous = turns.get(message_id)
@@ -96,7 +98,7 @@ def read_session(path):
 
 
 def active_seconds(turns):
-    """Tempo em que o agente esteve de fato requisitando, ignorando pausas longas."""
+    """Time the agent was actually sending requests, ignoring long pauses."""
     total = 0.0
     for previous, current in zip(turns, turns[1:]):
         delta = current[0] - previous[0]
@@ -116,14 +118,14 @@ def percentile(values, fraction):
 billable_input, output_tokens, cached_input, total_input = [], [], [], []
 request_rates, session_spans = [], []
 grand_billable = grand_output = grand_cached = grand_turns = 0
-# Historico INTEIRO, sem nenhum filtro de sessao: o par que mede a inflacao.
+# WHOLE history, with no session filter: the pair that measures the inflation.
 history_lines = 0
 history_ids = set()
 
 for session_path in glob.glob(os.path.join(HISTORY_ROOT, "**", "*.jsonl"), recursive=True):
     turns, raw_lines, ids = read_session(session_path)
-    # Acumulado antes dos filtros: estas duas contagens descrevem o historico
-    # todo, e nao a amostra que sobra depois do recorte por sessao.
+    # Accumulated before the filters: these two counts describe the whole
+    # history, not the sample left after the per-session cut.
     history_lines += raw_lines
     history_ids.update(ids)
     if len(turns) < MIN_TURNS_PER_SESSION:
@@ -143,17 +145,18 @@ for session_path in glob.glob(os.path.join(HISTORY_ROOT, "**", "*.jsonl"), recur
     grand_cached += sum(t[3] for t in turns)
     grand_turns += count
 
-# Primeiro recorte: o historico INTEIRO, sem filtro nenhum. Sao estas contagens,
-# e nao os totais da amostra, que medem quanto contar linha infla o numero.
+# First cut: the WHOLE history, with no filter at all. These counts, not the
+# sample totals, are what measure how much counting lines inflates the number.
 print("== historico inteiro (sem filtro de sessao) ==")
 print(f"linhas type=assistant com usage             : {history_lines}")
 print(f"message.id distintos                        : {len(history_ids)}")
 print(f"fator de inflacao por contar linha          : "
       f"{history_lines / max(1, len(history_ids)):.2f}x")
-# Segundo recorte: a AMOSTRA, so as sessoes que passaram pelos dois filtros
-# (MIN_TURNS_PER_SESSION e MIN_ACTIVE_SECONDS). Sessao curta nao diz nada sobre
-# ritmo, e e ritmo o que o resto do bloco mede. Por isso os turnos daqui sao
-# varias vezes menos que os message.id do historico: universos diferentes.
+# Second cut: the SAMPLE, only the sessions that passed the two filters
+# (MIN_TURNS_PER_SESSION and MIN_ACTIVE_SECONDS). A short session says nothing
+# about pace, and pace is what the rest of the block measures. That is why the
+# turns here are several times fewer than the history's message.id: different
+# universes.
 print(f"\n== amostra (sessoes com >= {MIN_TURNS_PER_SESSION} turnos "
       f"e >= {MIN_ACTIVE_SECONDS}s ativos) ==")
 print(f"sessoes analisadas                          : {len(request_rates)}")
@@ -172,8 +175,8 @@ print(f"fracao de leitura de cache no total         : {grand_cached / total_all 
 print(f"razao entrada total / entrada que conta     : "
       f"{statistics.median(total_input) / statistics.median(billable_input):.1f}x")
 
-# Concorrencia: quantas sessoes se sobrepoem no tempo. Numa maquina de um unico
-# operador isto mede paralelismo de subagentes, nao concorrencia de time.
+# Concurrency: how many sessions overlap in time. On a single-operator machine
+# this measures subagent parallelism, not team concurrency.
 events = []
 for start, end in session_spans:
     events.append((start, 1))

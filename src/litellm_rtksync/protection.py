@@ -1,28 +1,28 @@
-"""Freio contra força bruta e varredura automatizada, sem depender de ninguém.
+"""Throttle against brute force and automated scanning, relying on nobody else.
 
-Um painel preso ao loopback não precisa disso. Um painel atrás de um túnel
-precisa, e o túnel é um botão que o operador aperta quando quiser — então o
-freio tem de já estar aqui quando ele apertar.
+A dashboard held to loopback does not need this. A dashboard behind a tunnel
+does, and the tunnel is a button the operator presses whenever they like — so
+the throttle has to be here already when they press it.
 
-Três camadas, da mais barata para a mais cara:
+Three layers, from cheapest to most expensive:
 
-1. **Teto por janela.** Mais de `TENTATIVAS_POR_JANELA` tentativas de login no
-   mesmo endereço dentro de `JANELA_EM_SEGUNDOS` devolve **429** com
-   `Retry-After`. É o que para o script que tenta mil senhas por minuto.
+1. **Cap per window.** More than `ATTEMPTS_PER_WINDOW` sign-in attempts from the
+   same address within `WINDOW_SECONDS` returns **429** with `Retry-After`. It
+   is what stops the script that tries a thousand passwords a minute.
 
-2. **Espera que cresce.** Cada falha seguida atrasa a resposta seguinte, dobrando
-   até um teto. Um humano que errou a senha espera meio segundo; um robô que erra
-   sempre passa a esperar mais. O atraso é do lado do servidor: não há nada no
-   cliente para desligar.
+2. **Growing delay.** Each consecutive failure delays the next response, doubling
+   up to a cap. A human who mistyped the password waits half a second; a bot
+   that always fails ends up waiting longer. The delay is on the server side:
+   there is nothing on the client to turn off.
 
-3. **Desafio interativo direto.** Depois de `FALHAS_ATE_DESAFIO` falhas, o formulário
-   só é aceito com a seleção do item solicitado entre opções visuais. Instantâneo
-   para humanos (1 clique, zero travamento de CPU ou spinner), e barra scripts e
-   robôs que tentam ataques automatizados em massa. O desafio viaja assinado na
-   própria tela: o servidor só guarda o que já foi respondido.
+3. **Direct interactive challenge.** After `FAILURES_BEFORE_CHALLENGE` failures,
+   the form is only accepted with the requested item picked among visual
+   options. Instant for humans (1 click, no CPU freeze or spinner), and it stops
+   scripts and bots that try mass automated attacks. The challenge travels
+   signed in the screen itself: the server only keeps what was already answered.
 
-O estado vive em memória, por processo. Reiniciar zera os contadores, o que é
-aceitável: reiniciar é justamente o que um atacante não consegue fazer.
+The state lives in memory, per process. A restart resets the counters, which is
+acceptable: restarting is precisely what an attacker cannot do.
 """
 
 import base64
@@ -40,13 +40,13 @@ FAILURES_BEFORE_CHALLENGE = 3
 INITIAL_DELAY_SECONDS = 0.5
 MAX_DELAY_SECONDS = 5.0
 
-# Quantidade padrão e máxima de opções exibidas no desafio interativo.
+# Default and maximum number of options shown in the interactive challenge.
 DIFFICULTY = 4
 MAX_DIFFICULTY = 6
-# Desafios já respondidos, lembrados até vencerem: é o que os faz de uso único.
+# Answered challenges, remembered until they expire: this makes them single-use.
 STORED_ANSWERED_CHALLENGES = 10_000
 
-# Catálogo de itens do desafio interativo (identificador, ícone do Bootstrap Icons)
+# Catalog of interactive challenge items (identifier, Bootstrap Icons icon)
 CHALLENGE_ITEMS: Tuple[Tuple[str, str], ...] = (
     ("key", "bi-key-fill"),
     ("shield", "bi-shield-fill"),
@@ -89,12 +89,12 @@ ICON_MAP: Dict[str, str] = dict(CHALLENGE_ITEMS)
 
 
 def item_icon(item: str) -> str:
-    """Ícone Bootstrap correspondente ao item do desafio."""
+    """Bootstrap icon matching the challenge item."""
     return ICON_MAP.get(item, "bi-question-circle")
 
 
 def difficulty_for(address: str) -> int:
-    """Quantas opções exigir deste endereço, dado o histórico dele."""
+    """How many options to require from this address, given its history."""
     with _lock:
         failures = _failures.get(address, 0)
     extra = max(0, (failures - FAILURES_BEFORE_CHALLENGE) // 3)
@@ -111,7 +111,7 @@ _CHALLENGE_SECRET = secrets.token_bytes(32)
 
 
 def _prune(now: float) -> None:
-    """Descarta o que saiu da janela, para a memória não crescer sem limite."""
+    """Drops what left the window, so memory does not grow without limit."""
     for address in list(_attempts):
         recent = [t for t in _attempts[address] if now - t < WINDOW_SECONDS]
         if recent:
@@ -126,10 +126,10 @@ def _prune(now: float) -> None:
 
 
 def basic_key(address: str) -> str:
-    """A porta Basic conta à parte, na janela e nas falhas.
+    """The Basic door is counted separately, in the window and in the failures.
 
-    Um script com a senha velha não tranca o formulário de quem usa o mesmo
-    endereço, e quem erra no formulário não derruba o monitoramento.
+    A script with the old password does not lock the form for whoever uses the same
+    address, and someone failing on the form does not take down monitoring.
     """
     return f"basic {address}"
 
@@ -143,7 +143,7 @@ def sso_key(address: str) -> str:
 
 
 def register_attempt(address: str, now: Optional[float] = None) -> Tuple[bool, int]:
-    """Anota uma tentativa. Devolve (pode_seguir, segundos_para_tentar_de_novo).
+    """Records an attempt. Returns (may_proceed, seconds_until_retry).
 
     A refused attempt is not recorded: a flood would otherwise grow the memory and the
     cost of every request, and keep the window shut for as long as it lasted.
@@ -161,12 +161,12 @@ def register_attempt(address: str, now: Optional[float] = None) -> Tuple[bool, i
 
 
 def window_exhausted(address: str, now: Optional[float] = None) -> Tuple[bool, int]:
-    """O endereço já gastou as tentativas da janela? Pergunta sem anotar outra.
+    """Has the address used up the window's attempts? Asks without recording one.
 
-    É a pergunta da porta Basic. Lá todo pedido traz a credencial, então só a
-    falha é anotada (com `registra_tentativa`): contar também os acertos faria
-    o monitoramento que acerta sempre gastar a janela sozinho. Devolve
-    (esgotada, segundos_para_tentar_de_novo).
+    This is the Basic door's question. There every request carries the credential,
+    so only the failure is recorded (with `register_attempt`): counting successes
+    too would make monitoring that always succeeds use up the window by itself.
+    Returns (exhausted, seconds_until_retry).
     """
     now = now if now is not None else time.time()
     with _lock:
@@ -179,7 +179,7 @@ def window_exhausted(address: str, now: Optional[float] = None) -> Tuple[bool, i
 
 
 def just_went_over_the_cap(address: str) -> bool:
-    """Verdadeiro só na primeira recusa da janela: uma linha de log, não uma por pedido."""
+    """True only on the window's first refusal: one log line, not one per request."""
     with _lock:
         if address in _warned_of_ceiling or len(_attempts.get(address) or ()) < ATTEMPTS_PER_WINDOW:
             return False
@@ -187,15 +187,16 @@ def just_went_over_the_cap(address: str) -> bool:
         return True
 
 
-# A porta Basic pergunta (`janela_esgotada`), confere a senha e só depois anota
-# a falha. Em paralelo, todos os pedidos passavam pela pergunta antes de a
-# primeira falha ser anotada, e o teto virava o número de conexões que o cliente
-# abrisse de uma vez. Quem confere segura esta trava da pergunta à anotação.
+# The Basic door asks (`window_exhausted`), checks the password and only then
+# records the failure. In parallel, every request got past the question before
+# the first failure was recorded, and the cap became the number of connections
+# the client opened at once. Whoever checks holds this lock from question to
+# record.
 PASSWORD_CHECK_LOCK = threading.Lock()
 
 
 def failure_delay(address: str) -> float:
-    """Quanto o servidor segura a resposta, dado o histórico de falhas."""
+    """How long the server holds the response, given the failure history."""
     with _lock:
         failures = _failures.get(address, 0)
     if failures <= 0:
@@ -210,7 +211,7 @@ def record_failure(address: str) -> int:
 
 
 def clear_after_success(address: str) -> None:
-    """Quem acertou a senha deixa de ser suspeito."""
+    """Whoever got the password right is no longer a suspect."""
     with _lock:
         _failures.pop(address, None)
         _attempts.pop(address, None)
@@ -227,13 +228,13 @@ def _sign_challenge(payload: str) -> str:
 
 
 def _open_challenge(challenge: str, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
-    """O conteúdo de um desafio que saiu daqui e ainda vale; None para o resto."""
+    """The content of a challenge that came from here and is still valid; else None."""
     encoded, _, signature = str(challenge or "").partition(".")
     try:
         payload = base64.urlsafe_b64decode(encoded.encode("ascii")).decode("utf-8")
     except ValueError:
         return None
-    # Em bytes: o que vem do formulário pode não ser ASCII, e `compare_digest` levantaria.
+    # In bytes: what comes from the form may not be ASCII, and `compare_digest` would raise.
     if not hmac.compare_digest(
         signature.encode("utf-8", "surrogatepass"), _sign_challenge(payload).encode("ascii")
     ):
@@ -245,10 +246,11 @@ def _open_challenge(challenge: str, now: Optional[float] = None) -> Optional[Dic
 
 
 def new_challenge(option_count: Optional[int] = None) -> str:
-    """Cria um desafio interativo, válido pela mesma janela do teto.
+    """Creates an interactive challenge, valid for the same window as the cap.
 
-    Tudo vai assinado no próprio valor: emitir não guarda nada, então quem pede a
-    tela sem parar não derruba o desafio de quem está digitando a senha.
+    Everything goes signed in the value itself: issuing stores nothing, so someone
+    requesting the screen nonstop does not knock out the challenge of whoever is
+    typing the password.
     """
     count = DIFFICULTY if option_count is None else max(3, min(option_count, len(CHALLENGE_ITEMS)))
     chosen = secrets.SystemRandom().sample(CHALLENGE_ITEMS, count)
@@ -264,7 +266,7 @@ def new_challenge(option_count: Optional[int] = None) -> str:
 
 
 def challenge_details(challenge: str) -> Optional[Dict[str, Any]]:
-    """Devolve as opções e o item alvo do desafio, sem consumi-lo."""
+    """Returns the challenge's options and target item, without consuming it."""
     info = _open_challenge(challenge)
     if info is None:
         return None
@@ -275,7 +277,7 @@ def challenge_details(challenge: str) -> Optional[Dict[str, Any]]:
 
 
 def answer_matches(challenge: str, answer: str, difficulty: Optional[int] = None) -> bool:
-    """Confere a resposta do desafio e o consome (uso único)."""
+    """Checks the challenge answer and consumes it (single use)."""
     if not challenge or not answer:
         return False
     info = _open_challenge(challenge)
@@ -291,7 +293,7 @@ def answer_matches(challenge: str, answer: str, difficulty: Optional[int] = None
 
 
 def client_ip(client_address) -> str:
-    """Só o endereço, sem a porta de origem, que muda a cada conexão."""
+    """Only the address, without the source port, which changes on each connection."""
     try:
         return str(client_address[0])
     except (TypeError, IndexError):

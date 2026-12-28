@@ -1,12 +1,13 @@
-"""As portas citadas na documentação têm de ser as que o compose publica.
+"""The ports cited in the documentation have to be the ones compose publishes.
 
-Um exemplo de compose embutido no README que diverge do arquivo real é pior que
-exemplo nenhum: o leitor copia, sobe, e fica com duas verdades — a que está no
-texto e a que está na stack. Foi o que aconteceu quando as portas mudaram e os
-exemplos ficaram para trás.
+A compose example embedded in the README that diverges from the real file is
+worse than no example: the reader copies it, brings it up, and is left with two
+truths — the one in the text and the one in the stack. That is what happened when
+the ports changed and the examples were left behind.
 
-Este teste lê as portas que os composes do repositório realmente publicam e
-exige que todo bloco `- "127.0.0.1:X:Y"` citado na documentação seja um deles.
+This test reads the ports that the repository's compose files really publish and
+requires every `- "127.0.0.1:X:Y"` block cited in the documentation to be one of
+them.
 """
 
 import os

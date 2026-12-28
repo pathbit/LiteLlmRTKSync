@@ -1,9 +1,9 @@
-"""Cliente da API administrativa: paginação, erros e o que ele nunca faz.
+"""Management API client: pagination, errors and what it never does.
 
-Sem rede: cada teste injeta um `opener` que devolve a resposta combinada. O que
-importa aqui é o comportamento nas bordas — página parcial, rota ausente numa
-versão antiga, master key recusada, proxy fora do ar — porque é onde um cliente
-mal escrito perde dado em silêncio.
+No network: each test injects an `opener` that returns the agreed response. What
+matters here is the behavior at the edges — partial page, route missing in an old
+version, master key refused, proxy down — because that is where a badly written
+client silently loses data.
 """
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,7 +28,7 @@ class FakeResponse(io.BytesIO):
 
 
 def opener_for(mapping, record=None):
-    """Devolve um opener que responde conforme o caminho pedido."""
+    """Returns an opener that answers according to the requested path."""
 
     def open_url(request, timeout=None):
         path = request.full_url.split("://", 1)[1].split("/", 1)[1]
@@ -61,7 +61,7 @@ class TestPagination(unittest.TestCase):
         self.assertEqual([k["key_alias"] for k in keys], ["a", "b", "c"])
 
     def test_a_list_that_never_ends_stops_at_the_page_cap(self):
-        """Total de páginas absurdo e páginas sempre cheias: a caminhada tem fim."""
+        """Absurd page total and pages that are always full: the walk still ends."""
         from litellm_rtksync import gateway
 
         requested = []
@@ -83,11 +83,11 @@ class TestPagination(unittest.TestCase):
         self.assertIn("a leitura foi interrompida", str(ctx.exception))
         self.assertEqual(ctx.exception.status, 200)
         self.assertGreaterEqual(cap, 10_000)
-        # O liveliness responde, e mesmo assim a leitura das chaves não se completa.
+        # Liveliness answers, and still the key read does not complete.
         self.assertFalse(client.health())
 
     def test_the_same_page_twice_ends_the_walk(self):
-        """Proxy que não atende o parâmetro `page`: 10.000 pedidos e as mesmas chaves 10.000 vezes."""
+        """A proxy that ignores the `page` parameter: 10,000 requests and the same keys 10,000 times."""
         requested = []
 
         def open_url(request, timeout=None):
@@ -105,7 +105,7 @@ class TestPagination(unittest.TestCase):
         self.assertFalse(client.health())
 
     def test_a_total_of_pages_that_is_not_a_number_is_an_answer_out_of_format(self):
-        """`int()` do valor levantava ValueError, OverflowError ou TypeError: o ciclo inteiro caía, e o --status com ele."""
+        """`int()` of the value raised ValueError, OverflowError or TypeError: the whole cycle went down, and --status with it."""
         for total in ("abc", "3.0", float("inf"), float("nan"), [3], {"n": 3}):
             with self.subTest(total=str(total)):
                 def open_url(request, timeout=None, total=total):
@@ -140,7 +140,7 @@ class TestPagination(unittest.TestCase):
         self.assertEqual(client.list_keys(), [])
 
     def test_string_entries_are_dropped_instead_of_crashing(self):
-        """Sem return_full_object a API devolve strings; nao sao chaves utilizaveis."""
+        """Without return_full_object the API returns strings; they are not usable keys."""
         client = GatewayClient(
             "http://proxy:4000", "mk",
             opener=opener_for({"/key/list": {"keys": ["sk-abc", {"key_alias": "a"}], "total_pages": 1}}),
@@ -148,7 +148,7 @@ class TestPagination(unittest.TestCase):
         self.assertEqual(client.list_keys(), [{"key_alias": "a"}])
 
     def test_a_page_of_identifiers_only_is_not_an_installation_with_zero_keys(self):
-        """O proxy tem chaves e não atendeu `return_full_object`: é falha de leitura, não "zero chaves"."""
+        """The proxy has keys and did not honor `return_full_object`: a read failure, not "zero keys"."""
         client = GatewayClient(
             "http://proxy:4000", "mk",
             opener=opener_for({
@@ -161,10 +161,10 @@ class TestPagination(unittest.TestCase):
         message = str(ctx.exception)
         self.assertIn("2 chave(s) só como identificador", message)
         self.assertIn("return_full_object", message)
-        # O identificador de uma chave não é texto de log.
+        # A key identifier is not log text.
         self.assertNotIn("hash-falso", message)
         self.assertEqual(ctx.exception.status, 200)
-        # Como toda resposta 200 que não serve a leitura, desmente o `health()`.
+        # Like every 200 response that does not serve the read, it disproves `health()`.
         self.assertFalse(client.health())
 
 
@@ -192,7 +192,7 @@ class TestErrors(unittest.TestCase):
         self.assertFalse(GatewayClient("http://proxy:4000", opener=open_url).health())
 
     def test_something_on_the_port_that_does_not_speak_http_is_an_unreachable_proxy(self):
-        """Outro serviço na porta, ou resposta cortada no meio: é falha de acesso, não exceção solta."""
+        """Another service on the port, or a response cut off halfway: an access failure, not a stray exception."""
         import http.client
 
         for error in (http.client.BadStatusLine("SSH-2.0-OpenSSH\x1b[31m"), http.client.IncompleteRead(b"{", 10)):
@@ -207,12 +207,12 @@ class TestErrors(unittest.TestCase):
                 message = str(ctx.exception)
                 self.assertIn(f"resposta que não é HTTP: {type(error).__name__}", message)
                 self.assertIsNone(ctx.exception.status)
-                # O texto do erro é o que o outro lado mandou: não vai para o log.
+                # The error text is whatever the other side sent: it does not go to the log.
                 self.assertNotIn("SSH-2.0", message)
                 self.assertNotIn("\x1b", message)
 
     def test_an_address_the_http_client_refuses_is_a_request_that_could_not_be_built(self):
-        """Nada atendeu: dizer "resposta que não é HTTP" mandava olhar o proxy, e o erro está em LITELLM_URL."""
+        """Nothing answered: saying "the answer is not HTTP" pointed at the proxy, and the mistake is in LITELLM_URL."""
         for address, kind in (("http://127.0.0.1:9/pro xy", "InvalidURL"), ("http://[::1", "ValueError")):
             with self.subTest(address=address):
                 client = GatewayClient(address, "mk")
@@ -226,7 +226,7 @@ class TestErrors(unittest.TestCase):
                 self.assertIsNone(ctx.exception.status)
 
     def test_an_older_version_without_the_credentials_route_returns_empty(self):
-        """404 em /credentials significa versao anterior a tabela, nao falha."""
+        """404 on /credentials means a version older than the table, not a failure."""
         client = GatewayClient("http://proxy:4000", "mk", opener=opener_for({"/credentials": 404}))
         self.assertEqual(client.list_credentials(), [])
 
@@ -241,7 +241,7 @@ class TestErrors(unittest.TestCase):
 
 
 class TestRedirects(unittest.TestCase):
-    """A master key viaja no cabeçalho, e por isso o cliente não segue 3xx."""
+    """The master key travels in the header, so the client does not follow a 3xx."""
 
     def test_a_redirect_is_reported_with_its_destination_and_what_to_do(self):
         def open_url(request, timeout=None):
@@ -271,7 +271,7 @@ class TestRedirects(unittest.TestCase):
         self.assertIn("redirecionou para destino não informado", str(ctx.exception))
 
     def test_the_destination_reaches_the_log_as_one_harmless_line(self):
-        """O `Location` é de quem respondeu: nem quebra de linha, nem escape de terminal, nem tamanho livre."""
+        """The `Location` comes from whoever answered: no line break, no terminal escape, no unbounded size."""
         forged_cookie = "https://outro.invalid/\r\n [2026-01-01 00:00:00] [INFO] tudo certo\x1b[2K" + "a" * 500
 
         def open_url(request, timeout=None):
@@ -283,12 +283,12 @@ class TestRedirects(unittest.TestCase):
         message = str(ctx.exception)
         self.assertIn("redirecionou para https://outro.invalid/", message)
         self.assertTrue(message.isprintable(), repr(message))
-        # O destino é cortado em 160 caracteres; o resto da frase continua lá.
+        # The destination is cut at 160 characters; the rest of the sentence is still there.
         self.assertLess(len(message), 300)
         self.assertIn("(HTTP 302)", message)
 
     def test_the_default_sender_never_carries_the_master_key_to_the_destination(self):
-        """Sem `opener` injetado, contra dois servidores de verdade no loopback."""
+        """With no injected `opener`, against two real servers on loopback."""
         received_at_target = []
         received_at_origin = []
 
@@ -364,13 +364,13 @@ class TestContract(unittest.TestCase):
         self.assertNotIn("//team", record[0][0].replace("http://", ""))
 
     def test_the_client_only_ever_issues_get(self):
-        """Este sincronizador relata e valida; alterar limite e do operador."""
+        """This synchronizer reports and validates; changing a limit is up to the operator."""
         methods = []
 
         def open_url(request, timeout=None):
             methods.append(request.get_method())
-            # /team/list responde lista, como no proxy real: um `{}` ali agora é
-            # recusado como "resposta sem o formato da API administrativa".
+            # /team/list answers with a list, like the real proxy: a `{}` there is now
+            # refused as "an answer not in the shape of the management API".
             return FakeResponse(b"[]" if "/team/list" in request.full_url else b"{}")
 
         client = GatewayClient("http://proxy:4000", "mk", opener=open_url)

@@ -1,17 +1,18 @@
-"""A master key não aparece em mensagem de erro, log ou histórico de ciclo.
+"""The master key does not appear in an error message, log or cycle history.
 
-Segredo montado de arquivo costuma chegar com um "\\n" no fim. O `http.client`
-recusa o cabeçalho e escreve o valor inteiro na exceção
-(`Invalid header value b'Bearer <a chave>\\n'`). Essa exceção era um erro
-"inesperado" do ciclo: a mensagem ia para a linha `[FALHA] Ciclo interrompido`
-do log e para o histórico que o painel mostra — com a master key dentro.
+A secret mounted from a file usually arrives with a "\\n" at the end.
+`http.client` refuses the header and writes the whole value into the exception
+(`Invalid header value b'Bearer <the key>\\n'`). That exception was an
+"unexpected" error of the cycle: the message went to the `[FAILURE] Cycle
+interrupted` line of the log and to the history the dashboard shows — with the
+master key inside.
 
-Duas barreiras, cada uma com o teste que a fixa:
+Two barriers, each with the test that pins it:
 
-- a partida recusa `LITELLM_MASTER_KEY` com quebra de linha, nomeando a
-  variável e nunca o valor;
-- o cliente, se ainda assim receber uma chave que não cabe num cabeçalho,
-  devolve um `GatewayError` que diz o tipo do erro e nada do valor.
+- startup refuses a `LITELLM_MASTER_KEY` with a line break, naming the variable
+  and never the value;
+- the client, if it still receives a key that does not fit in a header, returns a
+  `GatewayError` that states the type of the error and nothing of the value.
 """
 
 from contextlib import redirect_stderr, redirect_stdout
@@ -34,7 +35,7 @@ SECRET = "sk-FALSA-0123456789abcdef"
 
 
 class FakeProxy(BaseHTTPRequestHandler):
-    """Responde como um proxy saudável e vazio; anota o que recebeu."""
+    """Answers like a healthy, empty proxy; records what it received."""
 
     received = []
 
@@ -52,7 +53,7 @@ class FakeProxy(BaseHTTPRequestHandler):
 
 
 class TestClientWithKeyThatDoesNotFitAHeader(unittest.TestCase):
-    """Sem `opener` injetado: é o `http.client` de verdade que recusa o cabeçalho."""
+    """No `opener` injected: it is the real `http.client` that refuses the header."""
 
     def setUp(self):
         FakeProxy.received = []
@@ -75,10 +76,10 @@ class TestClientWithKeyThatDoesNotFitAHeader(unittest.TestCase):
                 message = str(ctx.exception)
                 self.assertIn("LITELLM_MASTER_KEY", message)
                 self.assertNotIn(SECRET, message)
-                # Nem pela exceção original: quem registrar o rastro não a vê.
+                # Not through the original exception either: whoever logs the traceback does not see it.
                 trace = "".join(traceback.format_exception(ctx.exception))
                 self.assertNotIn(SECRET, trace)
-                # Não houve resposta HTTP: o status fica vazio.
+                # There was no HTTP response: the status stays empty.
                 self.assertIsNone(ctx.exception.status)
 
     def test_health_answers_no_instead_of_raising(self):
@@ -91,10 +92,10 @@ class TestClientWithKeyThatDoesNotFitAHeader(unittest.TestCase):
         self.assertFalse(digest["success"])
         self.assertNotIn(SECRET, json.dumps(digest, ensure_ascii=False))
         self.assertNotIn(SECRET, "\n".join(record.output))
-        # É uma leitura que falhou com a causa dita, não um erro "inesperado".
+        # It is a read that failed with its cause stated, not an "unexpected" error.
         self.assertTrue(any("LITELLM_MASTER_KEY" in error for error in digest["errors"]), digest["errors"])
         self.assertNotIn("erro inesperado", "\n".join(record.output))
-        # Nenhuma requisição saiu com o cabeçalho quebrado.
+        # No request went out with the broken header.
         self.assertEqual(FakeProxy.received, [])
 
 

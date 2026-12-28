@@ -1,13 +1,13 @@
-"""Os três catálogos de tradução têm de ter exatamente as mesmas chaves.
+"""The three translation catalogs must have exactly the same keys.
 
-Uma chave acrescentada só em inglês não quebra nada: `translate` cai no inglês
-em silêncio, e a tela aparece meio traduzida para quem escolheu português ou
-espanhol. Ninguém revisa isso num diff — o catálogo é longo e a falta é uma
-linha que não existe.
+A key added only in English breaks nothing: `translate` silently falls back to
+English, and the screen shows up half translated for whoever chose Portuguese or
+Spanish. Nobody reviews that in a diff — the catalog is long and what is missing
+is a line that does not exist.
 
-Também confere os marcadores de interpolação: `cron.result_line` recebe
-`inspected`, `findings` e `duration`, e uma tradução que troque um nome desses
-devolve o texto sem substituir, sem erro nenhum.
+It also checks the interpolation markers: `cron.result_line` receives
+`inspected`, `findings` and `duration`, and a translation that changes one of
+those names returns the text without substituting, with no error at all.
 """
 
 import re

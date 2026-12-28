@@ -149,8 +149,8 @@ activemq-data/
 
 # Environments
 .env
-# Variantes locais (.env.local, .env.production...) carregam segredo como o
-# .env; o exemplo e o unico que fica versionado.
+# Local variants (.env.local, .env.production...) carry secrets just like .env;
+# the example is the only one that stays versioned.
 .env.*
 !.env.example
 .envrc
@@ -221,8 +221,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# --- Artefatos de execucao do RTKSync (acrescentado ao final) ---
-# Banco e log sao estado de execucao, nunca fonte.
+# --- RTKSync runtime artifacts (appended at the end) ---
+# The database and the log are runtime state, never source.
 *.sqlite
 *.sqlite3
 *.sqlite-journal
@@ -233,7 +233,7 @@ __marimo__/
 .sso_client_secret
 *.log
 logs/
-# Clone do upstream para leitura.
+# Upstream clone, for reading.
 tmp/
 .DS_Store
 

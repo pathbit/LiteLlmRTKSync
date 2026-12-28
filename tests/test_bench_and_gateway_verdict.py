@@ -1,19 +1,19 @@
-"""A bancada de teste e o veredito que vem do próprio gateway.
+"""The test bench and the verdict that comes from the gateway itself.
 
-Dois assuntos, um arquivo, porque são as duas metades do mesmo problema: o
-painel mostrava "Expiry unknown", "None declared" e "Not checked" porque o outro
-lado não tinha dado — e, no caso do último, porque dado nenhum resolveria.
+Two subjects, one file, because they are two halves of the same problem: the
+dashboard showed "Expiry unknown", "None declared" and "Not checked" because the
+other side had no data — and, in the last case, because no data would fix it.
 
-  * `tools/seed_test_bench.py` cria o dado que faltava, e precisa ser idempotente
-    e cirúrgico: rodar duas vezes não pode duplicar, e `--limpar` não pode tocar
-    no que outra pessoa criou;
-  * `engine._verificar_modelos` deixou de responder "não verificada" para todo
-    modelo. O `/model/info` do LiteLLM **remove** `api_key` da resposta, então a
-    validação local nunca tinha o que validar; agora o veredito vem do `/health`
-    do próprio proxy, que é quem tem o segredo.
+  * `tools/seed_test_bench.py` creates the missing data, and has to be idempotent
+    and surgical: running it twice must not duplicate, and `--cleanup` must not
+    touch what someone else created;
+  * `engine._check_models` stopped answering "not checked" for every model.
+    LiteLLM's `/model/info` **removes** `api_key` from the response, so local
+    validation never had anything to validate; now the verdict comes from the
+    proxy's own `/health`, which is the one that holds the secret.
 
-Sem container e sem rede: a API é mockada por um `opener` injetado, o mesmo
-padrão de `test_client.py`.
+No container and no network: the API is mocked by an injected `opener`, the same
+pattern as `test_client.py`.
 """
 
 import contextlib
@@ -64,10 +64,10 @@ class FakeResponse(io.BytesIO):
 
 
 def expires_of(duration):
-    """Traduz a `duration` do LiteLLM ("14m", "720h", "1s") em instante ISO.
+    """Turns a LiteLLM `duration` ("14m", "720h", "1s") into an ISO instant.
 
-    Sem `duration` o proxy real grava `expires = null`; o fake copia isso, que é
-    o caso que faz o painel dizer "validade não declarada".
+    Without `duration` the real proxy writes `expires = null`; the fake copies that,
+    which is the case that makes the dashboard say "expiry not declared".
     """
     if not duration:
         return None
@@ -80,10 +80,10 @@ def expires_of(duration):
 
 
 class FakeProxyClient:
-    """Um LiteLLM de mentira com o mínimo de memória para provar idempotência.
+    """A fake LiteLLM with just enough memory to prove idempotence.
 
-    Guarda o que foi criado e devolve nas listagens seguintes — sem isso, o
-    teste de "rodar duas vezes não duplica" não teria como falhar.
+    Keeps what was created and returns it in later listings — without that, the
+    "running twice does not duplicate" test would have no way to fail.
     """
 
     def __init__(self):
@@ -116,9 +116,9 @@ class FakeProxyClient:
             self.teams.append({**body, "team_id": ident})
             return {"team_id": ident}
         if path == "/key/generate":
-            # `expires` calculado a partir de `duration`, como o proxy real faz.
-            # Devolver validade fixa aqui esconderia justamente o que a bancada
-            # precisa provar: que a chave efêmera nasce dentro da margem.
+            # `expires` computed from `duration`, like the real proxy does.
+            # Returning a fixed expiry here would hide exactly what the bench has to
+            # prove: that the ephemeral key is born inside the margin.
             self.keys.append({**body, "expires": expires_of(body.get("duration"))})
             return {"key": "sk-nao-usado"}
         if path == "/credentials":
@@ -149,10 +149,10 @@ class FakeProxyClient:
 
 
 def popular(proxy, api):
-    """Roda a bancada inteira contra o proxy falso.
+    """Runs the whole bench against the fake proxy.
 
-    A saída do script é engolida de propósito: ela é feita para o operador, e
-    despejá-la no meio da suíte esconde o resultado dos testes.
+    The script output is swallowed on purpose: it is meant for the operator, and
+    dumping it in the middle of the suite hides the test results.
     """
     with contextlib.redirect_stdout(io.StringIO()):
         teams = ensure_teams(api)
@@ -164,7 +164,7 @@ class TestIdempotentBench(unittest.TestCase):
     def setUp(self):
         self.proxy = FakeProxyClient()
         self.api = AdminAPI("http://proxy:4000", "mk", opener=self.proxy.opener)
-        # A bancada só cria modelo para o provedor cuja chave está no ambiente.
+        # The bench only creates a model for a provider whose key is in the environment.
         self._env_original = {p["env_var"]: os.environ.get(p["env_var"]) for p in PROVIDERS}
         for p in PROVIDERS:
             os.environ[p["env_var"]] = "chave-de-teste"
@@ -191,18 +191,18 @@ class TestIdempotentBench(unittest.TestCase):
         self.assertEqual(len(self.proxy.models), len(PROVIDERS))
 
     def test_the_ephemeral_key_is_rearmed_once_it_leaves_the_margin(self):
-        """A única célula da bancada que decai sozinha precisa se recuperar.
+        """The only bench cell that decays on its own has to recover.
 
-        `bancada-chave-renovando` dura 14 min contra uma margem de 15: passado
-        esse tempo ela vira "Expired" e a tela perde o estado intermediário.
-        Idempotência por alias sozinha pularia a chave para sempre, e a bancada
-        ficaria muda exatamente onde deveria falar.
+        `bench-key-renewing` lasts 14 min against a margin of 15: after that time it
+        becomes "Expired" and the screen loses the intermediate state. Idempotence by
+        alias alone would skip the key forever, and the bench would go silent exactly
+        where it should speak.
         """
         popular(self.proxy, self.api)
         ephemeral = [d["key_alias"] for d in KEYS if d.get("ephemeral")]
         self.assertTrue(ephemeral, "a bancada precisa de ao menos uma chave efêmera")
 
-        # Envelhece a chave efêmera no proxy de mentira, como o relógio faria.
+        # Ages the ephemeral key in the fake proxy, as the clock would.
         expired_row = datetime.now(timezone.utc) - timedelta(minutes=1)
         for k in self.proxy.keys:
             if k.get("key_alias") in ephemeral:
@@ -217,16 +217,16 @@ class TestIdempotentBench(unittest.TestCase):
         regenerated = [c["key_alias"] for m, cam, c in fresh if cam == "/key/generate"]
         self.assertEqual(regenerated, ephemeral, "a chave efêmera não foi recriada")
         self.assertEqual(len(self.proxy.keys), len(KEYS), "rearmar duplicou a chave")
-        # E a chave nova nasce de novo dentro da janela.
+        # And the new key is again born inside the window.
         alive = next(k for k in self.proxy.keys if k["key_alias"] in ephemeral)
         self.assertFalse(needs_rearm(alive), "a chave rearmada já nasceu fora da margem")
 
     def test_a_healthy_ephemeral_key_is_left_alone(self):
-        """Rearmar é para chave decaída; mexer numa chave boa é escrita à toa.
+        """Re-arming is for a decayed key; touching a good key is a pointless write.
 
-        Roda em várias margens de propósito: com a duração escrita à mão a
-        bancada deixava de ser idempotente para qualquer `REFRESH_MARGIN` menor
-        que ela — a chave nascia fora da janela e era recriada toda execução.
+        Runs with several margins on purpose: with a hand-written duration the bench
+        stopped being idempotent for any `REFRESH_MARGIN` smaller than it — the key was
+        born outside the window and was recreated on every run.
         """
         for margin in (None, "600", "120", "3600"):
             with self.subTest(REFRESH_MARGIN=margin):
@@ -252,8 +252,8 @@ class TestIdempotentBench(unittest.TestCase):
                         os.environ["REFRESH_MARGIN"] = previous
 
     def test_the_ephemeral_key_is_born_inside_the_current_margin(self):
-        # A duração sai da margem vigente; fixá-la em "14m" mentiria sobre a
-        # janela assim que alguém baixasse REFRESH_MARGIN.
+        # The duration comes from the current margin; fixing it at "14m" would lie about
+        # the window as soon as someone lowered REFRESH_MARGIN.
         for margin, expected_value in ((900, "840s"), (600, "540s"), (120, "60s"), (30, "60s")):
             with self.subTest(margin=margin):
                 self.assertEqual(ephemeral_duration(margin), expected_value)
@@ -261,8 +261,8 @@ class TestIdempotentBench(unittest.TestCase):
                 self.assertLessEqual(seconds, max(margin, 60))
 
     def test_the_margin_is_read_at_call_time_not_at_import(self):
-        # O .env do repositório só entra no ambiente depois do import; uma
-        # constante de módulo faria o script e o container discordarem calados.
+        # The repository's .env only enters the environment after the import; a module
+        # constant would make the script and the container disagree silently.
         previous = os.environ.get("REFRESH_MARGIN")
         os.environ["REFRESH_MARGIN"] = "1800"
         try:
@@ -287,13 +287,13 @@ class TestIdempotentBench(unittest.TestCase):
                 os.environ["REFRESH_MARGIN"] = previous
 
     def test_a_key_with_no_expiry_at_all_counts_as_stale(self):
-        # `expires = null` é validade não declarada — é o estado que a bancada
-        # existe para tirar da tela, nunca um estado aceitável para ela mesma.
+        # `expires = null` is an undeclared expiry — the state the bench exists to take
+        # off the screen, never an acceptable state for the bench itself.
         self.assertTrue(needs_rearm({"expires": None}))
         self.assertTrue(needs_rearm({}))
 
     def test_an_expiry_written_as_a_numeric_epoch_is_still_understood(self):
-        # A classe de bug que originou estes projetos: epoch gravado como texto.
+        # The class of bug that started these projects: an epoch stored as text.
         future = datetime.now(timezone.utc) + timedelta(minutes=10)
         epoch = int(future.timestamp())
         self.assertFalse(needs_rearm({"expires": epoch}))
@@ -301,8 +301,8 @@ class TestIdempotentBench(unittest.TestCase):
         self.assertFalse(needs_rearm({"expires": epoch * 1000}))
 
     def test_every_key_is_created_with_an_expiry(self):
-        # É a razão de existir da bancada: sem `duration`, o LiteLLM grava
-        # `expires = null` e a tela não tem validade nenhuma para mostrar.
+        # It is the reason the bench exists: without `duration`, LiteLLM writes
+        # `expires = null` and the screen has no expiry at all to show.
         popular(self.proxy, self.api)
         created_keys = [c for m, cam, c in self.proxy.writes if cam == "/key/generate"]
         self.assertEqual(len(created_keys), len(KEYS))
@@ -311,8 +311,8 @@ class TestIdempotentBench(unittest.TestCase):
                             f"chave '{key.get('key_alias')}' criada sem duration")
 
     def test_every_model_is_bound_to_a_named_credential(self):
-        # Chave declarada direto no modelo é removida da resposta do
-        # `/model/info`; só a credencial nomeada sobrevive e dá procedência.
+        # A key declared directly on the model is removed from the `/model/info`
+        # response; only the named credential survives and gives provenance.
         popular(self.proxy, self.api)
         for model in self.proxy.models:
             self.assertTrue(
@@ -321,9 +321,9 @@ class TestIdempotentBench(unittest.TestCase):
             )
 
     def test_no_secret_is_written_in_the_script_file(self):
-        # O valor da credencial vem do ambiente; nenhuma chave literal pode
-        # estar no arquivo, que é versionado. Por forma, não por lista: uma
-        # lista de segredos conhecidos só pega o segredo que alguém já vazou.
+        # The credential value comes from the environment; no literal key may be in the
+        # file, which is versioned. By shape, not by list: a list of known secrets only
+        # catches the secret someone has already leaked.
         path = os.path.join(ROOT, "tools", "seed_test_bench.py")
         with open(path, encoding="utf-8") as f:
             source = f.read()
@@ -332,15 +332,15 @@ class TestIdempotentBench(unittest.TestCase):
             r"|gsk_[A-Za-z0-9_\-]{20,}"        # Groq
             r"|AIza[A-Za-z0-9_\-]{30,}"        # Google
             r"|xai-[A-Za-z0-9_\-]{20,}"        # xAI
-            r"|[0-9a-f]{48,})\b"               # hex longo: salt, token, hash
+            r"|[0-9a-f]{48,})\b"               # long hex: salt, token, hash
         )
         found = key_shapes.search(source)
         self.assertIsNone(
             found,
             f"o script da bancada tem algo com forma de segredo: {found.group()[:12] if found else ''}…",
         )
-        # E a leitura tem de ser do ambiente, nomeando a variável — nunca um
-        # valor embutido.
+        # And the read has to come from the environment, naming the variable — never an
+        # embedded value.
         for provider in PROVIDERS:
             self.assertIn(provider["env_var"], source)
 
@@ -351,7 +351,7 @@ class TestIdempotentBench(unittest.TestCase):
 
     def test_cleanup_only_touches_the_bench_prefix(self):
         popular(self.proxy, self.api)
-        # Um objeto de outra pessoa, sem o prefixo, no meio do caminho.
+        # Someone else's object, without the prefix, in the way.
         self.proxy.keys.append({"key_alias": "chave-do-operador", "expires": None})
         self.proxy.teams.append({"team_alias": "time-do-operador", "team_id": "id-alheio"})
         self.proxy.models.append({"model_name": "modelo-do-operador",
@@ -365,14 +365,14 @@ class TestIdempotentBench(unittest.TestCase):
         self.assertEqual([m["model_name"] for m in self.proxy.models], ["modelo-do-operador"])
 
     def test_the_legacy_demo_is_named_not_guessed(self):
-        # A aposentadoria do demo feito à mão apaga objetos que este script não
-        # criou; por isso ela é por nome, nunca por regra ou prefixo.
+        # Retiring the hand-made demo deletes objects this script did not create; that
+        # is why it goes by name, never by rule or prefix.
         for name in LEGACY_DEMO_NAMES["key_aliases"] + LEGACY_DEMO_NAMES["model_names"]:
             self.assertFalse(name.startswith(BENCH_PREFIX))
 
 
 class TestGatewayVerdict(unittest.TestCase):
-    """O `/health` do proxy no lugar de uma sonda que nunca teve o que sondar."""
+    """The proxy's `/health` in place of a probe that never had anything to probe."""
 
     def _engine(self, health, models):
         def opener(request, timeout=None):
@@ -391,8 +391,8 @@ class TestGatewayVerdict(unittest.TestCase):
 
     @staticmethod
     def _model_record(name, ident):
-        # Exatamente como o LiteLLM responde: sem `api_key`, porque ele faz
-        # `pop("api_key", None)` antes de devolver o cadastro.
+        # Exactly how LiteLLM answers: without `api_key`, because it does
+        # `pop("api_key", None)` before returning the record.
         return {"model_name": name, "model_info": {"id": ident},
                 "litellm_params": {"model": "groq/openai/gpt-oss-120b"}}
 
@@ -415,7 +415,7 @@ class TestGatewayVerdict(unittest.TestCase):
         self.assertEqual(digest["invalid_credentials"], 1)
 
     def test_a_model_the_gateway_did_not_judge_stays_not_checked(self):
-        # Sem veredito de ninguém, inventar um seria pior que admitir a lacuna.
+        # With no verdict from anyone, making one up would be worse than admitting the gap.
         digest = self._engine(
             {"healthy_endpoints": [{"model_id": "outro"}], "unhealthy_endpoints": []},
             [self._model_record("groq-oss", "m1")],
@@ -423,8 +423,8 @@ class TestGatewayVerdict(unittest.TestCase):
         self.assertEqual(digest["details"][0]["status"], "not_checked")
 
     def test_the_verdict_is_matched_by_model_id_not_by_name(self):
-        # Dois deployments podem ter o mesmo `model_name`; o `/health` só
-        # identifica por `model_id`, e casar por nome trocaria os vereditos.
+        # Two deployments can have the same `model_name`; `/health` only identifies by
+        # `model_id`, and matching by name would swap the verdicts.
         digest = self._engine(
             {"healthy_endpoints": [{"model_id": "m1"}],
              "unhealthy_endpoints": [{"model_id": "m2", "error": "AuthenticationError"}]},
@@ -434,8 +434,8 @@ class TestGatewayVerdict(unittest.TestCase):
         self.assertEqual(statuses, ["valid", "invalid"])
 
     def test_an_unrelated_failure_is_not_called_an_invalid_credential(self):
-        # Marcar de inválida uma chave boa manda o operador trocar a credencial
-        # errada; na dúvida, o estado é desconhecido.
+        # Marking a good key as invalid sends the operator to replace the wrong
+        # credential; when in doubt, the state is unknown.
         digest = self._engine(
             {"healthy_endpoints": [],
              "unhealthy_endpoints": [{"model_id": "m1", "error": "ModelNotFoundError"}]},
@@ -446,7 +446,7 @@ class TestGatewayVerdict(unittest.TestCase):
 
 
 class TestGatewayErrorClassification(unittest.TestCase):
-    """O `/health` devolve o traceback do proxy junto; a tela recebe uma linha."""
+    """`/health` returns the proxy traceback along with it; the screen gets one line."""
 
     def test_the_error_states_are_read_conservatively(self):
         cases = [
@@ -464,9 +464,9 @@ class TestGatewayErrorClassification(unittest.TestCase):
                 self.assertEqual(_classify_gateway_error(error)["state"], expected_value)
 
     def test_a_line_number_in_the_traceback_is_not_read_as_an_http_status(self):
-        # O `/health` cola o traceback do proxy depois da mensagem. Um rastro
-        # que passe por `line 401` ou `line 429` não pode virar "chave
-        # recusada" nem "rate limit" — seria mandar trocar credencial boa.
+        # `/health` appends the proxy traceback after the message. A trace that goes
+        # through `line 401` or `line 429` must not turn into "key refused" or
+        # "rate limit" — that would tell someone to replace a good credential.
         error = (
             "litellm.NotFoundError: ModelNotFoundError\n\n"
             'stack trace: Traceback (most recent call last):\n'

@@ -1,14 +1,14 @@
-"""O cabeçalho Server não pode anunciar a pilha que serve o painel.
+"""The Server header cannot announce the stack that serves the dashboard.
 
-`BaseHTTPRequestHandler` responde, por padrão, `Server: BaseHTTP/0.6
-Python/3.14.7` — a versão exata do interpretador, na primeira linha de TODA
-resposta, inclusive no 401 que sai antes de qualquer autenticação. Ela viajava
-logo acima da CSP, do `X-Frame-Options: DENY` e do `nosniff` que o resto do
-cabeçalho instala: a mesma resposta que fecha as portas dizia qual é a
-fechadura.
+`BaseHTTPRequestHandler` answers, by default, `Server: BaseHTTP/0.6
+Python/3.14.7` — the exact version of the interpreter, on the first line of EVERY
+response, including the 401 that goes out before any authentication. It traveled
+right above the CSP, the `X-Frame-Options: DENY` and the `nosniff` that the rest
+of the header installs: the same response that closes the doors said which lock
+it is.
 
-Versão exata é o que um scanner precisa para escolher o exploit certo, e nada
-no produto depende de publicá-la.
+An exact version is what a scanner needs to pick the right exploit, and nothing
+in the product depends on publishing it.
 """
 
 import importlib
@@ -16,8 +16,8 @@ import pathlib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# O pacote é o único diretório sob src/ que declara identidade: descobri-lo em
-# vez de escrever o nome mantém este teste igual nos três repositórios.
+# The package is the only directory under src/ that declares an identity: finding
+# it instead of writing the name keeps this test equal in the three repositories.
 PACKAGE_DIR = next(
     p for p in sorted((ROOT / "src").iterdir()) if (p / "identity.py").is_file()
 )
@@ -27,11 +27,11 @@ FORBIDDEN = ("python", "basehttp", "simplehttp", "wsgi")
 
 
 def handler():
-    """A classe que realmente responde, e não o texto do módulo.
+    """The class that actually answers, not the text of the module.
 
-    Desde o cânone `server_version` é o nome vindo de `identity.py`, e não um
-    literal: um teste que procurasse o literal reprovaria justamente a mudança
-    que tirou o nome do produto de dentro do módulo comum.
+    Since the canon, `server_version` is the name coming from `identity.py`, not a
+    literal: a test that looked for the literal would fail exactly the change that
+    took the product name out of the common module.
     """
     return importlib.import_module(f"{PACKAGE_DIR.name}.web").DashboardHandler
 
@@ -50,7 +50,7 @@ class ServerHeaderLeaksNothing(unittest.TestCase):
         )
 
     def test_version_string_returns_only_the_name(self):
-        """Sem sobrescrever, o valor sai com um espaço sobrando no fim."""
+        """Without overriding it, the value goes out with a spare space at the end."""
         source = HANDLER.read_text(encoding="utf-8")
         self.assertIn(
             "def version_string",

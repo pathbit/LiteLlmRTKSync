@@ -1,36 +1,39 @@
-"""Entrada federada no painel: OIDC e SAML2, UM provedor por vez.
+"""Federated sign-in to the dashboard: OIDC and SAML2, ONE provider at a time.
 
-O painel continua tendo a porta de sempre — usuário e senha locais, mais a
-credencial de recuperação. O SSO é uma porta A MAIS, nunca a única: se o
-provedor de identidade cair, quem tem a senha local entra do mesmo jeito, e
-`SSO_DISABLED=1` desliga tudo sem tocar no banco.
+The dashboard still has its usual door — local username and password, plus the
+recovery credential. SSO is one MORE door, never the only one: if the identity
+provider goes down, whoever has the local password gets in just the same, and
+`SSO_DISABLED=1` turns it all off without touching the database.
 
-Três gavetas, separadas por sensibilidade:
+Three drawers, separated by sensitivity:
 
-1. **O que não é segredo** vai no SQLite de preferências, com o prefixo `sso.`
-   — é a mesma tabela onde já moram o idioma e o usuário do painel.
-2. **O segredo do cliente OIDC** vai num arquivo 0600 ao lado da credencial de
-   recuperação, NUNCA no SQLite. Sem disco gravável o SSO não liga: ligar sem
-   segredo seria anunciar uma porta que não abre.
-3. **O ambiente vence**: `OIDC_CLIENT_SECRET` tem precedência sobre o arquivo, e
-   quando é ele quem manda a tela trava o campo, como já acontece com
+1. **What is not a secret** goes into the preferences SQLite, with the `sso.`
+   prefix — the same table where the language and the dashboard username already
+   live.
+2. **The OIDC client secret** goes into a 0600 file next to the recovery
+   credential, NEVER into SQLite. Without a writable disk SSO does not turn on:
+   turning it on with no secret would advertise a door that does not open.
+3. **The environment wins**: `OIDC_CLIENT_SECRET` takes precedence over the file,
+   and when it is in charge the screen locks the field, as it already does with
    `DASHBOARD_PASSWORD`.
 
-Por que não cifrar o segredo no banco: cifra reversível precisa de chave, e a
-chave ficaria num arquivo ao lado do próprio banco, no mesmo volume. O modelo de
-ataque é idêntico ao do arquivo 0600 puro, com o custo de uma AEAD artesanal —
-a imagem não tem `cryptography`. A proteção real aqui é a permissão e o
-isolamento do volume; dizer "cifrado em repouso" com a chave ao lado é teatro.
+Why not encrypt the secret in the database: reversible encryption needs a key,
+and the key would sit in a file next to the database itself, on the same volume.
+The attack model is identical to that of the plain 0600 file, at the cost of a
+homemade AEAD — the image does not have `cryptography`. The real protection here
+is the permission and the volume isolation; saying "encrypted at rest" with the
+key next to it is theater.
 
-Sobre a assinatura do `id_token`: ela NÃO é verificada localmente, e isso é
-escolha, não atalho. O token chega pelo canal direto entre este processo e o
-`token_endpoint`, sobre TLS com certificado verificado e com o cliente
-autenticado — o caso que a OIDC Core 3.1.3.7, item 6, dispensa de verificação.
-A alternativa exigiria escrever PKCS#1 v1.5 à mão, porque a biblioteca padrão
-não verifica RSA e a imagem não tem `cryptography`; é exatamente na conferência
-de padding que essas implementações falham em silêncio, aceitando assinatura
-forjada. Em troca, o `sub` é ancorado no `userinfo_endpoint`, que só responde a
-quem apresenta o `access_token` recebido na mesma troca.
+About the `id_token` signature: it is NOT verified locally, and that is a choice,
+not a shortcut. The token arrives over the direct channel between this process
+and the `token_endpoint`, over TLS with a verified certificate and with the
+client authenticated — the case OIDC Core 3.1.3.7, item 6, exempts from
+verification. The alternative would require writing PKCS#1 v1.5 by hand, because
+the standard library does not verify RSA and the image does not have
+`cryptography`; it is precisely in the padding check that such implementations
+fail silently, accepting a forged signature. In exchange, the `sub` is anchored
+to the `userinfo_endpoint`, which only answers whoever presents the
+`access_token` received in the same exchange.
 """
 
 import base64
@@ -54,16 +57,16 @@ from typing import Any, Dict, Optional, Tuple
 
 from .i18n import DEFAULT_LANGUAGE, translate
 
-# A descoberta é o único passo do fluxo que fala com o provedor sem ninguém
-# esperando na frente da tela: quando ela falha, o botão some do login e o
-# motivo não chega a lugar nenhum se não for registrado aqui.
+# Discovery is the only step of the flow that talks to the provider with nobody
+# waiting in front of the screen: when it fails, the button disappears from the
+# sign-in screen and the reason reaches nowhere unless it is logged here.
 _log = logging.getLogger(__name__)
 
-# -- chaves de configuração --------------------------------------------------
+# -- configuration keys ------------------------------------------------------
 #
-# Prefixo `sso.` no MESMO banco de preferências do idioma e do usuário do
-# painel. Nada aqui é segredo: são endereços públicos e uma lista de quem pode
-# entrar.
+# `sso.` prefix in the SAME preferences database as the dashboard language and
+# username. Nothing here is secret: public addresses and a list of who can sign
+# in.
 KEY_PROVIDER = "sso.enabled"
 KEY_PASSWORD_ENABLED = "auth.password_enabled"
 KEY_OIDC_ENABLED = "sso.oidc.enabled"
@@ -80,52 +83,51 @@ KEY_ALLOWED_EMAILS = "sso.allowed_emails"
 KEY_UPDATED_AT = "sso.updated_at"
 
 SECRET_FILE = ".sso_client_secret"
-# Os nomes das duas variáveis de ambiente. Eles aparecem escritos por extenso
-# em `os.environ.get` logo abaixo, e não como constante: a guarda que confere se
-# o `.env.example` documenta tudo o que o código lê varre a fonte atrás do
-# literal, e uma constante a deixaria cega justamente para a variável que
-# carrega um segredo. A repetição é deliberada, e o teste de SSO compara as duas
-# formas.
+# The names of the two environment variables. They are spelled out in full in
+# `os.environ.get` just below, not through a constant: the guard that checks
+# that `.env.example` documents everything the code reads scans the source for
+# the literal, and a constant would blind it to exactly the variable that carries
+# a secret. The repetition is deliberate, and the SSO test compares both forms.
 SECRET_ENV_VAR = "OIDC_CLIENT_SECRET"
 KILL_SWITCH_ENV_VAR = "SSO_DISABLED"
 
-# Os dois tempos de espera do fluxo, nomeados.
-# Espalhados como `5.0` e `10.0` no meio das chamadas, eles são a primeira coisa
-# que alguém esquece de rever — e um pedido sem limite pendura a thread que
-# serve o painel até o provedor devolver algo.
+# The two timeouts of the flow, named.
+# Scattered as `5.0` and `10.0` inside the calls, they are the first thing
+# someone forgets to revisit — and a request with no limit hangs the thread that
+# serves the dashboard until the provider returns something.
 DISCOVERY_TIMEOUT = 5.0
 TIMEOUT_TOKEN = 10.0
 
-# Os endereços que não põem um byte na rede.
-# Declarados como conjunto, e não embutidos na checagem, porque é esta lista que
-# define a ÚNICA exceção ao HTTPS obrigatório.
+# The addresses that put no byte on the network.
+# Declared as a set, not buried in the check, because this list defines the ONLY
+# exception to mandatory HTTPS.
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
 DEFAULT_SCOPES = "openid email profile"
 
-# Caminhos das rotas. Ficam aqui para que a configuração, a tela e o servidor
-# nunca discordem sobre qual é a URL de retorno registrada no provedor.
+# Route paths. They live here so that configuration, screen and server never
+# disagree about which callback URL is registered at the provider.
 ROUTE_OIDC_START = "/sso/oidc/start"
 ROUTE_OIDC_CALLBACK = "/sso/oidc/callback"
 ROUTE_SAML_START = "/sso/saml/start"
 ROUTE_SAML_ACS = "/sso/saml/acs"
 ROUTE_SAML_METADATA = "/sso/saml/metadata"
 
-# Tolerância de relógio do `iat`. Container com hora fora do lugar derruba todo
-# o fluxo, e o sintoma parece "SSO quebrado" em vez de "relógio errado".
+# Clock skew for `iat`. A container with the wrong time breaks the whole flow,
+# and the symptom looks like "SSO is broken" instead of "wrong clock".
 CLOCK_SKEW = 300
 
-# Descoberta: uma leitura por hora, por processo. A FALHA também é guardada,
-# por um minuto: a tela de login pergunta ao emissor para saber se desenha o
-# botão, e sem esse negativo curto cada carregamento da tela com o provedor
-# fora do ar pagaria o tempo de espera inteiro -- a página que tem de
-# continuar de pé quando o provedor cai seria a primeira a parar.
+# Discovery: one read per hour, per process. The FAILURE is cached too, for one
+# minute: the sign-in screen asks the issuer to know whether to draw the button,
+# and without this short negative entry every load of the screen with the
+# provider down would pay the whole timeout -- the page that has to stay up when
+# the provider goes down would be the first to stop.
 DISCOVERY_TTL = 3600
 DISCOVERY_FAILURE_TTL = 60
 
-# Conjunto de pendentes do SAML: dez minutos e teto duro. `/sso/saml/iniciar` é
-# pública, e estado de servidor criado por rota pública sem teto é consumo de
-# memória ilimitado à distância de um laço `while true`.
+# SAML pending set: ten minutes and a hard cap. `/sso/saml/start` is public, and
+# server state created by a public route with no cap is unlimited memory use one
+# `while true` loop away.
 PENDING_TTL = 600
 PENDING_LIMIT = 500
 
@@ -136,15 +138,15 @@ _consumed_assertions: Dict[str, float] = {}
 
 
 class SSOFailure(Exception):
-    """Falha de qualquer passo do fluxo federado.
+    """Failure of any step of the federated flow.
 
-    O motivo fica AQUI, para o log interno. A tela recebe sempre a mesma
-    mensagem genérica: distinguir "state trocado" de "e-mail fora da lista"
-    conta ao atacante em que ponto do fluxo ele parou.
+    The reason stays HERE, for the internal log. The screen always gets the same
+    generic message: telling "state swapped" apart from "email not on the list" tells
+    the attacker at which point of the flow they stopped.
 
-    O motivo também fica em `detalhe`, e não só no texto da exceção: quem
-    escreve no log pede `erro.detalhe` sem depender de `str(erro)`, que muda de
-    forma no dia em que alguém acrescentar um argumento à exceção.
+    The reason is also kept in `detail`, not only in the exception text: whoever
+    writes the log asks for `error.detail` without depending on `str(error)`, whose
+    form changes the day someone adds an argument to the exception.
     """
 
     # `detail` is positional only, so a catalog placeholder may carry the same name.
@@ -157,16 +159,16 @@ class SSOFailure(Exception):
 
 
 # ---------------------------------------------------------------------------
-# Ambiente
+# Environment
 # ---------------------------------------------------------------------------
 
 def disabled_by_environment() -> bool:
-    """`SSO_DISABLED=1` vence o banco, sem tocar no SQLite.
+    """`SSO_DISABLED=1` wins over the database, without touching SQLite.
 
-    É o interruptor de emergência: quando o provedor cai e o painel está atrás
-    de um túnel, subir o container com a variável devolve o formulário local.
-    O padrão é "0" de propósito -- o auxiliar `_flag` do config assume "1" e
-    usá-lo aqui desligaria o SSO em toda instalação.
+    It is the kill switch: when the provider goes down and the dashboard sits behind
+    a tunnel, starting the container with the variable brings back the local form.
+    The default is "0" on purpose -- the config `_flag` helper assumes "1", and
+    using it here would disable SSO on every install.
     """
     return os.environ.get("SSO_DISABLED", "0").strip().lower() in (
         "1", "true", "yes", "on", "sim",
@@ -178,13 +180,13 @@ def secret_from_environment() -> str:
 
 
 def _read_secret_value(path: str) -> Tuple[str, bool]:
-    """Devolve (segredo, veio_do_ambiente). Ambiente primeiro, depois o arquivo.
+    """Returns (secret, came_from_environment). Environment first, then the file.
 
-    É esta função, e nunca o nome público abaixo, que o resto do módulo chama.
-    No fim do arquivo cada painel liga as suas rotas ao módulo, e lá
-    `ler_segredo` pode ter outra assinatura -- a de quem ainda passa o
-    DIRETÓRIO em vez do caminho. Chamar daqui o nome público faria o núcleo
-    enxergar a versão de quem ligou por último.
+    This function, never the public name below, is what the rest of the module
+    calls. At the end of the file each dashboard wires its routes into the module,
+    and there `read_secret` may have another signature -- that of a caller that still
+    passes the DIRECTORY instead of the path. Calling the public name from here would
+    make the core see the version of whoever wired it last.
     """
     secret_from_env = secret_from_environment()
     if secret_from_env:
@@ -196,31 +198,31 @@ def _read_secret_value(path: str) -> Tuple[str, bool]:
             with open(path, "r", encoding="utf-8") as file_path:
                 return file_path.read().strip(), False
         except OSError:
-            # Sem leitura equivale a "não há segredo": o SSO não liga, e o
-            # formulário local continua de pé.
+            # No read means "there is no secret": SSO does not turn on, and the
+            # local form stays up.
             return "", False
     return "", False
 
 
 def read_secret(path: str) -> Tuple[str, bool]:
-    """O mesmo que `_le_segredo`. É este o nome que as rotas chamam."""
+    """Same as `_read_secret_value`. This is the name the routes call."""
     return _read_secret_value(path)
 
 
 def write_secret(path: str, value: str) -> bool:
-    """Grava o segredo com modo 0600, como a credencial de recuperação."""
+    """Writes the secret with mode 0600, like the recovery credential."""
     if not path:
         return False
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        # 0600: só o dono do processo lê o segredo do cliente.
+        # 0600: only the process owner reads the client secret.
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(descriptor, "w", encoding="utf-8") as file_path:
             file_path.write(value)
         return True
     except OSError:
-        # Sem disco gravável o SSO NÃO liga. Ligar sem segredo seria desenhar
-        # na tela de login um botão que nunca abre.
+        # Without a writable disk SSO does NOT turn on. Turning it on with no secret
+        # would draw a button on the sign-in screen that never opens.
         return False
 
 
@@ -233,15 +235,15 @@ def delete_secret(path: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Configuração
+# Configuration
 # ---------------------------------------------------------------------------
 
 def split_list(value: str) -> Tuple[str, ...]:
-    """Divide uma lista separada por vírgula, em minúsculas e sem vazios.
+    """Splits a comma-separated list, lowercased and without empty items.
 
-    O `@` da frente cai: quem cadastra um domínio costuma escrever
-    `@empresa.com`, e uma entrada que nunca casa é pior que um erro -- ela liga
-    o SSO com uma lista que não autoriza ninguém e não diz por quê.
+    A leading `@` is dropped: whoever registers a domain often types
+    `@company.com`, and an entry that never matches is worse than an error -- it
+    turns SSO on with a list that authorizes nobody and does not say why.
     """
     return tuple(
         part.strip().lower().lstrip("@") for part in (value or "").split(",")
@@ -251,7 +253,7 @@ def split_list(value: str) -> Tuple[str, ...]:
 
 @dataclass
 class SSOConfig:
-    """O que o painel sabe sobre o provedor. Nenhum segredo mora aqui."""
+    """What the dashboard knows about the provider. No secret lives here."""
 
     provider: str = ""
     oidc_enabled: bool = False
@@ -271,10 +273,10 @@ class SSOConfig:
     secret_is_from_env: bool = False
     disabled_in_env: bool = False
 
-    # -- estado -------------------------------------------------------------
+    # -- state --------------------------------------------------------------
 
     def has_allowlist(self) -> bool:
-        """Allowlist vazia significa que toda conta do provedor entraria."""
+        """An empty allowlist means every account at the provider would get in."""
         return bool(self.domains or self.emails)
 
     def oidc_is_on(self) -> bool:
@@ -305,23 +307,23 @@ class SSOConfig:
         )
 
     def is_on(self) -> bool:
-        """Só liga com configuração COMPLETA. Meia configuração fica desligada."""
+        """Turns on only with COMPLETE configuration. Half a configuration stays off."""
         return self.oidc_is_on() or self.saml_is_on()
 
     def password_is_on(self) -> bool:
-        """A senha local sempre pode ser usada se o SSO estiver desligado no ambiente
-        ou se nenhum provedor federado estiver ativo (salvaguarda contra lockout)."""
+        """The local password can always be used if SSO is disabled by the environment
+        or if no federated provider is active (safeguard against lockout)."""
         if self.disabled_in_env:
             return True
         if not self.is_on():
             return True
         return self.password_enabled
 
-    # -- endereços ----------------------------------------------------------
+    # -- addresses ----------------------------------------------------------
     #
-    # TODOS derivam de `base_url`, jamais do cabeçalho `Host`. Host é escolhido
-    # pelo cliente, e derivar dali a URL de retorno é a definição de
-    # redirect_uri aberto: o atacante decide para onde o `code` é entregue.
+    # ALL of them derive from `base_url`, never from the `Host` header. The client
+    # chooses Host, and deriving the callback URL from it is the definition of an
+    # open redirect_uri: the attacker decides where the `code` is delivered.
 
     def callback_url(self) -> str:
         return self.base_url.rstrip("/") + ROUTE_OIDC_CALLBACK
@@ -351,7 +353,7 @@ class SSOConfig:
         return target.hostname or origin
 
     def provider_name(self) -> str:
-        """Como o botão da tela de login chama o provedor."""
+        """What the sign-in screen button calls the provider."""
         if self.oidc_is_on():
             return self.oidc_name()
         if self.saml_is_on():
@@ -362,7 +364,7 @@ class SSOConfig:
 
 
 def load(prefs_path: str, secret_path: str) -> SSOConfig:
-    """Lê a configuração do banco de preferências e o estado do segredo."""
+    """Reads the configuration from the preferences database and the secret state."""
     from .prefs import get_preference
 
     def read(key: str, default: str = "") -> str:
@@ -400,7 +402,7 @@ def load(prefs_path: str, secret_path: str) -> SSOConfig:
 
 
 def save(prefs_path: str, fields: Dict[str, str]) -> bool:
-    """Grava as chaves `sso.*` informadas, juntas. Devolve False se o disco recusar."""
+    """Writes the given `sso.*` keys together. Returns False if the disk refuses."""
     from .prefs import set_preferences
 
     moment = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -408,11 +410,11 @@ def save(prefs_path: str, fields: Dict[str, str]) -> bool:
 
 
 def email_allowed(email: str, config: Any) -> bool:
-    """Allowlist OBRIGATÓRIA: e-mail exato, ou domínio inteiro.
+    """MANDATORY allowlist: exact email, or whole domain.
 
-    Sem ela, "entrar com Google" significa que toda conta Google do planeta
-    entra no painel. Por isso a lista vazia não é "sem filtro": é o painel
-    recusando ligar o SSO.
+    Without it, "sign in with Google" means every Google account on the planet gets
+    into the dashboard. So an empty list is not "no filter": it is the dashboard
+    refusing to turn SSO on.
     """
     if isinstance(config, dict):
         config = _config_from(config)
@@ -424,19 +426,19 @@ def email_allowed(email: str, config: Any) -> bool:
     return target.rsplit("@", 1)[1] in config.domains
 
 
-# Como o nome de quem entrou pelo provedor fica gravado no cookie de sessão.
+# How the name of someone who came in through the provider is stored in the cookie.
 FEDERATED_SESSION_PREFIX = "sso:"
 
 
 def federated_session_still_valid(user: str, config: Any) -> bool:
-    """Quem entrou pelo provedor só segue dentro enquanto ainda entraria.
+    """Whoever came in through the provider stays in only while they still could.
 
-    O cookie é assinado e vale por horas. Sem esta conferência a cada pedido,
-    tirar alguém da allowlist ou desligar o acesso federado só valia para a
-    entrada seguinte: o cookie já emitido continuava abrindo o painel.
+    The cookie is signed and valid for hours. Without this check on every request,
+    removing someone from the allowlist or disabling federated sign-in only counted
+    for the next sign-in: the cookie already issued kept opening the dashboard.
 
-    Sessão local (sem o prefixo, ou com algo depois dele que não é um e-mail)
-    não é assunto daqui: devolve True.
+    A local session (without the prefix, or with something after it that is not an
+    email) is none of this function's business: returns True.
     """
     name = str(user or "")
     if not name.startswith(FEDERATED_SESSION_PREFIX):
@@ -452,16 +454,16 @@ def federated_session_still_valid(user: str, config: Any) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Transporte
+# Transport
 # ---------------------------------------------------------------------------
 
 def _secure_transport(url: str) -> bool:
-    """HTTPS sempre, com a única exceção do loopback.
+    """HTTPS always, with loopback as the only exception.
 
-    O contexto TLS é o padrão da biblioteca, que VERIFICA o certificado. A
-    exceção do loopback existe porque um provedor de teste em `127.0.0.1` nunca
-    põe um byte na rede — e é assim que a suíte exercita o fluxo inteiro sem
-    depender da internet.
+    The TLS context is the library default, which VERIFIES the certificate. The
+    loopback exception exists because a test provider on `127.0.0.1` never puts a
+    byte on the network — and that is how the suite exercises the whole flow without
+    depending on the internet.
     """
     parts = urllib.parse.urlsplit(url or "")
     if parts.scheme == "https":
@@ -474,14 +476,14 @@ def _is_loopback(url: str) -> bool:
 
 
 class _ContainedRedirect(urllib.request.HTTPRedirectHandler):
-    """Segue um 3xx só quando isso não entrega nada a ninguém.
+    """Follows a 3xx only when that hands nothing to anyone.
 
-    O `urllib` reenvia os cabeçalhos ao destino de um redirecionamento, o
-    `Authorization` inclusive: seguir com o segredo do cliente ou com o
-    access_token entregaria a credencial ao host que a resposta apontou. E um
-    destino sem TLS tiraria da conversa a garantia que `_transporte_seguro`
-    conferiu só no primeiro endereço. E um provedor de fora não manda o painel
-    para o que escuta no loopback dele. Em todos esses casos o 3xx volta como erro.
+    `urllib` resends the headers to the target of a redirect, `Authorization`
+    included: following with the client secret or the access_token would hand the
+    credential to the host the response pointed at. And a target without TLS would
+    drop the guarantee `_secure_transport` checked only on the first address. And an
+    outside provider does not get to send the dashboard to whatever listens on the
+    dashboard's loopback. In all these cases the 3xx comes back as an error.
     """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -494,14 +496,14 @@ class _ContainedRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-# O envio de `_pedir`: o mesmo do `urlopen`, com o redirecionamento contido.
+# What `_http_request` sends with: same as `urlopen`, with redirects contained.
 _OPENER = urllib.request.build_opener(_ContainedRedirect).open
 
 
 def _http_request(url: str, data: Optional[bytes] = None,
            headers: Optional[Dict[str, str]] = None,
            timeout: float = TIMEOUT_TOKEN) -> dict:
-    """Uma chamada HTTP que devolve JSON, ou levanta FalhaDeSSO."""
+    """An HTTP call that returns JSON, or raises SSOFailure."""
     if not _secure_transport(url):
         raise SSOFailure(f"endereco sem TLS fora do loopback: {url}")
     request = urllib.request.Request(url, data=data, headers=headers or {})
@@ -524,18 +526,18 @@ def _http_request(url: str, data: Optional[bytes] = None,
         raise SSOFailure(f"falha ao falar com o provedor: {error}",
                          key="sso.test_provider_unreachable", detail=str(error)) from error
     except http.client.HTTPException as error:
-        # Linha de status que não é HTTP, ou corpo cortado antes do fim: sem
-        # isto a volta do provedor morria num traceback, e a pessoa via a
-        # conexão cair em vez da página de falha. Só o tipo: o texto é o que o
-        # outro lado mandou.
+        # A status line that is not HTTP, or a body cut off before the end: without
+        # this the return from the provider died in a traceback, and the person saw the
+        # connection drop instead of the failure page. Only the type: the text is what
+        # the other side sent.
         raise SSOFailure(
             f"o provedor respondeu algo que não é HTTP ({type(error).__name__})",
             key="sso.test_provider_not_http", kind=type(error).__name__,
         ) from error
     except ValueError as error:
-        # Só o tipo. Este erro nasce antes da rede, ao montar o pedido, e o
-        # texto dele cita o cabeçalho recusado: o `Authorization` inteiro, com o
-        # access_token, ia parar na linha `[SSO]` do log.
+        # Only the type. This error arises before the network, while building the
+        # request, and its text quotes the rejected header: the whole `Authorization`,
+        # with the access_token, ended up in the `[SSO]` log line.
         raise SSOFailure(
             f"falha ao falar com o provedor: pedido não montado ({type(error).__name__})",
             key="sso.test_provider_bad_request", kind=type(error).__name__,
@@ -552,11 +554,11 @@ def _http_request(url: str, data: Optional[bytes] = None,
 
 
 def discover(issuer: str, now: Optional[float] = None) -> dict:
-    """Documento de descoberta do issuer, com cache de uma hora por processo.
+    """Issuer discovery document, cached for one hour per process.
 
-    Levanta FalhaDeSSO por qualquer motivo -- inclusive por um que acabou de
-    acontecer: a falha fica memorizada por um minuto, e dentro dessa janela a
-    resposta sai daqui sem pôr um byte na rede.
+    Raises SSOFailure for any reason -- including one that just happened: the failure
+    is remembered for one minute, and within that window the answer comes from here
+    without putting a byte on the network.
     """
     issuer = (issuer or "").rstrip("/")
     if not issuer:
@@ -576,9 +578,9 @@ def discover(issuer: str, now: Optional[float] = None) -> dict:
             issuer + "/.well-known/openid-configuration", timeout=DISCOVERY_TIMEOUT
         )
 
-        # Defesa contra mix-up: o documento tem de se declarar do MESMO issuer
-        # que está configurado aqui. Sem esta conferência, um provedor hostil
-        # que responda pelo endereço configurado pode se apresentar como outro.
+        # Defense against mix-up: the document must declare itself as coming from the
+        # SAME issuer configured here. Without this check, a hostile provider answering
+        # at the configured address can pose as another one.
         if str(document.get("issuer", "")).rstrip("/") != issuer:
             raise SSOFailure("o documento de descoberta declara outro issuer",
                              key="sso.test_document_other_issuer")
@@ -587,9 +589,9 @@ def discover(issuer: str, now: Optional[float] = None) -> dict:
             if not target:
                 raise SSOFailure(f"o documento de descoberta não traz {field_name}",
                                  key="sso.test_endpoint_missing", endpoint=field_name)
-            # O endereço é recusado AQUI, e não só na hora de usá-lo: um
-            # documento que aponta o token_endpoint para `http://` não vale nada
-            # inteiro, e guardá-lo seria repetir a recusa a cada passo.
+            # The address is refused HERE, not only when it is used: a document that points
+            # the token_endpoint at `http://` is worthless as a whole, and keeping it would
+            # mean repeating the refusal at every step.
             if not _secure_transport(target):
                 raise SSOFailure(f"{field_name} do documento de descoberta está sem TLS",
                                  key="sso.test_endpoint_insecure", endpoint=field_name)
@@ -608,7 +610,7 @@ def discover(issuer: str, now: Optional[float] = None) -> dict:
 
 
 def forget_discoveries() -> None:
-    """Zera o cache. Existe para a suíte, e para um reload futuro."""
+    """Clears the cache. Exists for the suite, and for a future reload."""
     with _lock:
         _discoveries.clear()
 
@@ -626,12 +628,12 @@ def new_verifier() -> str:
 
 
 def challenge_for(verifier: str) -> str:
-    """PKCE S256, base64url sem preenchimento.
+    """PKCE S256, unpadded base64url.
 
-    **Sempre** S256, nunca "plain": o painel roda em HTTP no loopback, o `code`
-    passa pela barra de endereços e fica no histórico. State e nonce sozinhos
-    não protegem contra um code interceptado, e a decisão não muda com o
-    ambiente -- atrás de um túnel HTTPS o risco cai, mas o custo de S256 é zero.
+    **Always** S256, never "plain": the dashboard runs over HTTP on loopback, the
+    `code` goes through the address bar and stays in history. State and nonce alone
+    do not protect against an intercepted code, and the decision does not change with
+    the environment -- behind an HTTPS tunnel the risk drops, but S256 costs nothing.
     """
     digest = hashlib.sha256((verifier or "").encode("ascii")).digest()
     return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
@@ -639,10 +641,10 @@ def challenge_for(verifier: str) -> str:
 
 def authorization_params(config: SSOConfig, state: str, nonce: str,
                               challenge: str) -> Dict[str, str]:
-    """Os campos da ida, separados de como eles viram endereço.
+    """The outbound request fields, separate from how they become an address.
 
-    Quem já calculou o desafio PKCE monta a URL com estes campos sem refazer a
-    conta, e a lista de campos continua existindo num lugar só.
+    Whoever already computed the PKCE challenge builds the URL with these fields
+    without redoing the math, and the list of fields still exists in one place only.
     """
     return {
         "response_type": "code",
@@ -653,15 +655,15 @@ def authorization_params(config: SSOConfig, state: str, nonce: str,
         "nonce": nonce,
         "code_challenge": challenge,
         "code_challenge_method": "S256",
-        # Escolher a conta explicitamente: sem isto, quem já está logado no
-        # provedor com OUTRA conta entra com ela sem ver qual é.
+        # Pick the account explicitly: without this, someone already signed in at the
+        # provider with ANOTHER account gets in with it without seeing which one it is.
         "prompt": "select_account",
     }
 
 
 def authorization_url(document: dict, config: SSOConfig,
                        state: str, nonce: str, verifier: str) -> str:
-    """Endereço para onde o navegador é enviado, já com PKCE."""
+    """Address the browser is sent to, with PKCE already in it."""
     target = str(document.get("authorization_endpoint") or "")
     separator = "&" if "?" in target else "?"
     return target + separator + urllib.parse.urlencode(
@@ -671,11 +673,11 @@ def authorization_url(document: dict, config: SSOConfig,
 
 def exchange_code(document: dict, config: SSOConfig, secret: str,
                  code: str, verifier: str) -> dict:
-    """Troca o `code` pelos tokens, autenticando o cliente por client_secret_basic."""
+    """Exchanges the `code` for tokens, authenticating with client_secret_basic."""
     body = urllib.parse.urlencode({
         "grant_type": "authorization_code",
         "code": code,
-        # O MESMO endereço enviado na ida, e sempre o da configuração.
+        # The SAME address sent on the way out, and always the one from configuration.
         "redirect_uri": config.callback_url(),
         "code_verifier": verifier,
     }).encode("utf-8")
@@ -697,12 +699,12 @@ def exchange_code(document: dict, config: SSOConfig, secret: str,
 
 
 def decode_payload(id_token: str) -> dict:
-    """Lê o corpo do `id_token` sem verificar a assinatura -- ver o topo do módulo."""
+    """Reads the `id_token` body without verifying the signature -- see module top."""
     parts = (id_token or "").split(".")
     if len(parts) != 3:
         raise SSOFailure("id_token malformado")
     body = parts[1]
-    # base64url do JWT vem sem preenchimento; sem isto a decodificação levanta.
+    # A JWT's base64url comes unpadded; without this, decoding raises.
     body += "=" * (-len(body) % 4)
     try:
         return json.loads(base64.urlsafe_b64decode(body.encode("ascii")).decode("utf-8"))
@@ -711,18 +713,18 @@ def decode_payload(id_token: str) -> dict:
 
 
 def same_text(a: str, b: str) -> bool:
-    """Comparação em tempo constante que aceita qualquer texto.
+    """Constant-time comparison that accepts any text.
 
-    `hmac.compare_digest` levanta TypeError com `str` fora de ASCII, e o `state`
-    da query é escolhido por quem chama -- comparar os bytes evita transformar
-    um valor hostil em erro 500.
+    `hmac.compare_digest` raises TypeError on a non-ASCII `str`, and the caller
+    chooses the query `state` -- comparing bytes keeps a hostile value from becoming
+    a 500 error.
     """
     return hmac.compare_digest(str(a or "").encode("utf-8"), str(b or "").encode("utf-8"))
 
 
 def verify_id_token(payload: dict, config: SSOConfig, nonce: str,
                      now: Optional[float] = None) -> None:
-    """Lista fechada de conferências. Levanta FalhaDeSSO na primeira que falhar."""
+    """Closed list of checks. Raises SSOFailure on the first one that fails."""
     now = now if now is not None else time.time()
 
     if str(payload.get("iss", "")).rstrip("/") != config.issuer:
@@ -753,11 +755,11 @@ _consumed_states: Dict[str, float] = {}
 
 
 def state_already_used(state: str, now: Optional[float] = None) -> bool:
-    """Uso único do estado da ida. Devolve True se ele JÁ tinha sido gasto.
+    """Single use of the outbound state. Returns True if it had ALREADY been spent.
 
-    Apagar o cookie na volta não basta: quem guardou o valor pode reapresentá-lo.
-    O `code` também morre na primeira troca -- mas isso depende do provedor, e o
-    controle de quem entra neste painel tem de ser nosso.
+    Deleting the cookie on the way back is not enough: whoever kept the value can
+    present it again. The `code` also dies on the first exchange -- but that depends
+    on the provider, and control over who gets into this dashboard has to be ours.
     """
     now = now if now is not None else time.time()
     with _lock:
@@ -769,7 +771,7 @@ def state_already_used(state: str, now: Optional[float] = None) -> bool:
 
 
 def fetch_userinfo(document: dict, access_token: str) -> dict:
-    """Ancora o `sub`: o userinfo só responde a quem tem o access_token."""
+    """Anchors the `sub`: userinfo only answers whoever holds the access_token."""
     return _http_request(
         str(document.get("userinfo_endpoint") or ""),
         headers={"Authorization": "Bearer " + str(access_token or ""),
@@ -778,10 +780,10 @@ def fetch_userinfo(document: dict, access_token: str) -> dict:
 
 
 def _sub_identifies(value: object) -> bool:
-    """Um `sub` que aponta alguém: texto com algo dentro, ou número.
+    """A `sub` that points at someone: text with something in it, or a number.
 
-    `false`, uma lista vazia ou só espaços passavam por "presente" e conferiam
-    com o mesmo valor do outro lado, tanto quanto o vazio que já era recusado.
+    `false`, an empty list or only spaces passed as "present" and matched the same
+    value on the other side, just like the empty string that was already refused.
     """
     if isinstance(value, bool):
         return False
@@ -791,9 +793,9 @@ def _sub_identifies(value: object) -> bool:
 
 
 def email_from_userinfo(userinfo: dict, payload: dict) -> str:
-    """Confere o vínculo e devolve o e-mail verificado, ou levanta."""
-    # OIDC Core 5.3.2: o `sub` do userinfo TEM de ser o mesmo do id_token.
-    # Ausente nos dois, "igual" não amarra nada: vazio conferia com vazio.
+    """Checks the binding and returns the verified email, or raises."""
+    # OIDC Core 5.3.2: the userinfo `sub` MUST be the same as the id_token's.
+    # Missing in both, "equal" binds nothing: empty matched empty.
     token_sub = payload.get("sub")
     userinfo_sub = userinfo.get("sub")
     if not _sub_identifies(token_sub) or not _sub_identifies(userinfo_sub):
@@ -803,8 +805,8 @@ def email_from_userinfo(userinfo: dict, payload: dict) -> str:
     verified = userinfo.get("email_verified")
     if verified is None:
         verified = payload.get("email_verified")
-    # Sem esta conferência, qualquer conta com e-mail não confirmado no provedor
-    # passaria pela allowlist de domínio.
+    # Without this check, any account with an unconfirmed email at the provider
+    # would get through the domain allowlist.
     if verified is not True and str(verified).lower() != "true":
         raise SSOFailure("o provedor não afirma que o e-mail foi verificado")
     email = str(userinfo.get("email") or payload.get("email") or "").strip().lower()
@@ -814,23 +816,23 @@ def email_from_userinfo(userinfo: dict, payload: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
-# SAML2 -- o que é NOSSO
+# SAML2 -- what is OURS
 # ---------------------------------------------------------------------------
 #
-# A validação da assinatura XML é da biblioteca (`python3-saml`), importada de
-# forma preguiçosa. O que não é dela, e por isso está aqui: o conjunto de
-# requisições pendentes (que é o que dá sentido ao `InResponseTo`) e o cache de
-# repetição do ID da asserção -- a biblioteca NÃO guarda IDs já consumidos.
+# XML signature validation belongs to the library (`python3-saml`), imported
+# lazily. What is not the library's, and so lives here: the set of pending
+# requests (which is what gives `InResponseTo` any meaning) and the replay cache
+# of the assertion ID -- the library does NOT keep consumed IDs.
 
 _saml_available: Optional[bool] = None
 
 
 def saml_available() -> bool:
-    """A biblioteca de SAML está instalada nesta imagem?
+    """Is the SAML library installed in this image?
 
-    Import preguiçoso e resultado guardado: quem só quer OIDC não carrega nada,
-    e a aba SAML da tela aparece desabilitada com a mensagem traduzida em vez de
-    o painel quebrar.
+    Lazy import, with the result cached: whoever only wants OIDC loads nothing, and
+    the SAML tab on the screen shows up disabled with the translated message instead
+    of the dashboard breaking.
     """
     global _saml_available
     if _saml_available is None:
@@ -843,7 +845,7 @@ def saml_available() -> bool:
 
 
 def _purge_expired(now: float) -> None:
-    """Descarta o que saiu da janela, para a memória não crescer sem limite."""
+    """Drops what left the window, so memory does not grow without limit."""
     for stored in (_pending, _consumed_assertions, _consumed_states):
         for identifier in list(stored):
             if now - stored[identifier] > PENDING_TTL:
@@ -851,25 +853,25 @@ def _purge_expired(now: float) -> None:
 
 
 def new_request_id() -> str:
-    """ID de AuthnRequest. Começa com "_" porque xs:ID não aceita dígito inicial."""
+    """AuthnRequest ID. Starts with "_" because xs:ID does not accept a leading digit."""
     return "_" + secrets.token_hex(16)
 
 
 def register_pending(identifier: str, now: Optional[float] = None) -> None:
-    """Anota uma AuthnRequest à espera de resposta, com teto duro de memória."""
+    """Records an AuthnRequest awaiting a response, with a hard memory cap."""
     now = now if now is not None else time.time()
     with _lock:
         _purge_expired(now)
         if len(_pending) >= PENDING_LIMIT:
-            # Descarta o mais antigo: a rota é pública, e sem teto ela vira
-            # consumo de memória ilimitado.
+            # Drops the oldest: the route is public, and without a cap it becomes
+            # unlimited memory use.
             oldest = min(_pending, key=_pending.get)
             _pending.pop(oldest, None)
         _pending[identifier] = now
 
 
 def consume_pending(identifier: str, now: Optional[float] = None) -> bool:
-    """Uso único: a mesma resposta não vale duas vezes."""
+    """Single use: the same response does not count twice."""
     now = now if now is not None else time.time()
     if not identifier:
         return False
@@ -879,7 +881,7 @@ def consume_pending(identifier: str, now: Optional[float] = None) -> bool:
 
 
 def assertion_already_used(identifier: str, now: Optional[float] = None) -> bool:
-    """Cache de repetição: dentro da janela de validade, um ID vale uma vez só."""
+    """Replay cache: within the validity window, an ID counts only once."""
     now = now if now is not None else time.time()
     with _lock:
         _purge_expired(now)
@@ -890,25 +892,25 @@ def assertion_already_used(identifier: str, now: Optional[float] = None) -> bool
 
 
 def forget_flow_state() -> None:
-    """Zera pendentes, repetições e estados gastos. Existe para a suíte."""
+    """Clears pending requests, replays and spent states. Exists for the suite."""
     with _lock:
         _pending.clear()
         _consumed_assertions.clear()
         _consumed_states.clear()
 
 
-# InResponseTo do elemento raiz. Serve APENAS para achar qual AuthnRequest nossa
-# está sendo respondida; quem confere o valor de verdade é a biblioteca, contra
-# o `request_id` que passamos, e sobre conteúdo assinado.
+# InResponseTo of the root element. Used ONLY to find which of our AuthnRequests
+# is being answered; the library is what really checks the value, against the
+# `request_id` we pass, and over signed content.
 _RX_IN_RESPONSE_TO = re.compile(r'InResponseTo="([^"]+)"')
 
 
 def in_response_to(saml_response: str) -> str:
-    """Lê o InResponseTo da resposta. Resposta sem ele é RECUSADA.
+    """Reads InResponseTo from the response. A response without it is REFUSED.
 
-    Uma resposta sem `InResponseTo` é o fluxo iniciado pelo IdP, e esse é o
-    vetor clássico de CSRF de login em SAML: o atacante entrega ao navegador da
-    vítima uma asserção legítima da conta DELE.
+    A response without `InResponseTo` is the IdP-initiated flow, and that is the
+    classic login CSRF vector in SAML: the attacker hands the victim's browser a
+    legitimate assertion for the attacker's OWN account.
     """
     try:
         raw_bytes = base64.b64decode(saml_response or "", validate=False)
@@ -921,7 +923,7 @@ def in_response_to(saml_response: str) -> str:
 
 
 def _attribute(value: str) -> str:
-    """Escapa um valor para caber num atributo XML."""
+    """Escapes a value so it fits in an XML attribute."""
     return (
         str(value or "")
         .replace("&", "&amp;")
@@ -933,11 +935,11 @@ def _attribute(value: str) -> str:
 
 def build_authn_request(config: Any, identifier: str,
                         now: Optional[float] = None) -> str:
-    """AuthnRequest mínima, NÃO assinada.
+    """Minimal AuthnRequest, NOT signed.
 
-    Assinar exigiria uma chave privada do SP -- mais um segredo, mais um arquivo
-    0600 -- e quase nenhum IdP a exige. Se o do cliente exigir, é a próxima
-    versão, com a chave seguindo a mesma regra do segredo OIDC.
+    Signing would require an SP private key -- one more secret, one more 0600 file --
+    and almost no IdP requires it. If the customer's does, that is the next version,
+    with the key following the same rule as the OIDC secret.
     """
     if isinstance(config, dict):
         config = _config_from(config)
@@ -957,11 +959,11 @@ def build_authn_request(config: Any, identifier: str,
 
 
 def saml_redirect_url(config: Any, xml: str) -> str:
-    """HTTP-Redirect binding: deflate cru, base64 e querystring.
+    """HTTP-Redirect binding: raw deflate, base64 and query string.
 
-    Não é HTTP-POST binding porque um `<form action="https://idp/...">` bateria
-    na CSP do painel, que declara `form-action 'self'` -- o navegador bloqueia a
-    submissão e nada na tela explica por quê.
+    Not the HTTP-POST binding because a `<form action="https://idp/...">` would hit
+    the dashboard's CSP, which declares `form-action 'self'` -- the browser blocks
+    the submission and nothing on the screen explains why.
     """
     if isinstance(config, dict):
         config = _config_from(config)
@@ -973,11 +975,11 @@ def saml_redirect_url(config: Any, xml: str) -> str:
 
 
 def library_settings(config: Any) -> dict:
-    """Settings do `python3-saml`, com os defaults perigosos sobrescritos.
+    """`python3-saml` settings, with the dangerous defaults overridden.
 
-    Por padrão a biblioteca monta a URL do ACS a partir de `http_host`/`https`
-    da requisição e compara o `Destination` com ela -- exatamente a porta que
-    fechamos no OIDC. Aqui tudo sai de `sso.base_url`.
+    By default the library builds the ACS URL from the request's `http_host`/`https`
+    and compares `Destination` with it -- exactly the door we closed in OIDC. Here
+    everything comes from `sso.base_url`.
     """
     if isinstance(config, dict):
         config = _config_from(config)
@@ -1005,10 +1007,10 @@ def library_settings(config: Any) -> dict:
             "wantMessagesSigned": True,
             "rejectUnsolicitedResponsesWithInResponseTo": True,
             "wantNameId": True,
-            # O painel identifica pelo NameID no formato de e-mail, e muitos
-            # provedores mandam só isso. O default da biblioteca é exigir um
-            # bloco de atributos, o que recusaria asserções perfeitamente
-            # válidas -- e a tentação seguinte seria relaxar algo que importa.
+            # The dashboard identifies by the NameID in email format, and many providers
+            # send only that. The library's default is to require an attribute block,
+            # which would refuse perfectly valid assertions -- and the next temptation
+            # would be to relax something that matters.
             "wantAttributeStatement": False,
             "authnRequestsSigned": False,
             "wantAssertionsEncrypted": False,
@@ -1018,20 +1020,20 @@ def library_settings(config: Any) -> dict:
 
 
 def request_data(config: Any, post: Dict[str, str]) -> dict:
-    """O dicionário que a biblioteca lê no lugar da requisição.
+    """The dictionary the library reads in place of the request.
 
-    Montado por NÓS a partir de `sso.base_url`: nenhum cabeçalho da requisição
-    entra aqui, que é o que impede o cliente de escolher o `Destination` aceito.
+    WE build it from `sso.base_url`: no request header goes in here, which is what
+    keeps the client from choosing the accepted `Destination`.
     """
     if isinstance(config, dict):
         config = _config_from(config)
     parts = urllib.parse.urlsplit(config.base_url)
-    # A porta viaja DENTRO do `http_host`, e não num campo próprio. O campo
-    # separado está obsoleto na biblioteca, e preenchê-lo com vazio -- o que
-    # acontece quando a `base_url` não declara porta -- fazia a biblioteca
-    # montar "https://painel.exemplo.com:/sso/saml/acs", com dois-pontos e sem
-    # número, e recusar a própria asserção correta dizendo que o destino não
-    # batia. Encontrado na bancada, com asserção assinada de verdade.
+    # The port travels INSIDE `http_host`, not in a field of its own. The separate
+    # field is obsolete in the library, and filling it with an empty value -- which
+    # happens when `base_url` declares no port -- made the library build
+    # "https://dashboard.example.com:/sso/saml/acs", with a colon and no number,
+    # and refuse the correct assertion saying the destination did not match.
+    # Found on the test bench, with a really signed assertion.
     return {
         "https": "on" if parts.scheme == "https" else "off",
         "http_host": parts.netloc,
@@ -1043,27 +1045,27 @@ def request_data(config: Any, post: Dict[str, str]) -> dict:
 
 def process_saml_response(config: Any, saml_response: str,
                            pending_id: str, now: Optional[float] = None) -> str:
-    """Valida a resposta do IdP e devolve o e-mail. Levanta FalhaDeSSO se algo falhar.
+    """Validates the IdP response and returns the email. Raises SSOFailure on any failure.
 
-    A assinatura, o `Audience`, as janelas de tempo, o `Destination` e o
-    `InResponseTo` são conferidos pela biblioteca -- é para isso que ela existe,
-    e é por isso que ela é dependência: defender-se de XML Signature Wrapping
-    exige amarrar a referência da assinatura ao elemento efetivamente lido, o
-    que não se faz com regex nem com `xml.etree`.
+    The signature, the `Audience`, the time windows, the `Destination` and the
+    `InResponseTo` are checked by the library -- that is what it exists for, and why
+    it is a dependency: defending against XML Signature Wrapping requires tying the
+    signature reference to the element actually read, which cannot be done with
+    regex or with `xml.etree`.
     """
     if isinstance(config, dict):
         config = _config_from(config)
     if not saml_available():
         raise SSOFailure("SAML2 não está disponível nesta imagem")
-    from onelogin.saml2.auth import OneLogin_Saml2_Auth  # import preguiçoso
+    from onelogin.saml2.auth import OneLogin_Saml2_Auth  # lazy import
 
     try:
         saml_auth = OneLogin_Saml2_Auth(
             request_data(config, {"SAMLResponse": saml_response}),
             library_settings(config),
         )
-        # `request_id` é o que liga o NOSSO conjunto de pendentes à validação da
-        # biblioteca: sem ele, `InResponseTo` não é conferido contra nada.
+        # `request_id` is what ties OUR set of pending requests to the library's
+        # validation: without it, `InResponseTo` is checked against nothing.
         saml_auth.process_response(request_id=pending_id)
     except Exception as error:
         # Malformed XML, a DTD or an encrypted assertion raise instead of being
@@ -1073,17 +1075,17 @@ def process_saml_response(config: Any, saml_response: str,
         ) from None
     errors = saml_auth.get_errors()
     if errors or not saml_auth.is_authenticated():
-        # O motivo detalhado da biblioteca vai junto: ele nomeia QUAL condição
-        # falhou (prazo, audiência, destino, assinatura) e é o que torna o log
-        # interno útil. Não carrega credencial -- a asserção em si nunca entra.
+        # The library's detailed reason goes along: it names WHICH condition failed
+        # (time limit, audience, destination, signature) and is what makes the internal
+        # log useful. It carries no credential -- the assertion itself never goes in.
         raise SSOFailure(
             "a biblioteca recusou a asserção: "
             + ", ".join(errors)
             + " (" + str(saml_auth.get_last_error_reason() or "sem detalhe") + ")"
         )
 
-    # Repetição dentro da janela de validade: a biblioteca NÃO guarda IDs já
-    # consumidos, então este controle é nosso.
+    # Replay within the validity window: the library does NOT keep consumed IDs,
+    # so this control is ours.
     identifier = saml_auth.get_last_assertion_id()
     if identifier and assertion_already_used(identifier, now):
         raise SSOFailure("asserção repetida dentro da janela de validade")
@@ -1103,35 +1105,35 @@ def process_saml_response(config: Any, saml_response: str,
 
 
 def sp_metadata(config: Any) -> str:
-    """XML de metadados que o operador entrega ao IdP.
+    """Metadata XML the operator hands to the IdP.
 
-    Servido apenas COM sessão: não há pressa nenhuma em publicá-lo sem login, e
-    cada rota pública a mais é superfície a mais.
+    Served only WITH a session: there is no hurry to publish it without sign-in, and
+    every extra public route is extra surface.
     """
     if isinstance(config, dict):
         config = _config_from(config)
     if not saml_available():
         raise SSOFailure("SAML2 não está disponível nesta imagem")
-    from onelogin.saml2.settings import OneLogin_Saml2_Settings  # import preguiçoso
+    from onelogin.saml2.settings import OneLogin_Saml2_Settings  # lazy import
 
     saml_settings = OneLogin_Saml2_Settings(library_settings(config), sp_validation_only=True)
     metadata = saml_settings.get_sp_metadata()
-    # A biblioteca devolve `bytes` quando o SP tem certificado e `str` quando
-    # não tem -- e o nosso não tem, porque a AuthnRequest não é assinada nesta
-    # versão. Tratar os dois casos evita um AttributeError subindo até o
-    # handler, onde nada o capturaria.
+    # The library returns `bytes` when the SP has a certificate and `str` when it
+    # does not -- and ours does not, because the AuthnRequest is not signed in this
+    # version. Handling both cases keeps an AttributeError from bubbling up to the
+    # handler, where nothing would catch it.
     if isinstance(metadata, bytes):
         return metadata.decode("utf-8")
     return str(metadata)
 
 
 # ---------------------------------------------------------------------------
-# Testes de Conexão (OIDC e SAML2)
+# Connection Tests (OIDC and SAML2)
 # ---------------------------------------------------------------------------
 
 def check_oidc_connection(issuer: str, client_id: str = "", client_secret: str = "",
                         base_url: str = "", lang: str = DEFAULT_LANGUAGE) -> Tuple[bool, str]:
-    """Testa a conexão com o provedor OIDC consultando o documento de descoberta."""
+    """Tests the connection to the OIDC provider by fetching the discovery document."""
     issuer = (issuer or "").strip().rstrip("/")
     if not issuer:
         return False, translate("sso.test_issuer_missing", lang)
@@ -1164,7 +1166,7 @@ def check_oidc_connection(issuer: str, client_id: str = "", client_secret: str =
 
 def check_saml_connection(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
                         base_url: str = "", lang: str = DEFAULT_LANGUAGE) -> Tuple[bool, str]:
-    """Testa a configuração do IdP SAML2 e a geração de metadados do SP."""
+    """Tests the SAML2 IdP configuration and the SP metadata generation."""
     idp_entity_id = (idp_entity_id or "").strip()
     idp_sso_url = (idp_sso_url or "").strip()
     idp_cert = (idp_cert or "").strip()
@@ -1212,7 +1214,7 @@ def check_saml_connection(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
 
 
 # ---------------------------------------------------------------------------
-# Ligação com as rotas deste painel
+# Wiring to this dashboard's routes
 # ---------------------------------------------------------------------------
 
 _write_secret_file = write_secret
@@ -1222,17 +1224,17 @@ ROUTE_CALLBACK = ROUTE_OIDC_CALLBACK
 
 
 def secret_path(base_dir: str) -> str:
-    """O arquivo do segredo, ao lado da credencial de recuperação."""
+    """The secret file, next to the recovery credential."""
     return os.path.join(base_dir or ".", SECRET_FILE)
 
 
 def secret_is_from_env() -> bool:
-    """A tela trava o campo quando o ambiente manda, como já faz com a senha."""
+    """The screen locks the field when the environment rules, as with the password."""
     return bool(secret_from_environment())
 
 
 def read_secret(path_or_dir: str):
-    """O segredo em vigor, ou vazio. Aceita arquivo ou diretório."""
+    """The secret in effect, or empty. Accepts a file or a directory."""
     if not path_or_dir:
         return ("", False) if path_or_dir is not None else ""
     if os.path.isdir(path_or_dir) or not os.path.basename(path_or_dir).endswith(SECRET_FILE):
@@ -1242,7 +1244,7 @@ def read_secret(path_or_dir: str):
 
 
 def write_secret(path_or_dir: str, value: str) -> bool:
-    """Grava o segredo 0600 no diretório ou arquivo dado. False quando o disco recusa."""
+    """Writes the 0600 secret to a directory or file. False when the disk refuses."""
     if not path_or_dir:
         return False
     if os.path.isdir(path_or_dir) or not os.path.basename(path_or_dir).endswith(SECRET_FILE):
@@ -1257,12 +1259,12 @@ def normalize_base_url(url: str) -> str:
 
 
 def safe_url(url: str) -> bool:
-    """Aceita `https` em qualquer lugar e `http` apenas no loopback."""
+    """Accepts `https` anywhere and `http` only on loopback."""
     return _secure_transport(url)
 
 
 def valid_base_url(url: str) -> bool:
-    """Origem pública EXATA: esquema e host, sem caminho, sem consulta."""
+    """EXACT public origin: scheme and host, no path, no query."""
     if not url:
         return False
     parts = urllib.parse.urlsplit(str(url).strip())
@@ -1276,12 +1278,12 @@ def valid_base_url(url: str) -> bool:
 
 
 def redirect_uri(config: Dict[str, object]) -> str:
-    """SEMPRE da configuração, JAMAIS do cabeçalho `Host`."""
+    """ALWAYS from the configuration, NEVER from the `Host` header."""
     return str(config.get("base_url") or "").rstrip("/") + ROUTE_OIDC_CALLBACK
 
 
 def provider_name(config: Optional[Dict[str, object]]) -> str:
-    """Como o botão da tela de login chama o provedor."""
+    """What the sign-in screen button calls the provider."""
     if not config:
         return ""
     if config.get("oidc_issuer") or config.get("issuer"):
@@ -1294,7 +1296,7 @@ def provider_name(config: Optional[Dict[str, object]]) -> str:
 
 
 def read_config(prefs_path: str) -> Dict[str, str]:
-    """Tudo o que a tela precisa mostrar. NUNCA inclui o segredo do cliente."""
+    """Everything the screen needs to show. NEVER includes the client secret."""
     from .prefs import get_preference
 
     def read(key: str, default: str = "") -> str:
@@ -1338,7 +1340,7 @@ def read_config(prefs_path: str) -> Dict[str, str]:
 
 
 def save_config(prefs_path: str, fields: Dict[str, str]) -> bool:
-    """Grava a configuração não sensível. O segredo tem caminho próprio."""
+    """Writes the non-sensitive configuration. The secret has its own path."""
     password_on = "1" if str(fields.get("password_enabled", "1")).strip() in ("1", "true", "on", "yes") else "0"
 
     prov_in = str(fields.get("enabled", "")).strip().lower()
@@ -1388,7 +1390,7 @@ def save_config(prefs_path: str, fields: Dict[str, str]) -> bool:
 
 
 def config_problems(fields: Dict[str, str], has_secret: bool) -> Tuple[str, ...]:
-    """Chaves de tradução do que impede LIGAR o SSO OIDC."""
+    """Translation keys for what keeps OIDC SSO from being ENABLED."""
     problems = []
     if not valid_base_url(fields.get("base_url", "")):
         problems.append("sso.need_base_url")
@@ -1406,7 +1408,7 @@ def config_problems(fields: Dict[str, str], has_secret: bool) -> Tuple[str, ...]
 
 
 def saml_problems(fields: Dict[str, str]) -> Tuple[str, ...]:
-    """Chaves de tradução do que impede LIGAR o SSO SAML2."""
+    """Translation keys for what keeps SAML2 SSO from being ENABLED."""
     problems = []
     if not valid_base_url(fields.get("base_url", "")):
         problems.append("sso.need_base_url")
@@ -1426,7 +1428,7 @@ def saml_problems(fields: Dict[str, str]) -> Tuple[str, ...]:
 
 
 def effective_config(prefs_path: str, base_dir: str) -> Optional[Dict[str, object]]:
-    """A configuração que o fluxo usa, ou None quando o SSO não deve funcionar."""
+    """The configuration the flow uses, or None when SSO must not work."""
     if disabled_by_environment():
         return None
 
@@ -1478,7 +1480,7 @@ def _to_bool(val: Any, default: bool = False) -> bool:
 
 
 def _config_from(config: Dict[str, object]) -> SSOConfig:
-    """O dicionário que as rotas carregam, no formato do núcleo."""
+    """The dictionary the routes carry, in the core's format."""
     def field_name(*names: str) -> str:
         for name in names:
             value = str(config.get(name) or "").strip()
@@ -1526,12 +1528,12 @@ def _config_from(config: Dict[str, object]) -> SSOConfig:
 
 
 def clear_discovery_cache() -> None:
-    """Zera o documento memorizado. O emissor pode ter mudado na tela."""
+    """Clears the cached document. The issuer may have changed on the screen."""
     forget_discoveries()
 
 
 def try_discover(issuer: str, now: Optional[float] = None) -> Optional[Dict[str, object]]:
-    """O documento do emissor, ou None quando ele não responde. Levanta ErroDeSSO se o emissor for inseguro."""
+    """The issuer document, or None if it does not answer. SSOFailure if insecure."""
     if not _secure_transport(issuer):
         raise SSOFailure("o emissor precisa de HTTPS fora do loopback")
     try:
@@ -1547,7 +1549,7 @@ def authorization_url(
     nonce: str,
     challenge_or_verifier: str,
 ) -> str:
-    """Para onde mandamos o navegador. O `redirect_uri` sai da configuração."""
+    """Where we send the browser. `redirect_uri` comes from the configuration."""
     if isinstance(arg1, dict) and "authorization_endpoint" in arg1:
         doc = arg1
         cfg = _config_from(arg2) if isinstance(arg2, dict) else arg2
@@ -1575,7 +1577,7 @@ def authorization_url(
 def finish_login(*, config: Dict[str, object], state: Optional[Dict[str, str]],
                   params: Dict[str, str],
                   now: Optional[float] = None) -> Tuple[str, str]:
-    """Valida a volta do provedor. Devolve (email, motivo_da_recusa)."""
+    """Validates the provider's return. Returns (email, refusal_reason)."""
     target = _config_from(config)
     try:
         if not state or not state.get("state"):
@@ -1605,9 +1607,9 @@ def finish_login(*, config: Dict[str, object], state: Optional[Dict[str, str]],
     return email, ""
 
 
-# Aliases para convergência de chamadas entre os painéis
+# Aliases so calls converge across the dashboards
 def resolve_client_secret(path_or_dir: str) -> str:
-    """Retorna apenas o segredo como string, lido do arquivo ou diretório."""
+    """Returns only the secret, as a string, read from the file or directory."""
     if not path_or_dir:
         return ""
     if os.path.isdir(path_or_dir):

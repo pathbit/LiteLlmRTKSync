@@ -1,15 +1,15 @@
-"""O ciclo sobrevive ao que ninguém previu, e a partida recusa o que não roda.
+"""The cycle survives what nobody expected, and startup refuses what cannot run.
 
-Três coisas, cada uma com o teste que a fixa:
+Three things, each with the test that pins it down:
 
-- uma exceção que não é `GatewayError` dentro de um ciclo (payload malformado,
-  tipo inesperado) é um ciclo que falhou — uma linha de log com o tipo — e não
-  a morte da thread que conduz os ciclos;
-- `SYNC_INTERVAL` zero, negativo ou que não é inteiro é erro de configuração na
-  partida, com o nome da variável e o valor, em vez de um laço sem pausa sobre
-  o proxy ou de um traceback;
-- `--once` sai com 0 só quando chaves, times e modelos foram lidos sem erro
-  fatal, e com 1 em todo o resto.
+- an exception that is not `GatewayError` inside a cycle (malformed payload,
+  unexpected type) is a cycle that failed — one log line with the type — and not
+  the death of the thread that drives the cycles;
+- a `SYNC_INTERVAL` that is zero, negative or not an integer is a configuration
+  error at startup, with the variable name and the value, instead of a loop with
+  no pause hammering the proxy or a traceback;
+- `--once` exits with 0 only when keys, teams and models were read without a
+  fatal error, and with 1 in everything else.
 """
 
 from contextlib import redirect_stderr, redirect_stdout
@@ -33,7 +33,7 @@ from litellm_rtksync.logs import get_logger
 
 
 class ExplodingClient:
-    """Devolve o que um proxy saudável devolveria, até a leitura combinada."""
+    """Returns what a healthy proxy would return, up to the agreed read."""
 
     def __init__(self, explodes_on="list_keys"):
         self.explodes_on = explodes_on
@@ -66,7 +66,7 @@ class TestUnexpectedCycleException(unittest.TestCase):
         self.assertFalse(digest["success"])
         self.assertEqual(len(digest["errors"]), 1)
         self.assertIn("erro inesperado (TypeError)", digest["errors"][0])
-        # As contagens existem e valem zero: quem imprime o resumo não quebra.
+        # The counts exist and are zero: whoever prints the summary does not break.
         self.assertEqual((digest["keys"], digest["teams"], digest["models"]), (0, 0, 0))
         self.assertEqual(digest["details"], [])
 
@@ -94,9 +94,9 @@ class TestUnexpectedCycleException(unittest.TestCase):
                 self.close()
                 return False
 
-        # O cadastro de modelos que chega como lista, e não como objeto, dava o
-        # ciclo inteiro por perdido (AttributeError na fronteira). Hoje custa só
-        # a leitura dos modelos, relatada pelo nome da rota.
+        # A model registry that arrived as a list, not as an object, used to lose the
+        # whole cycle (AttributeError at the boundary). Today it only costs the model
+        # read, reported by the route name.
         def open_url(request, timeout=None):
             if "/key/list" in request.full_url:
                 return FakeHttpResponse(b'{"keys":[{"key_alias":"a"}],"total_pages":1}')
@@ -125,14 +125,14 @@ class TestUnexpectedCycleException(unittest.TestCase):
             with self.assertRaises(GatewayError) as error:
                 client.list_credentials()
         self.assertIn("/credentials: resposta fora do formato", str(error.exception))
-        # Vazio continua sendo "nenhum": é o que uma instalação nova devolve.
+        # Empty still means "none": it is what a new install returns.
         for body in (None, {}, [], {"data": []}, {"data": None}):
             with self.subTest(empty=body):
                 with patch.object(client, "_get", return_value=body):
                     self.assertEqual(client.list_models(), [])
 
     def test_a_total_of_pages_that_is_not_a_number_costs_only_the_reading_of_the_keys(self):
-        """Era um ciclo inteiro perdido: times e modelos nem chegavam a ser lidos."""
+        """It was a whole cycle lost: teams and models were never even read."""
         class FakeHttpResponse(io.BytesIO):
             status = 200
 
@@ -160,7 +160,7 @@ class TestUnexpectedCycleException(unittest.TestCase):
         self.assertEqual((digest["keys"], digest["teams"], digest["models"]), (0, 1, 1))
 
     def test_the_next_cycle_runs_normally(self):
-        """A trava do motor é devolvida: um ciclo perdido não trava o seguinte."""
+        """The engine lock is released: a lost cycle does not block the next one."""
         client = ExplodingClient()
         engine = engine_with(client)
         with self.assertLogs(get_logger(), level="ERROR"):
@@ -236,7 +236,7 @@ class TestInvalidIntervalAtStartup(unittest.TestCase):
                 with redirect_stdout(output), redirect_stderr(error), \
                         self.assertRaises(SystemExit) as result:
                     main()
-            # Nada começou: nem laço, nem ciclo, nem arquivo no diretório de dados.
+            # Nothing started: no loop, no cycle, no file in the data directory.
             daemon.assert_not_called()
             engine.assert_not_called()
             self.assertEqual(os.listdir(data), [])
@@ -264,7 +264,7 @@ class TestInvalidIntervalAtStartup(unittest.TestCase):
 
 
 class TestOnceExitStatus(unittest.TestCase):
-    """`--once`: 0 só com chaves, times e modelos lidos sem erro fatal."""
+    """`--once`: 0 only with keys, teams and models read without a fatal error."""
 
     GOOD_RESPONSES = {
         "/health/liveliness": (200, b'"I\'m alive!"'),
@@ -320,7 +320,7 @@ class TestOnceExitStatus(unittest.TestCase):
         self.assertIn("Ciclo concluído: 1 chave(s)", text)
 
     def test_zero_when_the_proxy_simply_has_no_model_route(self):
-        """`/model/info` 404 é tolerado de propósito: instalação sem modelos."""
+        """`/model/info` 404 is tolerated on purpose: an install with no models."""
         code, text = self.run_once(model_info=(404, b'{"detail":"Not Found"}'))
         self.assertEqual(code, 0, text)
 

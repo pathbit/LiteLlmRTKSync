@@ -1,7 +1,7 @@
 """Live validation of the credentials stored in the gateway.
 
 Until now a connection was reported healthy just for carrying an API key -- the
-panel painted every row green without ever asking the provider whether the key
+dashboard painted every row green without ever asking the provider whether the key
 still worked. This module actually calls each provider and reports what came
 back.
 
@@ -124,8 +124,9 @@ def _classify(status: int, spec_invalid: tuple = ()) -> str:
     # unproven, never "valid".
     if 300 <= status < 400:
         return STATE_UNREACHABLE
-    # 5xx nao prova nada sobre a credencial: o provedor e que esta com problema.
-    # Tratar como valido carimbava "ativo" numa chave que nunca foi verificada.
+    # A 5xx proves nothing about the credential: it is the provider that has a
+    # problem. Treating it as valid stamped "active" on a key that was never
+    # checked.
     if status >= 500:
         return STATE_UNREACHABLE
     return STATE_VALID
@@ -260,15 +261,14 @@ def check_api_key(
 
     spec = select_probe(provider)
 
-    # Um endereco declarado na conexao manda mais do que o nome do provedor.
-    # "azure-openai" casa com "openai" por substring, e um "anthropic" atras de
-    # proxy tambem casa: sem esta checagem a chave do cliente sairia daqui para
-    # api.openai.com ou api.anthropic.com, que nao e para onde ela deveria ir.
+    # An address declared on the connection outranks the provider name.
+    # "azure-openai" matches "openai" by substring, and an "anthropic" behind a
+    # proxy matches too: without this check the customer's key would leave here for
+    # api.openai.com or api.anthropic.com, which is not where it should go.
     if spec is not None and base_url and not _same_host(base_url, spec.url):
-        # So o ENDERECO muda. O jeito de autenticar continua sendo o do
-        # fornecedor: a Anthropic espera x-api-key e o Gemini x-goog-api-key, e
-        # trocar isso por um Bearer generico faria o proxy recusar uma chave
-        # perfeitamente valida.
+        # Only the ADDRESS changes. The way of authenticating is still the vendor's:
+        # Anthropic expects x-api-key and Gemini x-goog-api-key, and swapping that for a
+        # generic Bearer would make the proxy refuse a perfectly valid key.
         spec = replace(spec, url=base_url.rstrip("/") + "/models")
 
     if spec is None:
@@ -301,7 +301,7 @@ def check_oauth_token(
     """Ask Google whether this access token is still alive.
 
     Answers the question directly instead of inferring liveness from the stored
-    expiry, which is what the panel used to do.
+    expiry, which is what the dashboard used to do.
     """
     if not access_token:
         return CheckResult(state=STATE_UNSUPPORTED, detail="No access token", checked_at=_now_iso())
@@ -314,20 +314,20 @@ def check_oauth_token(
 
 
 
-# Prefixo com que o gateway marca uma credencial cifrada em repouso
-# (AES-256-GCM, formato enc:v1:<iv>:<cifra>:<tag>). Ler esse valor cru e
-# manda-lo ao provedor so produz uma recusa que nao diz nada sobre a
-# credencial -- diz sobre a nossa incapacidade de le-la.
+# Prefix the gateway uses to mark a credential encrypted at rest (AES-256-GCM,
+# format enc:v1:<iv>:<ciphertext>:<tag>). Reading that value raw and sending it
+# to the provider only gets a refusal that says nothing about the credential --
+# it speaks of our inability to read it.
 ENCRYPTED_PREFIX = "enc:"
 
 
 def looks_encrypted(value: Any) -> bool:
-    """True quando o valor guardado e um texto cifrado, nao a credencial."""
+    """True when the stored value is ciphertext, not the credential."""
     return isinstance(value, str) and value.startswith(ENCRYPTED_PREFIX)
 
 
 def _unreadable(field_name: str) -> "CheckResult":
-    """Resultado honesto para o que nao conseguimos sequer ler."""
+    """Honest result for what we could not even read."""
     return CheckResult(
         state=STATE_UNSUPPORTED,
         detail=(

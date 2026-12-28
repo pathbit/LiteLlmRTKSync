@@ -1,17 +1,17 @@
-"""Uma credencial só vai ao endereço configurado, nunca ao destino de um 3xx.
+"""A credential only goes to the configured address, never to the target of a 3xx.
 
-O `urllib` reenvia os cabeçalhos da requisição ao destino de um
-redirecionamento, o `Authorization` inclusive. A conferência de credencial
-(chave do provedor) e o single sign-on (segredo do cliente, access_token)
-mandavam a credencial num cabeçalho comum: bastava o endereço responder 302
-para ela chegar a um host que ninguém configurou.
+`urllib` resends the request headers to the target of a redirect, `Authorization`
+included. The credential check (provider key) and single sign-on (client secret,
+access_token) sent the credential in an ordinary header: the address only had to
+answer 302 for it to reach a host nobody configured.
 
-Agora a chave do provedor vai num cabeçalho que o `urllib` não repassa, e a
-resposta que veio de outro endereço não prova nada sobre ela; o single sign-on
-não segue redirecionamento quando leva credencial, nem para endereço sem TLS.
+Now the provider key goes in a header that `urllib` does not pass on, and the
+answer that came from another address proves nothing about it; single sign-on
+does not follow redirects when it carries a credential, nor to an address without
+TLS.
 
-Os dois servidores daqui são de verdade, em loopback: o primeiro redireciona,
-o segundo anota o que recebeu. Nada é simulado no caminho da requisição.
+The two servers here are real ones, on loopback: the first redirects, the second
+records what it received. Nothing is simulated on the request path.
 """
 
 import json
@@ -26,7 +26,7 @@ FAKE_SECRET = "Basic RkFLRS1jbGllbnRlOkZBS0Utc2VncmVkbw=="
 
 
 class _Server:
-    """Servidor HTTP em loopback que anota cada requisição e responde o combinado."""
+    """HTTP server on loopback that records each request and answers what was agreed."""
 
     def __init__(self, status=200, target="", body=b"{}"):
         self.received = []
@@ -43,7 +43,7 @@ class _Server:
                     "authorization": self.headers.get("Authorization"),
                     "headers": " ".join(f"{name}: {value}" for name, value in self.headers.items()),
                 })
-                # Um status que é função responde conforme o pedido que chegou.
+                # A status that is a function answers according to the request that arrived.
                 self.send_response(owner.status(self) if callable(owner.status) else owner.status)
                 if owner.target:
                     self.send_header("Location", owner.target)
@@ -82,8 +82,8 @@ class TestCredentialCheck(_WithTwoServers):
         )
 
     def test_the_key_goes_to_the_configured_address_and_to_nobody_else(self):
-        # "anthropic" manda a chave em x-api-key, "gemini" em x-goog-api-key e
-        # os demais em Authorization: nenhum dos três pode acompanhar o 3xx.
+        # "anthropic" sends the key in x-api-key, "gemini" in x-goog-api-key and the
+        # others in Authorization: none of the three may follow the 3xx.
         for provider in ("provedor-da-casa", "anthropic", "gemini"):
             with self.subTest(provider=provider):
                 self.configured.received.clear()
@@ -105,7 +105,7 @@ class TestCredentialCheck(_WithTwoServers):
                     self.assertEqual(self.check_call().state, credential_check.STATE_UNREACHABLE)
 
     def test_a_redirect_that_comes_back_to_the_configured_address_does_not_judge_the_key(self):
-        """Ida e volta: o segundo pedido ao endereço configurado já chega sem a chave."""
+        """Round trip: the second request to the configured address already arrives without the key."""
         self.other.status, self.other.target = 302, self.configured.base + "/v1/models"
         for without_key_header in (200, 401):
             with self.subTest(without_key_header=without_key_header):
@@ -121,7 +121,7 @@ class TestCredentialCheck(_WithTwoServers):
                 self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
 
     def test_an_answer_an_injected_sender_brings_from_another_address_does_not_judge_the_key(self):
-        """O `opener` injetado não é o `urllib`: ali só o endereço da resposta diz que ela veio de outro lugar."""
+        """The injected `opener` is not `urllib`: there only the response address says it came from elsewhere."""
         class ResponseFromAnotherAddress:
             status = 200
 
@@ -142,7 +142,7 @@ class TestCredentialCheck(_WithTwoServers):
         self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
 
     def test_a_redirect_that_is_not_followed_does_not_prove_the_key_either(self):
-        """Um POST não acompanha 307/308: o `urllib` devolve o próprio 3xx."""
+        """A POST does not follow 307/308: `urllib` hands back the 3xx itself."""
         self.configured.status = 307
         result = credential_check._execute(
             credential_check.urllib.request.Request(
@@ -194,7 +194,7 @@ class TestSingleSignOn(_WithTwoServers):
         self.assertIn("redirecionou (HTTP 302)", str(failure.exception))
 
     def test_a_document_behind_a_safe_redirect_is_still_read(self):
-        """Sem credencial e com destino seguro, o redirecionamento continua valendo."""
+        """Without a credential and with a safe destination, the redirect still applies."""
         document = sso._http_request(self.configured.base + "/.well-known/openid-configuration", timeout=5)
         self.assertEqual(document, {"quem": "outro host"})
         self.assertIsNone(self.other.received[0]["authorization"])

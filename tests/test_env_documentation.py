@@ -1,12 +1,12 @@
-"""O .env.example precisa cobrir toda variavel que o codigo realmente le.
+"""The .env.example has to cover every variable the code really reads.
 
-Documentacao defasada nao e detalhe: quem implanta copia o exemplo, nao le o
-codigo. Uma variavel que o programa consulta e o exemplo nao cita e uma opcao
-que so existe para quem leu a fonte -- e foi exatamente o que o usuario
-encontrou ao abrir o arquivo.
+Outdated documentation is not a detail: whoever deploys copies the example, does
+not read the code. A variable the program consults and the example does not
+mention is an option that exists only for someone who read the source -- and that
+is exactly what the user found when opening the file.
 
-Este teste compara os dois conjuntos e falha nomeando a diferenca, entao a
-defasagem aparece no CI em vez de aparecer em producao.
+This test compares the two sets and fails naming the difference, so the drift
+shows up in CI instead of showing up in production.
 """
 
 import pathlib
@@ -19,13 +19,13 @@ PACKAGE_ROOT = pathlib.Path(litellm_rtksync.__file__).parent
 REPO_ROOT = PACKAGE_ROOT.parent.parent
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 
-# Variaveis da stack de teste (docker-compose.test.yml), lidas pelo Postgres e
-# pelo proprio LiteLLM -- nao por este programa.
+# Variables of the test stack (docker-compose.test.yml), read by Postgres and by
+# LiteLLM itself -- not by this program.
 #
-# As chaves de provedor entram na mesma categoria: quem as le e a bancada de
-# teste (tools/seed_test_bench.py), que roda fora do pacote, e o proxy, quando o
-# operador as acrescenta ao compose. O sincronizador nunca as le -- e nao deve:
-# ele relata de onde vem a credencial, nunca qual e ela.
+# The provider keys fall into the same category: what reads them is the test
+# bench (tools/seed_test_bench.py), which runs outside the package, and the proxy,
+# when the operator adds them to compose. The synchronizer never reads them --
+# and must not: it reports where the credential comes from, never what it is.
 GATEWAY_NAMES = {
     "POSTGRES_PASSWORD",
     "LITELLM_SALT_KEY",
@@ -37,30 +37,30 @@ GATEWAY_NAMES = {
     "OPENROUTER_API_KEY",
 }
 
-# Lidas pelo COMPOSE, não pelo código Python: alimentam os serviços opcionais de
-# acesso remoto (perfis `tunel` e `tailnet`) e o 9Router desta stack
-# (`litellmrtk-9router`, o gateway para onde o proxy encadeia). Precisam estar
-# anunciadas no exemplo -- é lá que o operador descobre que existem -- mas
-# nenhum os.environ daqui as procura, e é isso que a varredura acima mede.
+# Read by COMPOSE, not by the Python code: they feed the optional remote access
+# services (profiles `tunnel` and `tailnet`) and the 9Router of this stack
+# (`litellmrtk-9router`, the gateway the proxy chains to). They have to be
+# announced in the example -- that is where the operator finds out they exist --
+# but no os.environ here looks for them, and that is what the scan above measures.
 #
-# INITIAL_PASSWORD e JWT_SECRET são obrigatórias no compose (`:?`): sem elas a
-# stack recusa subir. Continuam fora do código Python porque quem as consome é
-# o container do gateway, não o sincronizador.
+# INITIAL_PASSWORD and JWT_SECRET are required in compose (`:?`): without them the
+# stack refuses to start. They stay out of the Python code because what consumes
+# them is the gateway container, not the synchronizer.
 COMPOSE_NAMES = {"ENABLE_SAML", "TUNNEL_TOKEN", "TS_AUTHKEY", "INITIAL_PASSWORD", "JWT_SECRET"}
 
-# Credenciais que este proxy APRESENTA aos gateways irmaos (9Router e
-# OmniRoute) quando usa um deles como provedor. Mesma categoria das chaves de
-# provedor acima, e pelo mesmo motivo: quem as le e a ferramenta de
-# `tools/register_gateways.py`, que roda fora do pacote e as entrega ao proxy
-# uma unica vez como credencial nomeada. O sincronizador nunca as le -- ele
-# relata de onde vem a credencial, nunca qual e ela.
+# Credentials that this proxy PRESENTS to the sibling gateways (9Router and
+# OmniRoute) when it uses one of them as a provider. Same category as the
+# provider keys above, and for the same reason: what reads them is the
+# `tools/register_gateways.py` tool, which runs outside the package and hands
+# them to the proxy once, as a named credential. The synchronizer never reads
+# them -- it reports where the credential comes from, never what it is.
 FROM_SIBLING_GATEWAYS = {"NINEROUTER_API_KEY", "OMNIROUTE_API_KEY"}
 
 ENV_READ = re.compile(r'os\.(?:environ\.get|getenv)\(\s*["\']([A-Z0-9_]+)["\']')
 ENV_INDEX = re.compile(r'os\.environ\[\s*["\']([A-Z0-9_]+)["\']')
-# O config nao chama os.environ diretamente em todo lugar: ele passa por
-# auxiliares que fazem a conversao de tipo. Sem enxergar essas chamadas, o teste
-# acusaria como "documentada e nao lida" toda variavel que passa por elas.
+# The config does not call os.environ directly everywhere: it goes through
+# helpers that do the type conversion. Without seeing those calls, the test would
+# report as "documented and not read" every variable that goes through them.
 HELPERS = re.compile(r'\b_(?:flag|optional_int|optional_float)\(\s*["\']([A-Z0-9_]+)["\']')
 DECLARATION = re.compile(r'^#?\s*([A-Z0-9_]+)=', re.M)
 
@@ -101,16 +101,16 @@ class TestEnvDocumentation(unittest.TestCase):
         )
 
     def test_the_example_carries_no_credential_value(self):
-        """Valor publicado em arquivo de exemplo e credencial publica."""
+        """A value published in an example file is a public credential."""
         text = ENV_EXAMPLE.read_text(encoding="utf-8")
         suspects = re.findall(
             r'^(?!#)\s*([A-Z0-9_]*(?:PASSWORD|SECRET|TOKEN|KEY)[A-Z0-9_]*)=(.+)$',
             text, re.M,
         )
-        # Interruptor nao e segredo: um nome que casa com KEY so por conter a
-        # palavra, e cujo valor e liga/desliga, diz o que o programa deve fazer
-        # -- nao qual e a chave. Sem esta excecao o teste acusaria de credencial
-        # publicada qualquer interruptor assim que ele aparecesse no exemplo.
+        # A switch is not a secret: a name that matches KEY only because it contains the
+        # word, and whose value is on/off, says what the program should do -- not what
+        # the key is. Without this exception the test would report any such switch as a
+        # published credential as soon as it showed up in the example.
         SWITCHES = {"true", "false", "0", "1", "yes", "no", "on", "off"}
         with_value = [
             f"{name}={value.strip()}"

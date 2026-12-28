@@ -1,13 +1,13 @@
-"""Formatar um carimbo de tempo duas vezes tem de dar o mesmo resultado.
+"""Formatting a timestamp twice has to give the same result.
 
-`format_timestamp` trocava TODO "T" da string por espaço. Aplicada uma vez,
-acertava: `2026-09-13T19:08:48Z` virava `2026-09-13 19:08:48 UTC`. Aplicada
-sobre o próprio resultado — o que acontece quando um valor já formatado passa
-por ela de novo, e isso é fácil de acontecer sem ninguém notar — ela comia o
-"T" de "UTC" e a tela exibia `19:08:48 U C`.
+`format_timestamp` replaced EVERY "T" of the string with a space. Applied once,
+it got it right: `2026-09-13T19:08:48Z` became `2026-09-13 19:08:48 UTC`. Applied
+to its own result — which is what happens when an already formatted value goes
+through it again, and that is easy to happen without anyone noticing — it ate the
+"T" of "UTC" and the screen showed `19:08:48 U C`.
 
-Foi assim que apareceu no painel, e o defeito parecia de CSS: dava para jurar
-que a coluna era estreita e a palavra estava quebrando.
+That is how it showed up on the dashboard, and the defect looked like CSS: you
+could swear the column was narrow and the word was breaking.
 """
 
 import unittest
@@ -24,7 +24,7 @@ class Timestamps(unittest.TestCase):
         self.assertEqual(format_timestamp(one), one, "UTC não pode virar 'U C'")
 
     def test_does_not_eat_the_t_of_other_words(self):
-        """Só o separador da posição 10 é trocado, não todo T da string."""
+        """Only the separator at position 10 is replaced, not every T of the string."""
         self.assertIn("UTC", format_timestamp("2026-09-13T19:08:48Z"))
 
     def test_empty_value_does_not_crash(self):

@@ -1,9 +1,9 @@
-"""O que chega da rede, conferido antes de qualquer rota.
+"""What arrives from the network, checked before any route.
 
-Nada aqui sabe de senha ou de sessão: vale para qualquer visitante -- quantas
-conexões ficam abertas, em quanto tempo um pedido tem de chegar, a que nomes o
-painel atende, de que origem um POST pode vir e qual é o endereço de quem está do
-outro lado de um proxy.
+Nothing here knows about passwords or sessions: it applies to any visitor -- how
+many connections stay open, how long a request has to arrive, which names the
+dashboard answers to, which origin a POST may come from and what the address is
+of whoever sits on the other side of a proxy.
 """
 
 import io
@@ -16,12 +16,12 @@ from urllib.parse import urlsplit
 
 from .logs import get_logger
 
-# Conexões atendidas ao mesmo tempo. Cada uma segura uma thread e um descritor, e
-# o mesmo processo sincroniza: sem teto, conexões mudas esgotavam os dois.
+# Connections served at the same time. Each one holds a thread and a descriptor,
+# and the same process syncs: with no cap, silent connections exhausted both.
 CONNECTION_CAP = 64
 
-# Segundos para um pedido chegar inteiro: linha, cabeçalhos e corpo. O tempo
-# limite do soquete é por leitura, e um byte de cada vez segurava a conexão.
+# Seconds for a request to arrive whole: line, headers and body. The socket
+# timeout is per read, and one byte at a time held the connection.
 REQUEST_DEADLINE = 60
 
 _lock = threading.Lock()
@@ -29,7 +29,7 @@ _warned: set = set()
 
 
 def should_warn(key: str, cap: int = 100) -> bool:
-    """Uma linha de log por chave, e não uma por pedido; o total também tem teto."""
+    """One log line per key, not one per request; the total is capped too."""
     with _lock:
         if key in _warned or len(_warned) >= cap:
             return False
@@ -38,7 +38,7 @@ def should_warn(key: str, cap: int = 100) -> bool:
 
 
 class CappedServer(ThreadingHTTPServer):
-    """Atende `limite` conexões de cada vez; a excedente recebe 503 e é fechada."""
+    """Serves `limit` connections at a time; any extra one gets a 503 and is closed."""
 
     limit = CONNECTION_CAP
 
@@ -82,7 +82,7 @@ class CappedServer(ThreadingHTTPServer):
 
 
 class DeadlineReader(io.RawIOBase):
-    """Leitura de um soquete que termina num prazo, e não só numa pausa."""
+    """Reading from a socket that ends at a deadline, not only at a pause."""
 
     def __init__(self, connection, deadline: float, per_read: Optional[float]):
         self._connection = connection
@@ -102,23 +102,23 @@ class DeadlineReader(io.RawIOBase):
         try:
             return self._connection.recv_into(target)
         finally:
-            # A resposta é escrita com o tempo limite de sempre.
+            # The response is written with the usual timeout.
             self._connection.settimeout(self._per_read)
 
 
 def same_origin(headers, *, browser: bool = False, with_session: bool = False) -> bool:
-    """O POST veio desta mesma origem?
+    """Did the POST come from this same origin?
 
-    `navegador`: entrou por uma porta de navegador (sessão ou formulário de
-    entrada). `com_sessao`: quem age é o cookie, que o navegador anexa sozinho,
-    e por isso sem prova de origem não passa.
+    `browser`: it came in through a browser door (session or sign-in form).
+    `with_session`: the cookie is what acts, and the browser attaches it by itself,
+    so without proof of origin it does not pass.
     """
     origin = headers.get("Origin", "")
     site = headers.get("Sec-Fetch-Site", "")
     if origin == "null":
         return False
-    # O `Sec-Fetch-Site` é escrito pelo navegador e a página não o altera: numa
-    # porta de navegador vale mesmo com o `Host` trocado por um proxy no caminho.
+    # The browser writes `Sec-Fetch-Site` and the page cannot change it: on a browser
+    # door it counts even if a proxy along the way swapped the `Host`.
     if browser and site == "same-origin":
         return True
     if origin:
@@ -128,7 +128,7 @@ def same_origin(headers, *, browser: bool = False, with_session: bool = False) -
             return False
     if site:
         return site in ("same-origin", "none")
-    # Cliente sem nenhum dos dois é script, sem sessão de ninguém para usar.
+    # A client with neither of them is a script, with nobody's session to use.
     return not with_session
 
 
@@ -164,7 +164,7 @@ def sign_out_allowed(method: str, headers) -> bool:
 
 
 def host_name(value: str) -> str:
-    """O nome de um `Host` (ou de uma URL), sem porta; "" quando não dá para ler."""
+    """The name in a `Host` (or a URL), without port; "" when it cannot be read."""
     text = (value or "").strip()
     try:
         name = urlsplit(text if "//" in text else "//" + text).hostname or ""
@@ -174,7 +174,7 @@ def host_name(value: str) -> str:
 
 
 def parse_allowed_hosts(text: str) -> Tuple[str, ...]:
-    """`ALLOWED_HOSTS`: nomes separados por vírgula. `*` aceita qualquer um."""
+    """`ALLOWED_HOSTS`: comma-separated names. `*` accepts any."""
     names = []
     for part in (text or "").split(","):
         part = part.strip()
@@ -188,15 +188,15 @@ def host_accepted(
     allowed: Iterable[str] = (),
     public_address: Optional[Callable[[], str]] = None,
 ) -> bool:
-    """O painel atende a este `Host`?
+    """Does the dashboard answer to this `Host`?
 
-    Uma página num nome do atacante que passa a resolver para o painel (DNS
-    rebinding) fala com ele como se fosse da mesma origem. Por isso só valem: um
-    endereço IP, um nome sem ponto (`localhost`, o do serviço no compose), o
-    nome público do acesso federado e os de `ALLOWED_HOSTS`.
+    A page on an attacker's name that starts resolving to the dashboard (DNS
+    rebinding) talks to it as if it were the same origin. So only these count: an IP
+    address, a name without a dot (`localhost`, the service name in compose), the
+    public name of federated sign-in and those in `ALLOWED_HOSTS`.
     """
     if not header:
-        return True  # cliente HTTP/1.0: navegador sempre manda o cabeçalho
+        return True  # HTTP/1.0 client: a browser always sends the header
     name = host_name(header)
     if not name:
         return False
@@ -213,7 +213,7 @@ def host_accepted(
 
 
 def parse_trusted_proxies(text: str) -> tuple:
-    """`TRUSTED_PROXIES`: endereços ou redes separados por vírgula."""
+    """`TRUSTED_PROXIES`: comma-separated addresses or networks."""
     redes = []
     for part in (text or "").split(","):
         part = part.strip()
@@ -240,11 +240,11 @@ def _parse_address(text: str):
 def client_ip(
     peer: str, forwarded: Optional[Iterable[str]], proxies: tuple = ()
 ) -> str:
-    """O endereço que o freio conta: o da conexão, `par`, salvo atrás de um proxy listado.
+    """The address the throttle counts: `peer`, unless it is a listed proxy.
 
-    Só então o `X-Forwarded-For` é lido, e vale o último salto que não é ele
-    mesmo um proxy: o que vem antes foi o visitante quem escreveu. Qualquer
-    coisa que não seja endereço devolve `par`.
+    Only then is `X-Forwarded-For` read, and what counts is the last hop that is not
+    itself a proxy: whatever comes before it was written by the visitor. Anything
+    that is not an address returns `peer`.
     """
 
     def is_proxy(address) -> bool:

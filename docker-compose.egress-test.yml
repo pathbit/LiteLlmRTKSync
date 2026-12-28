@@ -1,40 +1,41 @@
-# Nome da stack no padrao das outras duas deste repositorio
-# (litellmrtksync-stack, litellmrtksync-test): o prefixo litellmrtk- e o dos
-# containers, nao o das stacks.
+# Stack name follows the pattern of the other two in this repository
+# (litellmrtksync-stack, litellmrtksync-test): the litellmrtk- prefix belongs to
+# the containers, not to the stacks.
 name: litellmrtksync-egress
 
-# Bancada para testar POR ONDE o trafego sai.
+# Test bench to check WHERE traffic leaves from.
 #
-# A pergunta que ela responde e uma so, e nao da para responder por leitura de
-# codigo: quando uma conta esta vinculada a um proxy, a requisicao sai mesmo por
-# ele? E quando esse proxy cai, o gateway falha -- ou sai direto, pelo IP da
-# maquina, com o token da conta?
+# It answers a single question, and reading code cannot answer it: when an
+# account is bound to a proxy, does the request really leave through it? And when
+# that proxy goes down, does the gateway fail -- or go out directly, from the
+# machine's IP, with the account's token?
 #
-# Nada aqui toca a internet. O destino e um servidor local que devolve o IP de
-# origem que enxergou, entao a resposta e verificavel e nao depende de servico
-# de terceiro nem de sorte de rede.
+# Nothing here touches the internet. The destination is a local server that
+# returns the source IP it saw, so the answer is verifiable and depends neither
+# on a third-party service nor on network luck.
 #
 #   docker compose -f docker-compose.egress-test.yml up -d
 #   tools/check_egress.sh
 #   docker compose -f docker-compose.egress-test.yml down -v
 #
-# NO LITELLM nao ha vinculo por conta: o proxy vai no ambiente do container do
-# gateway (HTTPS_PROXY e HTTP_PROXY, mais NO_PROXY com localhost, 127.0.0.1 e o
-# nome do 9Router da stack) e vale para a instancia inteira. Medido no LiteLLM
-# v1.115.0 em 2026-12-25, com os papeis desta bancada refeitos em redes Docker
-# internas e um provedor falso no lugar do arbitro (docs/wiki/Egress-Testing.md):
-#   * com as variaveis, o trafego saiu pelo proxy; com o proxy fora do ar, a
-#     requisicao falhou com 500 e nada chegou ao destino;
-#   * sem o NO_PROXY, o container do LiteLLM nao subiu;
-#   * DISABLE_AIOHTTP_TRUST_ENV=True no mesmo container desfaz o ajuste: o
-#     trafego saiu direto, com as variaveis de proxy ainda declaradas;
+# LITELLM has no per-account binding: the proxy goes in the environment of the
+# gateway container (HTTPS_PROXY and HTTP_PROXY, plus NO_PROXY with localhost,
+# 127.0.0.1 and the name of the stack's 9Router) and applies to the whole
+# instance. Measured on LiteLLM v1.115.0 on 2026-12-25, with the roles of this
+# bench rebuilt on internal Docker networks and a fake provider in place of the
+# arbiter (docs/wiki/Egress-Testing.md):
+#   * with the variables, traffic left through the proxy; with the proxy down,
+#     the request failed with a 500 and nothing reached the destination;
+#   * without NO_PROXY, the LiteLLM container did not start;
+#   * DISABLE_AIOHTTP_TRUST_ENV=True in the same container undoes the setting:
+#     traffic went out directly, with the proxy variables still declared;
 #   * DISABLE_AIOHTTP_TRANSPORT=True, AIOHTTP_TRUST_ENV=True, LITELLM_HTTP2=True
-#     e LITELLM_RUST (true ou false) nao mudaram o resultado.
+#     and LITELLM_RUST (true or false) did not change the result.
 
 services:
-  # Dois proxies, nao um: com um so nao da para distinguir "saiu pelo proxy" de
-  # "saiu por qualquer proxy". Com dois, cada conta tem o seu, e o teste mostra
-  # se o vinculo por conta realmente separa as saidas.
+  # Two proxies, not one: with a single one there is no telling "left through the
+  # proxy" from "left through any proxy". With two, each account has its own, and
+  # the test shows whether the per-account binding really separates the egress.
   proxy-a:
     image: ubuntu/squid:latest
     container_name: litellmrtk-proxy-a
@@ -45,9 +46,9 @@ services:
       egress:
         ipv4_address: 10.77.33.11
     healthcheck:
-      # O que importa e a porta aceitar conexao: squidclient nao existe nesta
-      # imagem, e um healthcheck que depende de binario ausente fica eternamente
-      # "starting" sem que nada esteja errado.
+      # What matters is that the port accepts a connection: squidclient does not exist
+      # in this image, and a healthcheck that depends on a missing binary stays
+      # "starting" forever with nothing actually wrong.
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/3128' 2>/dev/null || exit 1"]
       interval: 5s
       timeout: 3s
@@ -63,21 +64,21 @@ services:
       egress:
         ipv4_address: 10.77.33.12
     healthcheck:
-      # O que importa e a porta aceitar conexao: squidclient nao existe nesta
-      # imagem, e um healthcheck que depende de binario ausente fica eternamente
-      # "starting" sem que nada esteja errado.
+      # What matters is that the port accepts a connection: squidclient does not exist
+      # in this image, and a healthcheck that depends on a missing binary stays
+      # "starting" forever with nothing actually wrong.
       test: ["CMD-SHELL", "timeout 2 bash -c '</dev/tcp/127.0.0.1/3128' 2>/dev/null || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # Destino: devolve, em JSON, o endereco de origem que enxergou. E o arbitro do
-  # teste -- e ele quem diz se a requisicao chegou pelo proxy A, pelo B ou
-  # direto da maquina.
+  # Destination: returns, as JSON, the source address it saw. It is the test's
+  # arbiter -- it says whether the request arrived through proxy A, through B or
+  # directly from the machine.
   #
-  # O curl do script envia GET; um gateway envia POST, e o destino anota esse no
-  # log (`docker logs litellmrtk-echo`), porque a resposta daqui nao tem o
-  # formato de um provedor.
+  # The script's curl sends GET; a gateway sends POST, and the destination records
+  # that one in its log (`docker logs litellmrtk-echo`), because the response from
+  # here is not in a provider's format.
   echo:
     image: python:3.12-alpine
     container_name: litellmrtk-echo
@@ -125,11 +126,11 @@ services:
 
 networks:
   egress:
-    # Nome explicito, como na rede da stack principal. Sem ele a rede real se
-    # chama <nome-do-projeto>_egress, e o comando que a wiki manda rodar para
-    # ligar o gateway a bancada quebra em silencio a cada renomeacao da stack.
+    # Explicit name, as on the main stack's network. Without it the real network is
+    # called <project-name>_egress, and the command the wiki says to run to connect
+    # the gateway to the bench breaks silently on every rename of the stack.
     name: litellmrtksync-egress-net
     ipam:
       config:
-        # O Squid aceita clientes locais em sub-redes privadas RFC 1918.
+        # Squid accepts local clients on RFC 1918 private subnets.
         - subnet: 10.77.33.0/24

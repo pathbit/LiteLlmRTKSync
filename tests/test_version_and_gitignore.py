@@ -1,10 +1,10 @@
-"""Duas arrumações pequenas que só um teste mantém arrumadas.
+"""Two small tidy-ups that only a test keeps tidy.
 
-- A versão que o pacote declara é a do `pyproject.toml`. Duas fontes escritas à
-  mão divergem na primeira release em que alguém lembra de uma só.
-- O `.gitignore` ignora toda variante de `.env` (`.env.local`,
-  `.env.production`...) e mantém versionado só o `.env.example`. Uma variante
-  local carrega a master key do proxy tanto quanto o `.env`.
+- The version the package declares is the one in `pyproject.toml`. Two sources
+  written by hand diverge at the first release where someone remembers only one.
+- `.gitignore` ignores every variant of `.env` (`.env.local`,
+  `.env.production`...) and keeps only `.env.example` versioned. A local variant
+  carries the proxy master key just as much as `.env`.
 """
 
 import importlib
@@ -28,7 +28,7 @@ def pyproject_version() -> str:
 
 
 def ignored(path: str, patterns) -> bool:
-    """Regra do git para um nome na raiz: vale o ÚLTIMO padrão que casa."""
+    """Git rule for a name at the root: the LAST matching pattern wins."""
     result = False
     for default in patterns:
         denied = default.startswith("!")

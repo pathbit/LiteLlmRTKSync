@@ -1,42 +1,43 @@
 #!/usr/bin/env python3
-"""Popula a bancada de testes do LiteLlmRTKSync no proxy LiteLLM.
+"""Seeds the LiteLlmRTKSync test bench on the LiteLLM proxy.
 
-Por que existe: o painel só consegue mostrar o que o proxy tem. Uma instalação
-recém-criada não tem chave com validade, não tem credencial nomeada e não tem
-time acima do teto — e a tela, honestamente, responde "validade não declarada",
-"nenhuma declarada", "não verificada". Isso não é defeito do painel: é ausência
-de dado do outro lado. Este script cria o outro lado.
+Why it exists: the dashboard can only show what the proxy has. A fresh install
+has no key with an expiry, no named credential and no team above the cap — and
+the screen, honestly, answers "expiry not declared", "none declared", "not
+verified". That is not a dashboard defect: it is missing data on the other side.
+This script creates the other side.
 
-O que ele cria, e por quê cada coisa:
+What it creates, and why each thing:
 
-  times      — dois, um dentro do teto da plataforma e um acima dele, para que
-               o detector de incoerência de limites (`limits.py`) tenha o que
-               achar nos dois sentidos: chave×time e time×plataforma;
-  chaves     — COM `duration`, porque sem `duration` o LiteLLM grava
-               `expires = null` e não existe validade para o painel exibir.
-               Uma ativa, uma dentro da margem de renovação, uma já vencida,
-               uma incoerente com o teto do time e uma bloqueada;
-  credencial — nomeada (`/credentials`), com o valor lido do AMBIENTE. O
-               `/model/info` do LiteLLM REMOVE `api_key` da resposta, mas
-               preserva `litellm_credential_name`: a credencial nomeada é a
-               única procedência que o painel consegue enxergar;
-  modelos    — apontando para provedores reais, amarrados à credencial nomeada.
+  teams      — two, one within the platform cap and one above it, so that the
+               limit incoherence detector (`limits.py`) has something to find in
+               both directions: key×team and team×platform;
+  keys       — WITH `duration`, because without `duration` LiteLLM writes
+               `expires = null` and there is no expiry for the dashboard to show.
+               One active, one inside the renewal margin, one already expired,
+               one incoherent with the team cap and one blocked;
+  credential — named (`/credentials`), with the value read from the ENVIRONMENT.
+               LiteLLM's `/model/info` REMOVES `api_key` from the response, but
+               keeps `litellm_credential_name`: the named credential is the only
+               provenance the dashboard can see;
+  models     — pointing at real providers, tied to the named credential.
 
-SEGREDO: nenhum. As chaves de provedor são lidas do ambiente (ou do `.env`, que
-é gitignored) e enviadas ao proxy pelo valor; com `--env-reference`, como
-`os.environ/NOME`, que pede a variável no ambiente do proxy (o compose não a põe
-lá por padrão). Nada é escrito neste arquivo, e nada de valor de credencial vai
-para a saída padrão.
+SECRET: none. Provider keys are read from the environment (or from `.env`, which
+is gitignored) and sent to the proxy by value; with `--env-reference`, as
+`os.environ/NAME`, which requires the variable in the proxy's environment
+(compose does not put it there by default). Nothing is written to this file, and
+no credential value goes to standard output.
 
-Uso:
+Usage:
 
-    python3 tools/seed_test_bench.py             # cria o que faltar
-    python3 tools/seed_test_bench.py --cleanup    # remove só o que este script cria
-    python3 tools/seed_test_bench.py --check  # só mostra o estado, não escreve
+    python3 tools/seed_test_bench.py             # creates what is missing
+    python3 tools/seed_test_bench.py --cleanup    # removes only what this script creates
+    python3 tools/seed_test_bench.py --check  # only shows the state, writes nothing
 
-Idempotente: cada objeto é procurado pelo nome antes de ser criado. Rodar duas
-vezes não duplica. Todo objeto da bancada leva o prefixo `bench-`, e `--cleanup`
-só toca no que tem esse prefixo — o que já existia no proxy não é assunto dele.
+Idempotent: each object is looked up by name before being created. Running twice
+does not duplicate. Every bench object has the `bench-` prefix, and `--cleanup`
+only touches what has that prefix — what already existed on the proxy is none of
+its business.
 """
 
 import argparse
@@ -50,8 +51,9 @@ import urllib.parse
 import urllib.request
 from typing import Any, Dict, List, Optional
 
-# Prefixo de tudo que este script cria. É o contrato com `--cleanup`: nada sem
-# este prefixo é apagado, e nada com ele é considerado de outra pessoa.
+# Prefix of everything this script creates. It is the contract with `--cleanup`:
+# nothing without this prefix is deleted, and nothing with it is considered
+# someone else's.
 BENCH_PREFIX = "bench-"
 # Cleanup also removes what earlier versions of this script created.
 OWN_PREFIXES = (BENCH_PREFIX, "bancada-")  # legacy-name
@@ -59,19 +61,19 @@ OWN_PREFIXES = (BENCH_PREFIX, "bancada-")  # legacy-name
 DEFAULT_URL = "http://127.0.0.1:8083"
 DEFAULT_TIMEOUT = 30.0
 
-# Mesma margem padrão do sincronizador (`REFRESH_MARGIN`, config.py). É o que
-# define "dentro da janela de renovação" para a chave efêmera da bancada.
+# Same default margin as the synchronizer (`REFRESH_MARGIN`, config.py). It is
+# what defines "inside the renewal window" for the bench's ephemeral key.
 DEFAULT_REFRESH_MARGIN = 900
 
 
 def refresh_margin() -> int:
-    """Margem de renovação em segundos, lida NA HORA — nunca no import.
+    """Renewal margin in seconds, read AT CALL TIME — never at import.
 
-    O `.env` do repositório só entra no ambiente quando `main()` o carrega, e
-    isso acontece depois do import. Fixar a margem numa constante de módulo
-    faria o script enxergar 900 enquanto o container do sync usa outro valor do
-    mesmo `.env` — os dois discordando em silêncio, que é o tipo de desencontro
-    que esta bancada existe para não ter.
+    The repository's `.env` only enters the environment when `main()` loads it, and
+    that happens after the import. Fixing the margin in a module constant would make
+    the script see 900 while the sync container uses another value from the same
+    `.env` — the two disagreeing in silence, which is exactly the kind of mismatch
+    this bench is built not to have.
     """
     try:
         value = int(os.environ.get("REFRESH_MARGIN") or DEFAULT_REFRESH_MARGIN)
@@ -81,33 +83,33 @@ def refresh_margin() -> int:
 
 
 def ephemeral_duration(margin: Optional[int] = None) -> str:
-    """Validade da chave efêmera, sempre DENTRO da margem vigente.
+    """Duration of the ephemeral key, always INSIDE the current margin.
 
-    Derivada e não fixa: uma duração escrita à mão ("14m") vira maior que a
-    margem assim que alguém baixa `REFRESH_MARGIN`, e aí a chave nasce fora da
-    janela, é rearmada em toda execução e o painel nunca mostra "Expiring".
-    Um minuto de folga abaixo do teto dá tempo de a chave ser lida ainda dentro
-    da janela.
+    Derived, not fixed: a hand-written duration ("14m") becomes larger than the
+    margin as soon as someone lowers `REFRESH_MARGIN`, and then the key is born
+    outside the window, is re-armed on every run and the dashboard never shows
+    "Expiring". One minute of slack below the cap gives time for the key to be read
+    while still inside the window.
     """
     margin = refresh_margin() if margin is None else margin
     return f"{max(60, margin - 60)}s"
 
-# -- desenho da bancada -------------------------------------------------------
-# Declarativo de propósito: o que a tela vai mostrar está escrito aqui, e não
-# espalhado no meio das chamadas HTTP.
+# -- bench design -------------------------------------------------------------
+# Declarative on purpose: what the screen will show is written here, not
+# scattered among the HTTP calls.
 
 TEAMS: List[Dict[str, Any]] = [
     {
-        # Dentro de qualquer teto de plataforma razoável: é o time "bem
-        # configurado", e serve de contraste para o outro.
+        # Within any reasonable platform cap: this is the "well configured" team,
+        # and it serves as a contrast to the other one.
         "team_alias": f"{BENCH_PREFIX}team-strict",
         "rpm_limit": 60,
         "tpm_limit": 20000,
         "max_budget": 5.0,
     },
     {
-        # Acima do teto da plataforma nos três campos. O LiteLLM aceita sem
-        # reclamar — é exatamente a incoerência que o painel precisa denunciar.
+        # Above the platform cap in all three fields. LiteLLM accepts it without
+        # complaint — exactly the incoherence the dashboard has to report.
         "team_alias": f"{BENCH_PREFIX}team-relaxed",
         "rpm_limit": 300,
         "tpm_limit": 400000,
@@ -122,17 +124,17 @@ KEYS: List[Dict[str, Any]] = [
         "duration": "720h",
         "rpm_limit": 30,
         "max_budget": 1.0,
-        # Estado esperado no painel, para o relatório final conferir.
+        # State expected on the dashboard, for the final report to check.
         "expected_status": "Active",
     },
     {
-        # Nasce um minuto abaixo da margem vigente, então entra em "Expiring".
-        # É a única célula da bancada que decai sozinha — passada a margem ela
-        # vira "Expired" e a tela perde o estado intermediário. Por isso é
-        # `ephemeral`: cada execução confere a validade viva e recria a chave
-        # quando ela já saiu da margem, em vez de pular por já existir o alias.
-        # A `duration` não é fixa aqui: sai de `ephemeral_duration()`, para não
-        # desmentir a margem no dia em que alguém mudar `REFRESH_MARGIN`.
+        # Born one minute below the current margin, so it falls into "Expiring".
+        # It is the only cell of the bench that decays on its own — past the margin it
+        # becomes "Expired" and the screen loses the intermediate state. That is why it
+        # is `ephemeral`: every run checks the live expiry and recreates the key when it
+        # has already left the margin, instead of skipping because the alias exists.
+        # The `duration` is not fixed here: it comes from `ephemeral_duration()`, so it
+        # does not contradict the margin the day someone changes `REFRESH_MARGIN`.
         "key_alias": f"{BENCH_PREFIX}key-renewing",
         "team_alias": f"{BENCH_PREFIX}team-strict",
         "duration": None,
@@ -141,16 +143,16 @@ KEYS: List[Dict[str, Any]] = [
         "expected_status": "Expiring",
     },
     {
-        # `duration` precisa ser positiva; 1 s vence sozinha enquanto o script
-        # ainda está rodando. O proxy continua devolvendo a chave vencida — é
-        # justamente o caso que o painel existe para mostrar.
+        # `duration` has to be positive; 1 s expires on its own while the script
+        # is still running. The proxy keeps returning the expired key — which is
+        # exactly the case the dashboard exists to show.
         "key_alias": f"{BENCH_PREFIX}key-expired",
         "team_alias": f"{BENCH_PREFIX}team-strict",
         "duration": "1s",
         "expected_status": "Expired",
     },
     {
-        # 600 rpm dentro de um time que teto é 60. Vale 60; o cadastro diz 600.
+        # 600 rpm inside a team whose cap is 60. 60 applies; the record says 600.
         "key_alias": f"{BENCH_PREFIX}key-incoherent",
         "team_alias": f"{BENCH_PREFIX}team-strict",
         "duration": "720h",
@@ -167,8 +169,8 @@ KEYS: List[Dict[str, Any]] = [
     },
 ]
 
-# Provedores reais. A `env_var` é o nome da variável, NUNCA o valor: quem tiver
-# a variável definida entra na bancada, quem não tiver é pulado com aviso.
+# Real providers. `env_var` is the variable name, NEVER the value: whoever has
+# the variable set joins the bench, whoever does not is skipped with a warning.
 PROVIDERS: List[Dict[str, Any]] = [
     {
         "name": "groq",
@@ -192,25 +194,25 @@ PROVIDERS: List[Dict[str, Any]] = [
         "credential_name": f"{BENCH_PREFIX}cred-gemini",
         "model_name": f"{BENCH_PREFIX}gemini-flash",
         "model": "gemini/gemini-3.6-flash",
-        # Gemini não é OpenAI-compatível: o endereço padrão do provedor é o
-        # certo, e declarar um errado aqui quebraria a checagem de saúde.
+        # Gemini is not OpenAI-compatible: the provider's default address is the right
+        # one, and declaring a wrong one here would break the health check.
         "api_base": None,
     },
 ]
 
 
 class BenchError(RuntimeError):
-    """Falha que o operador precisa ler inteira, sem traceback."""
+    """Failure the operator needs to read in full, without a traceback."""
 
 
-# -- transporte ---------------------------------------------------------------
+# -- transport ----------------------------------------------------------------
 
 
 class AdminAPI:
-    """As chamadas administrativas do LiteLLM que a bancada usa.
+    """The LiteLLM admin calls the bench uses.
 
-    O `opener` é injetável pelo mesmo motivo do `LiteLLMClient`: o teste desta
-    ferramenta não pode depender de um container de pé.
+    The `opener` is injectable for the same reason as in `LiteLLMClient`: the test
+    of this tool cannot depend on a running container.
     """
 
     def __init__(self, base_url: str, master_key: str, timeout: float = DEFAULT_TIMEOUT,
@@ -251,7 +253,7 @@ class AdminAPI:
         except ValueError as e:
             raise BenchError(f"{method} {path}: resposta não é JSON ({e})") from e
 
-    # -- leituras --------------------------------------------------------
+    # -- reads -----------------------------------------------------------
 
     def list_teams(self) -> List[Dict[str, Any]]:
         data = self.request("GET", "/team/list")
@@ -279,8 +281,8 @@ class AdminAPI:
         try:
             data = self.request("GET", "/model/info")
         except BenchError as e:
-            # Instalação sem modelo nenhum responde 500 nesta rota; é estado
-            # normal, e tratar como falha impediria a primeira execução.
+            # An install with no model at all answers 500 on this route; that is a
+            # normal state, and treating it as a failure would block the first run.
             if "HTTP 500" in str(e) or "HTTP 404" in str(e):
                 return []
             raise
@@ -296,7 +298,7 @@ class AdminAPI:
         return [c for c in (data or {}).get("credentials", []) if isinstance(c, dict)]
 
 
-# -- utilidades ---------------------------------------------------------------
+# -- helpers ------------------------------------------------------------------
 
 
 def log(message: str) -> None:
@@ -304,10 +306,10 @@ def log(message: str) -> None:
 
 
 def load_env_file(path: str) -> None:
-    """Completa o ambiente com o `.env` do repositório, sem sobrescrever nada.
+    """Completes the environment with the repository's `.env`, overwriting nothing.
 
-    O `.env` é gitignored e é onde as chaves reais moram. Ler dele evita exigir
-    que o operador exporte seis variáveis à mão antes de rodar a bancada.
+    The `.env` is gitignored and is where the real keys live. Reading from it avoids
+    requiring the operator to export six variables by hand before running the bench.
     """
     if not os.path.isfile(path):
         return
@@ -318,46 +320,46 @@ def load_env_file(path: str) -> None:
                 continue
             name, _, value = line.partition("=")
             name = name.strip()
-            # O ambiente real tem precedência: quem exportou a variável quis
-            # aquele valor, e o arquivo não pode contrariá-lo.
+            # The real environment takes precedence: whoever exported the variable wanted
+            # that value, and the file cannot contradict it.
             if name and name not in os.environ:
                 os.environ[name] = value.strip().strip('"').strip("'")
 
 
 def credential_value(env_var: str, use_env_reference: bool) -> str:
-    """O que vai para o proxy como chave do provedor. Sempre vindo do AMBIENTE.
+    """What goes to the proxy as the provider key. Always from the ENVIRONMENT.
 
-    Duas formas, e a escolha entre elas não é preferência — é uma limitação
-    medida do LiteLLM 1.100.1:
+    Two forms, and the choice between them is not a preference — it is a measured
+    limitation of LiteLLM 1.100.1:
 
-      1. valor lido do ambiente deste script (PADRÃO). O proxy o guarda cifrado
-         com a `LITELLM_SALT_KEY`. Funciona, e é o que faz o painel mostrar
-         "Named credential" em vez de "None declared";
-      2. `os.environ/NOME` (`--env-reference`). Dentro de uma credencial
-         NOMEADA o LiteLLM **não resolve** essa referência: o
+      1. value read from this script's environment (DEFAULT). The proxy stores it
+         encrypted with `LITELLM_SALT_KEY`. It works, and it is what makes the
+         dashboard show "Named credential" instead of "None declared";
+      2. `os.environ/NAME` (`--env-reference`). Inside a NAMED credential LiteLLM
+         **does not resolve** that reference:
          `CredentialAccessor.get_credential_values`
-         (`litellm/litellm_core_utils/credential_accessor.py:11-19`) devolve o
-         valor gravado como está, sem passar por `get_secret`. O provedor recebe
-         a string literal `os.environ/GROQ_API_KEY` e responde "Invalid API Key".
-         A referência só é resolvida quando está em `litellm_params.api_key`
-         direto no modelo — e aí o `/model/info` REMOVE o campo da resposta, e o
-         painel volta a não ter procedência para mostrar.
+         (`litellm/litellm_core_utils/credential_accessor.py:11-19`) returns the
+         stored value as is, without going through `get_secret`. The provider gets
+         the literal string `os.environ/GROQ_API_KEY` and answers "Invalid API Key".
+         The reference is only resolved when it sits in `litellm_params.api_key`
+         directly on the model — and then `/model/info` REMOVES the field from the
+         response, and the dashboard again has no provenance to show.
 
-    Em nenhuma das duas o segredo é escrito em arquivo do repositório.
+    In neither case is the secret written to a file in the repository.
     """
     if use_env_reference:
         return f"os.environ/{env_var}"
     return os.environ.get(env_var, "")
 
 
-# -- criação ------------------------------------------------------------------
+# -- creation -----------------------------------------------------------------
 
 
 def ensure_teams(api: AdminAPI, write: bool = True) -> Dict[str, str]:
-    """Cria os times que faltam e devolve o mapa alias → team_id.
+    """Creates the missing teams and returns the alias → team_id map.
 
-    O LiteLLM NÃO impõe unicidade de `team_alias`: criar sem conferir antes
-    produziria um time novo a cada execução. A conferência é aqui.
+    LiteLLM does NOT enforce `team_alias` uniqueness: creating without checking
+    first would produce a new team on every run. The check is here.
     """
     existing = {str(t.get("team_alias")): str(t.get("team_id"))
                   for t in api.list_teams() if t.get("team_alias")}
@@ -384,11 +386,11 @@ def ensure_teams(api: AdminAPI, write: bool = True) -> Dict[str, str]:
 
 
 def remaining_seconds(record: Dict[str, Any]) -> Optional[float]:
-    """Segundos até o `expires` do registro, ou None se a validade não existe.
+    """Seconds until the record's `expires`, or None if there is no expiry.
 
-    Tolera ISO-8601 e epoch (texto ou número) pelo mesmo motivo de
-    `models.parse_instante`: um epoch gravado como texto é a classe de bug que
-    originou estes projetos, e não é aqui que ela vai passar em silêncio.
+    Tolerates ISO-8601 and epoch (text or number) for the same reason as
+    `models.parse_instant`: an epoch stored as text is the class of bug that started
+    these projects, and it is not going to slip by silently here.
     """
     value = record.get("expires")
     if value in (None, ""):
@@ -396,7 +398,7 @@ def remaining_seconds(record: Dict[str, Any]) -> Optional[float]:
     try:
         if isinstance(value, (int, float)) or str(value).strip().isdigit():
             seconds = float(str(value).strip())
-            if seconds > 1e11:  # veio em milissegundos
+            if seconds > 1e11:  # came in milliseconds
                 seconds /= 1000.0
             instant = datetime.fromtimestamp(seconds, tz=timezone.utc)
         else:
@@ -409,11 +411,11 @@ def remaining_seconds(record: Dict[str, Any]) -> Optional[float]:
 
 
 def needs_rearm(record: Dict[str, Any], margin: Optional[int] = None) -> bool:
-    """A chave efêmera saiu da janela de renovação e não serve mais de exemplo.
+    """The ephemeral key left the renewal window and no longer works as an example.
 
-    Fora da janela é tanto o que já venceu (restante <= 0) quanto o que ainda
-    está longe demais (restante > margem) — este segundo caso só acontece se
-    alguém mexer na margem, mas custa uma comparação e evita uma bancada muda.
+    Outside the window means both already expired (remaining <= 0) and still too far
+    away (remaining > margin) — the second case only happens if someone changes the
+    margin, but it costs one comparison and avoids a mute bench.
     """
     margin = refresh_margin() if margin is None else margin
     remaining = remaining_seconds(record)
@@ -421,16 +423,16 @@ def needs_rearm(record: Dict[str, Any], margin: Optional[int] = None) -> bool:
 
 
 def ensure_keys(api: AdminAPI, teams: Dict[str, str], write: bool = True) -> int:
-    """Cria as chaves virtuais que faltam. O token gerado NUNCA é impresso."""
+    """Creates the missing virtual keys. The generated token is NEVER printed."""
     existing = {str(k.get("key_alias")): k for k in api.list_keys() if k.get("key_alias")}
     created_keys = 0
     for spec in KEYS:
         alias = spec["key_alias"]
-        # A chave efêmera não declara validade fixa: ela sai da margem vigente.
+        # The ephemeral key declares no fixed expiry: it comes from the current margin.
         duration = ephemeral_duration() if spec.get("ephemeral") else spec["duration"]
         current_record = existing.get(alias)
         if current_record is not None:
-            # Só a chave efêmera é reavaliada; as demais valem enquanto existirem.
+            # Only the ephemeral key is re-evaluated; the others count while they exist.
             if not spec.get("ephemeral") or not needs_rearm(current_record):
                 log(f"  = chave '{alias}' já existe")
                 continue
@@ -444,9 +446,9 @@ def ensure_keys(api: AdminAPI, teams: Dict[str, str], write: bool = True) -> int
             continue
         payload: Dict[str, Any] = {
             "key_alias": alias,
-            # Sem `duration` o LiteLLM grava `expires = null`, e o painel passa
-            # a dizer "validade não declarada" — que é a verdade, e é o que esta
-            # bancada existe para deixar de ser o caso.
+            # Without `duration` LiteLLM writes `expires = null`, and the dashboard says
+            # "expiry not declared" — which is true, and is what this bench exists to stop
+            # being the case.
             "duration": duration,
         }
         team_id = teams.get(spec.get("team_alias", ""))
@@ -464,13 +466,13 @@ def ensure_keys(api: AdminAPI, teams: Dict[str, str], write: bool = True) -> int
 
 def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
                                    write: bool = True) -> int:
-    """Cria credencial nomeada + modelo para cada provedor com chave no ambiente.
+    """Creates a named credential + model for each provider with a key in the env.
 
-    A credencial nomeada não é capricho: o `/model/info` do LiteLLM remove
-    `api_key` da resposta (`remove_sensitive_info_from_deployment`), mas mantém
-    `litellm_credential_name` na lista de exceções. Uma chave declarada direto
-    no modelo fica INVISÍVEL para quem lê a API — e o painel, corretamente, não
-    tem o que mostrar. A credencial nomeada é a única procedência legível.
+    The named credential is not a whim: LiteLLM's `/model/info` removes `api_key`
+    from the response (`remove_sensitive_info_from_deployment`), but keeps
+    `litellm_credential_name` on the exception list. A key declared directly on the
+    model is INVISIBLE to whoever reads the API — and the dashboard, correctly, has
+    nothing to show. The named credential is the only readable provenance.
     """
     creds = {str(c.get("credential_name")) for c in api.list_credentials()
              if c.get("credential_name")}
@@ -492,8 +494,8 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
             api.request("POST", "/credentials", {
                 "credential_name": cred_name,
                 "credential_info": {"custom_llm_provider": provider["name"]},
-                # O valor sai do ambiente e entra cifrado no proxy. Ele não
-                # aparece em log, nem na saída deste script, nem no repositório.
+                # The value leaves the environment and goes into the proxy encrypted. It
+                # does not show up in a log, in this script's output or in the repository.
                 "credential_values": {
                     "api_key": credential_value(env_var, env_reference)
                 },
@@ -524,14 +526,14 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
     return created
 
 
-# -- aposentadoria do demo feito à mão ----------------------------------------
+# -- retiring the hand-made demo ----------------------------------------------
 
-# O que existia no proxy antes desta bancada: objetos criados à mão numa sessão
-# anterior, sem validade e sem credencial nomeada. São EXATAMENTE o que faz o
-# painel dizer "Expiry unknown" e "Not exposed by the gateway", porque o dado
-# não existe do outro lado. A bancada os substitui — mas só quando pedido, e
-# nomeando cada um: apagar por adivinhação o que outra pessoa criou não é
-# trabalho de script.
+# What existed on the proxy before this bench: objects created by hand in an
+# earlier session, with no expiry and no named credential. They are EXACTLY what
+# makes the dashboard say "Expiry unknown" and "Not exposed by the gateway",
+# because the data does not exist on the other side. The bench replaces them --
+# but only when asked, and naming each one: guessing which objects someone else
+# created and deleting them is not a script's job.
 LEGACY_DEMO_NAMES = {
     "key_aliases": ["chave-incoerente-rpm600", "chave-coerente-rpm30"],
     "team_aliases": ["time-demo-teto60"],
@@ -540,7 +542,7 @@ LEGACY_DEMO_NAMES = {
 
 
 def retire_demo(api: AdminAPI) -> None:
-    """Remove o demo feito à mão, nomeadamente. Nada por prefixo, nada por regra."""
+    """Removes the hand-made demo, by name. Nothing by prefix, nothing by rule."""
     models = {str(m.get("model_name")): (m.get("model_info") or {}).get("id")
                for m in api.list_models()}
     for name in LEGACY_DEMO_NAMES["model_names"]:
@@ -565,14 +567,14 @@ def retire_demo(api: AdminAPI) -> None:
                 log(f"  - time legado '{a}' removido")
 
 
-# -- limpeza ------------------------------------------------------------------
+# -- cleanup ------------------------------------------------------------------
 
 
 def cleanup(api: AdminAPI) -> None:
-    """Remove SÓ o que tem o prefixo da bancada, na ordem que o proxy aceita.
+    """Removes ONLY what has the bench prefix, in the order the proxy accepts.
 
-    Modelos antes das credenciais (um modelo amarrado a credencial apagada fica
-    órfão), chaves antes dos times (o LiteLLM recusa apagar time com chave viva).
+    Models before credentials (a model tied to a deleted credential is orphaned),
+    keys before teams (LiteLLM refuses to delete a team with a live key).
     """
     models = [m for m in api.list_models()
                if str(m.get("model_name", "")).startswith(OWN_PREFIXES)]
@@ -592,9 +594,9 @@ def cleanup(api: AdminAPI) -> None:
     aliases = [str(k.get("key_alias")) for k in api.list_keys()
                if str(k.get("key_alias") or "").startswith(OWN_PREFIXES)]
     if aliases:
-        # Por alias, e não por token: o token só existe no instante da criação,
-        # e guardá-lo em algum lugar para poder apagar depois seria criar um
-        # arquivo de segredo que não precisa existir.
+        # By alias, not by token: the token only exists at the moment of creation,
+        # and keeping it somewhere to be able to delete later would mean creating a
+        # secret file that does not need to exist.
         api.request("POST", "/key/delete", {"key_aliases": aliases})
         for alias in aliases:
             log(f"  - chave '{alias}' removida")
@@ -607,11 +609,11 @@ def cleanup(api: AdminAPI) -> None:
             log(f"  - time {t} removido")
 
 
-# -- conferência --------------------------------------------------------------
+# -- check --------------------------------------------------------------------
 
 
 def check(api: AdminAPI) -> Dict[str, int]:
-    """Estado da bancada como o painel vai lê-lo. Nenhum segredo sai daqui."""
+    """Bench state as the dashboard will read it. No secret leaves from here."""
     keys = [k for k in api.list_keys()
               if str(k.get("key_alias") or "").startswith(BENCH_PREFIX)]
     models = [m for m in api.list_models()
@@ -652,7 +654,7 @@ def check(api: AdminAPI) -> Dict[str, int]:
     }
 
 
-# -- entrada ------------------------------------------------------------------
+# -- entry point --------------------------------------------------------------
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -707,15 +709,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         else:
             log(f"Populando a bancada em {args.url}…")
 
-        # O valor vindo do ambiente é o padrão porque é a única forma que o
-        # LiteLLM 1.100.1 realmente honra em credencial nomeada; veja o
-        # comentário de `valor_da_credencial`.
+        # The value coming from the environment is the default because it is the only
+        # form LiteLLM 1.100.1 actually honors in a named credential; see the
+        # comment on `credential_value`.
         reference = args.env_reference
 
         log("Times:")
         teams = ensure_teams(api, write)
         if not teams:
-            # Em modo conferência o mapa vem vazio; releitura resolve.
+            # In check mode the map comes back empty; reading again solves it.
             teams = {str(t.get("team_alias")): str(t.get("team_id"))
                      for t in api.list_teams() if t.get("team_alias")}
         log("Chaves virtuais:")
@@ -724,8 +726,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         ensure_credentials_and_models(api, reference, write)
 
         if write:
-            # A chave de 1 s precisa vencer antes da conferência, senão ela
-            # aparece como ativa e o relatório mente sobre o próprio estado.
+            # The 1 s key has to expire before the check, or it shows up as active and
+            # the report lies about its own state.
             time.sleep(2)
         digest = check(api)
 

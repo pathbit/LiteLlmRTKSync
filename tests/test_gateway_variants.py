@@ -1,21 +1,20 @@
-"""Cada variante de implantação do gateway, com as respostas MEDIDAS nela.
+"""Each deployment variant of the gateway, with the responses MEASURED on it.
 
-O sincronizador só fala com a API administrativa do proxy. Há implantações em
-que o endereço responde HTTP e essa API não está lá, e antes disto todas elas
-terminavam em uma de duas mentiras: "proxy inacessível" (quando o servidor
-respondia 501 ou 404) ou "zero chaves, tudo certo" (quando respondia 200 com
-qualquer coisa).
+The synchronizer only talks to the proxy's management API. There are deployments
+where the address answers HTTP and that API is not there, and before this all of
+them ended in one of two lies: "proxy unreachable" (when the server answered 501
+or 404) or "zero keys, all good" (when it answered 200 with anything).
 
-As tabelas abaixo repetem os status e os corpos medidos contra as imagens
-reais — proxy Python e rust-first (tudo 200), componente `gateway` de uma
-implantação dividida (404 nas rotas administrativas, liveliness 200), gateway
-Rust sozinho (501 em tudo, liveliness inclusive), litellm-rs (404 nas rotas
-administrativas), servidor que devolve 200 vazio ou JSON genérico, e master key
-errada (401).
+The tables below repeat the statuses and bodies measured against the real images
+— the Python and rust-first proxy (all 200), the `gateway` component of a split
+deployment (404 on the management routes, liveliness 200), the Rust gateway
+alone (501 on everything, liveliness included), litellm-rs (404 on the
+management routes), a server that returns an empty 200 or generic JSON, and a
+wrong master key (401).
 
-Dois caminhos são exercitados com a mesma tabela: o cliente, com um `opener`
-falso e sem rede; e a linha de comando, contra um servidor HTTP no loopback,
-como `test_cli_status.py` já faz.
+Two paths are exercised with the same table: the client, with a fake `opener`
+and no network; and the command line, against an HTTP server on loopback, as
+`test_cli_status.py` already does.
 """
 
 from contextlib import redirect_stderr, redirect_stdout
@@ -47,7 +46,7 @@ KEY_REFUSED = (
     b'"type":"token_not_found_in_db","param":"key","code":"401"}}'
 )
 
-# Cada variante: caminho -> (status, corpo). "*" responde por todo o resto.
+# Each variant: path -> (status, body). "*" answers for everything else.
 PROXY_PYTHON = {
     "/health/liveliness": (200, ALIVE_BODY),
     "/key/list": (200, json.dumps({
@@ -99,13 +98,13 @@ class FakeResponse(io.BytesIO):
 
 
 def opener_for(variant):
-    """Um `opener` que responde como a variante, sem rede."""
+    """An `opener` that answers like the variant, without network."""
 
     def open_url(request, timeout=None):
         status, body = response_from(variant, urlsplit(request.full_url).path)
         if status >= 400:
-            # O cliente não lê o corpo de um erro; o corpo medido viaja de
-            # verdade no caminho da linha de comando, pelo servidor no loopback.
+            # The client does not read the body of an error; the measured body really does
+            # travel on the command line path, through the loopback server.
             raise urllib.error.HTTPError(request.full_url, status, "erro", {}, None)
         return FakeResponse(body)
 
@@ -132,7 +131,7 @@ class TestClientPerVariant(unittest.TestCase):
                 self.assertIn("backend (porta 4001)", message)
                 self.assertIn("litellm-gateway", message)
                 self.assertIn("não são suportados", message)
-                # O servidor respondeu: "inacessível" mandaria olhar a rede.
+                # The server answered: "unreachable" would send someone to look at the network.
                 self.assertNotIn("inacessível", message)
         self.assertFalse(client.health())
         return client
@@ -174,7 +173,7 @@ class TestClientPerVariant(unittest.TestCase):
 
     def test_the_gateway_component_of_a_split_deployment_is_named_as_such(self):
         client = self.assert_no_admin_api(GATEWAY_COMPONENT, 404)
-        # As rotas tolerantes continuam tolerantes.
+        # The tolerant routes stay tolerant.
         self.assertEqual(client.list_models(), [])
         self.assertEqual(client.router_settings(), {})
 
@@ -192,8 +191,8 @@ class TestClientPerVariant(unittest.TestCase):
 
     def test_a_wrong_master_key_turns_health_false(self):
         client = client_for(WRONG_MASTER_KEY)
-        # Antes de qualquer leitura administrativa só o liveliness responde, e
-        # ele é público: 200 mesmo com a chave errada.
+        # Before any management read only liveliness answers, and it is public:
+        # 200 even with the wrong key.
         self.assertTrue(client.health())
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
@@ -238,7 +237,7 @@ class TestHealthFollowsLastAdminRead(unittest.TestCase):
             client.list_teams()
         self.assertFalse(client.health())
 
-        # A chave foi corrigida: cada rota volta quando a leitura DELA dá certo.
+        # The key was fixed: each route comes back when ITS read succeeds.
         variant.update(PROXY_PYTHON)
         client.list_keys()
         self.assertFalse(client.health(), "/team/list ainda não foi relida")
@@ -255,7 +254,7 @@ class TestHealthFollowsLastAdminRead(unittest.TestCase):
         self.assertFalse(client.health())
 
     def test_a_server_error_on_the_administrative_route_leaves_health_to_liveliness(self):
-        """500 é o proxy certo em dificuldade; quem responde por ele é o liveliness."""
+        """500 is the right proxy in trouble; liveliness is what answers for it."""
         variant = dict(PROXY_PYTHON)
         variant["/key/list"] = (500, b'{"error":"db"}')
         client = client_for(variant)
@@ -284,7 +283,7 @@ class TestHealthFollowsLastAdminRead(unittest.TestCase):
 
 
 class TestCyclePerVariant(unittest.TestCase):
-    """O ciclo falha em vez de relatar zero chaves com tudo verde."""
+    """The cycle fails instead of reporting zero keys with everything green."""
 
     def cycle(self, variant):
         settings = Settings(litellm_url="http://proxy:4000", master_key="sk-master-falsa")
@@ -317,11 +316,11 @@ class TestCyclePerVariant(unittest.TestCase):
 
 
 class TestCliPerVariant(unittest.TestCase):
-    """`--status` sai com 2 e `--once` com 1 quando a API administrativa falha."""
+    """`--status` exits with 2 and `--once` with 1 when the management API fails."""
 
     def setUp(self):
-        # O `--once` configura o log no DATA_DIR do teste; sem isto o logger de
-        # um teste vazaria para o seguinte.
+        # `--once` configures the log in the test's DATA_DIR; without this the logger of
+        # one test would leak into the next.
         logs.reset_logging()
         self.addCleanup(logs.reset_logging)
 

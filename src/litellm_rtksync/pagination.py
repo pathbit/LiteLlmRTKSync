@@ -1,43 +1,44 @@
-"""Paginação dos grids do painel: dez linhas por página, sempre.
+"""Pagination of the dashboard grids: ten rows per page, always.
 
-Um catálogo de gateway chega a centenas de modelos -- foram 550 numa medição --
-e despejar isso numa página faz a tela rolar por minutos até o rodapé. Dez por
-vez é o suficiente para olhar sem perder o resto de vista.
+A gateway catalog reaches hundreds of models -- there were 550 in one
+measurement -- and dumping that on one page makes the screen scroll for minutes
+down to the footer. Ten at a time is enough to look without losing sight of the
+rest.
 
-Três decisões que moldam este módulo, e valem registrar porque cada uma tem uma
-alternativa óbvia e pior:
+Three decisions shape this module, and they are worth recording because each one
+has an obvious and worse alternative:
 
-**Cada grid pagina sozinho.** O parâmetro carrega o nome do grid
-(`?pag_modelos=2`), e não um `?pag=2` global. Com um só, avançar a página dos
-modelos moveria junto a tabela de conexões, que ninguém pediu para mexer.
+**Each grid paginates on its own.** The parameter carries the grid name
+(`?page_models=2`), not a global `?page=2`. With just one, advancing the models
+page would also move the connections table, which nobody asked to touch.
 
-**O contador continua mostrando o total.** A paginação muda o que se vê, não o
-que existe: um cabeçalho que passasse a dizer "10" depois de paginar faria a
-tela mentir sobre o tamanho do catálogo -- e é justamente esse número que o
-operador usa para saber que há 550 modelos lá.
+**The counter keeps showing the total.** Pagination changes what is seen, not
+what exists: a header that started saying "10" after paginating would make the
+screen lie about the size of the catalog -- and that is precisely the number the
+operator uses to know there are 550 models there.
 
-**Funciona sem JavaScript.** A página é montada no servidor e o compromisso de
-funcionar com o script desligado já está declarado no resto do painel; a
-paginação seria o único ponto a quebrá-lo. Os links são links de verdade,
-carregando a mesma página com outro parâmetro.
+**It works without JavaScript.** The page is built on the server, and the
+commitment to working with scripting off is already stated in the rest of the
+dashboard; pagination would be the only point breaking it. The links are real
+links, loading the same page with another parameter.
 """
 
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import urlencode
 
-# Dez por página, em todos os grids dos três painéis.
+# Ten per page, in every grid of the three dashboards.
 PER_PAGE = 10
 
 
 def _requested_page(query: Optional[Dict[str, List[str]]], name: str) -> int:
-    """Lê o número da página para este grid, tolerando lixo na query."""
+    """Reads the page number for this grid, tolerating junk in the query."""
     if not query:
         return 1
     raw = (query.get(f"page_{name}") or ["1"])[0]
     try:
         page = int(raw)
     except (TypeError, ValueError):
-        # `?pag_modelos=abc` não é motivo para derrubar a página inteira.
+        # `?page_models=abc` is no reason to bring down the whole page.
         return 1
     return page if page >= 1 else 1
 
@@ -48,16 +49,16 @@ def slice_page(
     query: Optional[Dict[str, List[str]]] = None,
     per_page: int = PER_PAGE,
 ) -> Tuple[List[Any], Dict[str, Any]]:
-    """Devolve a fatia visível e o estado da paginação daquele grid.
+    """Returns the visible slice and the pagination state of that grid.
 
-    O estado carrega o TOTAL, e não o tamanho da fatia: quem desenha o cabeçalho
-    precisa do número inteiro.
+    The state carries the TOTAL, not the size of the slice: whoever draws the header
+    needs the whole number.
     """
     total = len(items)
     last = max(1, (total + per_page - 1) // per_page)
-    # Uma página além do fim vira a última, em vez de uma tabela vazia sem
-    # explicação -- isso acontece sozinho quando o catálogo encolhe entre dois
-    # carregamentos e o link da página 7 continua no histórico do navegador.
+    # A page past the end becomes the last one, instead of an empty table with no
+    # explanation -- this happens on its own when the catalog shrinks between two
+    # loads and the link to page 7 stays in the browser history.
     page = min(_requested_page(query, name), last)
     start = (page - 1) * per_page
     return list(items[start : start + per_page]), {
@@ -72,17 +73,17 @@ def slice_page(
 
 
 def _link(query: Optional[Dict[str, List[str]]], name: str, page: int) -> str:
-    """Monta a URL desta página preservando os demais parâmetros.
+    """Builds the URL of this page, preserving the other parameters.
 
-    Preservar importa: sem isso, avançar a página dos modelos zeraria a página
-    das conexões e apagaria o aviso da última ação.
+    Preserving matters: without it, advancing the models page would reset the
+    connections page and erase the notice of the last action.
     """
     params: Dict[str, str] = {}
     for key, values in (query or {}).items():
         if not values:
             continue
-        # O aviso da última ação é de uso único: repeti-lo a cada clique de
-        # página faria a mesma mensagem reaparecer indefinidamente.
+        # The notice of the last action is single-use: repeating it on every page click
+        # would make the same message reappear indefinitely.
         if key in ("notice", "tone"):
             continue
         params[key] = values[0]
@@ -91,7 +92,7 @@ def _link(query: Optional[Dict[str, List[str]]], name: str, page: int) -> str:
 
 
 def render_pagination(state: Dict[str, Any], query, translate_text, lang: str) -> str:
-    """Desenha a barra de páginas. Some sozinha quando há uma página só."""
+    """Draws the page bar. Disappears on its own when there is only one page."""
     if state["last"] <= 1:
         return ""
 
@@ -114,8 +115,8 @@ def render_pagination(state: Dict[str, Any], query, translate_text, lang: str) -
             f'href="{_link(query, name, target)}#grid-{name}">{label}</a></li>'
         )
 
-    # Uma janela em volta da página atual: com 55 páginas, listar todas daria
-    # uma barra mais alta que a própria tabela.
+    # A window around the current page: with 55 pages, listing them all would give
+    # a bar taller than the table itself.
     first_visible = max(1, page - 2)
     last_visible = min(last, first_visible + 4)
     first_visible = max(1, last_visible - 4)

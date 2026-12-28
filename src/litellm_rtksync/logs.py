@@ -1,16 +1,16 @@
-"""Log persistente em arquivo com rotação diária e expurgo por idade.
+"""Persistent log file with daily rotation and age-based purge.
 
-O stdout/stderr de um container é volátil: ele some no `docker rm`, é truncado pelo
-driver de log e não sobrevive a um restart. Os eventos que importam para auditoria
-(renovação de token, falha de sincronização, acesso ao dashboard) passam a ser
-gravados também em arquivo, com rotação diária e retenção configurável.
+A container's stdout/stderr is volatile: it is gone on `docker rm`, gets
+truncated by the log driver and does not survive a restart. The events that
+matter for auditing (token refresh, sync failure, dashboard access) are also
+written to a file, with daily rotation and configurable retention.
 
-Variáveis de ambiente:
-    LOG_DIR             Diretório dos arquivos de log. Padrão: <dir do DB>/logs,
-                        com fallback para ~/.<apelido do produto>/logs.
-    LOG_RETENTION_DAYS  Dias de retenção antes do expurgo. Padrão: 30.
-    LOG_LEVEL           Nível mínimo registrado (DEBUG/INFO/WARNING/ERROR). Padrão: INFO.
-    LOG_TO_STDOUT       Espelha no stdout (1=sim, 0=não). Padrão: 1.
+Environment variables:
+    LOG_DIR             Directory of the log files. Default: <DB dir>/logs,
+                        falling back to ~/.<product slug>/logs.
+    LOG_RETENTION_DAYS  Days kept before the purge. Default: 30.
+    LOG_LEVEL           Minimum level recorded (DEBUG/INFO/WARNING/ERROR). Default: INFO.
+    LOG_TO_STDOUT       Mirrors to stdout (1=yes, 0=no). Default: 1.
 """
 
 import logging
@@ -24,9 +24,9 @@ from typing import Optional
 
 from .identity import PRODUCT_NAME
 
-# Apelido do produto em minúsculas: é o nome do arquivo, do logger e do
-# diretório de fallback. Vem da identidade para que os irmãos, rodando na
-# mesma máquina, nunca escrevam no mesmo arquivo.
+# The product slug in lowercase: it names the file, the logger and the fallback
+# directory. It comes from the identity so the siblings, running on the same
+# machine, never write to the same file.
 SLUG = PRODUCT_NAME.lower()
 
 LOG_FILE_NAME = f"{SLUG}.log"
@@ -37,7 +37,7 @@ _lock = threading.Lock()
 
 
 def get_retention_days() -> int:
-    """Dias de retenção configurados, com piso de 1 dia."""
+    """Configured retention days, with a floor of 1 day."""
     try:
         return max(1, int(os.environ.get("LOG_RETENTION_DAYS", str(DEFAULT_RETENTION_DAYS))))
     except (TypeError, ValueError):
@@ -45,7 +45,7 @@ def get_retention_days() -> int:
 
 
 def resolve_log_dir(db_path: str = "") -> str:
-    """Resolve o diretório de logs a partir do ambiente, do banco ou do home."""
+    """Resolves the log directory from the environment, the database or home."""
     configured = os.environ.get("LOG_DIR", "").strip()
     if configured:
         return configured
@@ -60,7 +60,7 @@ def resolve_log_dir(db_path: str = "") -> str:
 
 
 def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> int:
-    """Remove arquivos de log rotacionados mais velhos que a retenção. Devolve quantos apagou."""
+    """Removes rotated log files older than the retention. Returns how many it deleted."""
     if not os.path.isdir(log_dir):
         return 0
 
@@ -69,7 +69,7 @@ def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> in
     removed = 0
 
     for entry in os.listdir(log_dir):
-        # Só mexe nos arquivos rotacionados deste serviço; o arquivo ativo é preservado.
+        # Only touches this service's rotated files; the active file is preserved.
         if not entry.startswith(LOG_FILE_NAME) or entry == LOG_FILE_NAME:
             continue
         path = os.path.join(log_dir, entry)
@@ -83,10 +83,10 @@ def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> in
     return removed
 
 
-# O que não pode chegar cru à linha: `\r` e `\n`; os outros caracteres que um
-# leitor trata como fim de linha (VT, FF, FS, GS, RS, NEL, U+2028, U+2029); e os
-# de controle, com que um terminal sobe o cursor e reescreve a linha anterior
-# (ESC, CSI). A tabulação fica.
+# What must not reach the line raw: `\r` and `\n`; the other characters a reader
+# treats as end of line (VT, FF, FS, GS, RS, NEL, U+2028, U+2029); and the
+# control characters a terminal uses to move the cursor up and rewrite the
+# previous line (ESC, CSI). Tab stays.
 _LINE_BREAKERS = re.compile("[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028\u2029]")
 _ESCAPES = {"\r": "\\r", "\n": "\\n"}
 
@@ -98,11 +98,11 @@ def _escape_match(match: "re.Match[str]") -> str:
 
 
 class SingleLineFormatter(logging.Formatter):
-    """Um registro ocupa uma linha, mesmo quando o texto traz quebra de linha.
+    """A record takes one line, even when the text contains a line break.
 
-    Nome de conexão, nome de modelo e mensagem de erro de provedor vêm de fora.
-    Com uma quebra de linha dentro, o resto do texto virava uma linha nova do
-    arquivo, com data, nível e marcador escolhidos por quem escreveu o dado.
+    Connection names, model names and provider error messages come from outside.
+    With a line break inside, the rest of the text became a new line of the file,
+    with a date, level and tag chosen by whoever wrote the data.
     """
 
     def formatMessage(self, record: logging.LogRecord) -> str:
@@ -112,7 +112,7 @@ class SingleLineFormatter(logging.Formatter):
 
 def _open_owner_only(path: str, flags: int) -> int:
     descriptor = os.open(path, flags, 0o600)
-    # O arquivo que uma versão anterior deixou já existe, com o modo de antes.
+    # The file an earlier version left already exists, with its previous mode.
     if hasattr(os, "fchmod") and not os.path.islink(path):
         try:
             os.fchmod(descriptor, 0o600)
@@ -122,7 +122,7 @@ def _open_owner_only(path: str, flags: int) -> int:
 
 
 class _OwnerOnlyFile(TimedRotatingFileHandler):
-    """O log conta quem tentou entrar e de onde: nasce legível só pelo dono."""
+    """The log tells who tried to sign in and from where: created owner-readable only."""
 
     def _open(self):
         return open(self.baseFilename, self.mode, encoding=self.encoding,
@@ -130,7 +130,7 @@ class _OwnerOnlyFile(TimedRotatingFileHandler):
 
 
 def setup_logging(db_path: str = "") -> logging.Logger:
-    """Configura (uma única vez) o logger com arquivo rotativo e espelho opcional no stdout."""
+    """Configures (only once) the logger with a rotating file and optional stdout mirror."""
     global _logger
     with _lock:
         if _logger is not None:
@@ -148,7 +148,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         log_dir = resolve_log_dir(db_path)
         try:
             os.makedirs(log_dir, exist_ok=True)
-            # backupCount em rotação diária equivale à retenção em dias.
+            # backupCount with daily rotation equals retention in days.
             file_handler = _OwnerOnlyFile(
                 os.path.join(log_dir, LOG_FILE_NAME),
                 when="midnight",
@@ -161,8 +161,8 @@ def setup_logging(db_path: str = "") -> logging.Logger:
             logger.addHandler(file_handler)
             purge_expired_logs(log_dir)
         except OSError as e:
-            # Sem permissão de escrita o serviço continua: o log em arquivo é um extra,
-            # nunca um motivo para o sincronizador não subir.
+            # Without write permission the service carries on: the log file is a bonus,
+            # never a reason for the synchronizer not to start.
             print(f"[LOG] Log em arquivo indisponivel em {log_dir}: {e}", file=sys.stderr, flush=True)
 
         if os.environ.get("LOG_TO_STDOUT", "1") not in ("0", "false", "no"):
@@ -175,12 +175,12 @@ def setup_logging(db_path: str = "") -> logging.Logger:
 
 
 def get_logger() -> logging.Logger:
-    """Devolve o logger configurado, inicializando com os padrões caso necessário."""
+    """Returns the configured logger, initializing it with the defaults if needed."""
     return _logger if _logger is not None else setup_logging()
 
 
 def reset_logging() -> None:
-    """Descarta a configuração atual. Existe para permitir testes isolados."""
+    """Discards the current configuration. Exists to allow isolated tests."""
     global _logger
     with _lock:
         if _logger is not None:

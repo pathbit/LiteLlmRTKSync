@@ -1,4 +1,4 @@
-"""Configuração deste sincronizador, toda por variável de ambiente."""
+"""Configuration of this synchronizer, all of it through environment variables."""
 
 import os
 from dataclasses import dataclass
@@ -23,67 +23,66 @@ def _flag(name: str, default: str = "1") -> bool:
     return os.environ.get(name, default).strip().lower() in ("1", "true", "yes", "on")
 
 
-# Endereço padrão do gateway: o nome de serviço do compose DESTE repositório.
-# O prefixo vem da identidade para que os três não colidam na mesma rede.
+# Default gateway address: the compose service name of THIS repository. The
+# prefix comes from the identity so the three do not collide on the same network.
 DEFAULT_GATEWAY_URL = f"http://{CONTAINER_PREFIX}router:4000"
 
 
 @dataclass
 class Settings:
-    """Tudo que o sincronizador precisa saber, e nada que ele deva adivinhar."""
+    """Everything the synchronizer needs to know, and nothing it has to guess."""
 
     # -- proxy --------------------------------------------------------------
-    # O default é o nome de serviço do compose deste repositório, e não um nome
-    # curto genérico: sem LITELLM_URL definida este valor chega à tela, no cartão
-    # de liveness, e um endereço que não resolve em rede nenhuma ensina errado
-    # quem só olhou o painel.
+    # The default is the compose service name of this repository, not a short
+    # generic name: with no LITELLM_URL set this value reaches the screen, on the
+    # liveness card, and an address that resolves on no network misleads anyone who
+    # only looked at the dashboard.
     litellm_url: str = DEFAULT_GATEWAY_URL
     master_key: str = ""
 
-    # -- ciclo --------------------------------------------------------------
+    # -- cycle --------------------------------------------------------------
     sync_interval: int = 300
     refresh_margin: int = 900
     cron_enabled: bool = True
     cron_interval: int = 300
 
-    # -- teto da plataforma -------------------------------------------------
-    # Nenhum time e nenhuma chave pode declarar limite acima destes. Vazio
-    # significa "sem teto declarado", e o painel relata isso como escolha, nao
-    # como erro.
+    # -- platform cap -------------------------------------------------------
+    # No team and no key may declare a limit above these. Empty means "no cap
+    # declared", and the dashboard reports that as a choice, not as an error.
     platform_rpm_limit: Optional[int] = None
     platform_tpm_limit: Optional[int] = None
     platform_max_budget: Optional[float] = None
 
-    # -- painel -------------------------------------------------------------
+    # -- dashboard ----------------------------------------------------------
     enable_web: bool = True
     web_host: str = "0.0.0.0"
     web_port: int = 9090
     dashboard_user: str = "admin"
-    # Sem senha de fabrica: um valor estatico e, por definicao, uma credencial
-    # publica. O primeiro acesso usa a credencial de recuperacao, gerada no
-    # primeiro boot e gravada com modo 0600.
+    # No factory password: a static value is, by definition, a public credential.
+    # The first access uses the recovery credential, generated on first boot and
+    # written with mode 0600.
     dashboard_password: str = ""
     dashboard_auth_from_env: bool = False
     recovery_hash: str = ""
 
-    # Proxies reversos cujo `X-Forwarded-For` vale (TRUSTED_PROXIES).
+    # Reverse proxies whose `X-Forwarded-For` is honored (TRUSTED_PROXIES).
     trusted_proxies: tuple = ()
-    # Nomes, além dos óbvios, a que o painel atende (ALLOWED_HOSTS).
+    # Names, besides the obvious ones, the dashboard answers to (ALLOWED_HOSTS).
     allowed_hosts: tuple = ()
 
-    # -- validacao de credencial -------------------------------------------
+    # -- credential validation ---------------------------------------------
     validate_credentials: bool = True
     validation_timeout: float = 8.0
 
-    # -- armazenamento ------------------------------------------------------
+    # -- storage ------------------------------------------------------------
     data_dir: str = "/app/data"
 
     @classmethod
     def from_env(cls) -> "Settings":
-        # Quem manda no modo "credencial gerida pelo ambiente" e a SENHA, nunca
-        # o nome de usuario: nome sozinho nao e credencial. O compose de exemplo
-        # define DASHBOARD_USER e deixa DASHBOARD_PASSWORD vazia, e tratar isso
-        # como autoritativo travaria a definicao de senha pela tela para sempre.
+        # What decides the "credential managed by the environment" mode is the PASSWORD,
+        # never the username: a name alone is not a credential. The example compose file
+        # sets DASHBOARD_USER and leaves DASHBOARD_PASSWORD empty, and treating that as
+        # authoritative would block setting a password on the screen forever.
         env_user = os.environ.get("DASHBOARD_USER")
         env_pass = os.environ.get("DASHBOARD_PASSWORD")
         password = env_pass or ""
@@ -112,14 +111,14 @@ class Settings:
             data_dir=os.environ.get("DATA_DIR", "/app/data"),
         )
 
-    # -- caminhos -----------------------------------------------------------
+    # -- paths --------------------------------------------------------------
 
     def get_data_dir(self) -> str:
-        """Diretorio de tudo que este processo escreve, CRIADO se faltar.
+        """Directory for everything this process writes, CREATED if missing.
 
-        Cair para $HOME quando o diretorio nao existe gravaria o banco de
-        preferencias -- com a senha do painel dentro -- fora do volume de dados,
-        e a senha sumiria ao recriar o container.
+        Falling back to $HOME when the directory does not exist would write the
+        preferences database -- with the dashboard password in it -- outside the data
+        volume, and the password would be lost when the container is recreated.
         """
         base = self.data_dir
         if base:
@@ -140,12 +139,12 @@ class Settings:
         return os.path.join(self.get_data_dir(), RECOVERY_FILE_NAME)
 
     def get_sso_secret_path(self) -> str:
-        """Segredo do cliente OIDC, no MESMO diretorio da credencial de
-        recuperacao e com a mesma permissao 0600.
+        """OIDC client secret, in the SAME directory as the recovery credential and
+        with the same 0600 permission.
 
-        Este projeto nao tem SQLite de gateway -- os irmaos derivam o diretorio
-        do banco deles. Aqui a unica fonte e DATA_DIR, que e o volume onde tudo
-        que este processo escreve ja mora.
+        This project has no gateway SQLite -- the siblings derive the directory from
+        their database. Here the only source is DATA_DIR, the volume where everything
+        this process writes already lives.
         """
         from .sso import SECRET_FILE
 
@@ -154,7 +153,7 @@ class Settings:
     def get_log_dir(self) -> str:
         return os.environ.get("LOG_DIR") or os.path.join(self.get_data_dir(), "logs")
 
-    # -- credenciais --------------------------------------------------------
+    # -- credentials --------------------------------------------------------
 
     def ensure_recovery_hash(self) -> Tuple[str, bool]:
         if self.recovery_hash:
@@ -169,7 +168,7 @@ class Settings:
         return read_db_credentials(self.get_prefs_path()) is not None
 
     def is_default_password(self) -> bool:
-        """O aviso de seguranca aparece enquanto nao houver senha gravada."""
+        """The security warning shows for as long as no password has been saved."""
         return not self.has_stored_password()
 
     def check_password_strength(self, password: str):
@@ -188,9 +187,9 @@ class Settings:
         return True
 
     def verify_credentials(self, user: str, password: str) -> bool:
-        # A credencial gravada no banco de preferências vence; o ambiente só
-        # entra quando é ele quem manda; e a de recuperação vale sempre, que é
-        # o ponto de ela existir.
+        # The credential stored in the preferences database wins; the environment only
+        # comes in when it is the one in charge; and the recovery one always works,
+        # which is the point of it existing.
         stored_hash = None if self.dashboard_auth_from_env else read_db_credentials(self.get_prefs_path())
         return verify_credentials(
             user,
@@ -202,17 +201,17 @@ class Settings:
         )
 
     def is_recovery_credential(self, user: str, password: str) -> bool:
-        """A credencial de recuperação: `admin` com o valor em vigor."""
+        """The recovery credential: `admin` with the value in force."""
         in_force = self.recovery_hash or resolve_recovery_hash(self.get_recovery_file_path())
         return is_recovery_credential(user, password, in_force)
 
     def get_local_user(self) -> str:
-        """O nome da conta local do painel: o gravado pela tela, senão o do ambiente."""
+        """The local dashboard account name: saved from the screen, else from the environment."""
         stored_hash = None if self.dashboard_auth_from_env else read_db_credentials(self.get_prefs_path())
         return stored_hash[0] if stored_hash else (self.dashboard_user or "admin")
 
     def platform_caps(self) -> dict:
-        """Teto da plataforma no formato que o avaliador de limites consome."""
+        """Platform cap in the format the limit evaluator consumes."""
         return {
             "rpm_limit": self.platform_rpm_limit,
             "tpm_limit": self.platform_tpm_limit,
@@ -221,11 +220,11 @@ class Settings:
 
 
 def _without_line_breaks(name: str, value: str) -> str:
-    """Segredo que viaja num cabeçalho HTTP: com quebra de linha, o serviço não começa.
+    """Secret that travels in an HTTP header: with a line break, the service does not start.
 
-    Segredo montado de arquivo costuma trazer um "\\n" no fim. O cabeçalho não o
-    aceita, toda leitura falharia, e a mensagem de erro do `http.client` traz o
-    valor inteiro. O erro nomeia a variável e NUNCA o valor.
+    A secret mounted from a file often brings a "\\n" at the end. The header does
+    not accept it, every read would fail, and the `http.client` error message
+    carries the whole value. The error names the variable and NEVER the value.
     """
     if "\n" in value or "\r" in value:
         raise ValueError(
@@ -236,11 +235,11 @@ def _without_line_breaks(name: str, value: str) -> str:
 
 
 def _cycle_interval(name: str, default: str) -> int:
-    """Segundos entre ciclos: inteiro maior que zero, ou o serviço não começa.
+    """Seconds between cycles: an integer greater than zero, or the service does not start.
 
-    Zero ou negativo fazia o laço do daemon girar sem pausa sobre o proxy, e um
-    texto derrubava a partida com um traceback que não dizia qual variável
-    corrigir. O erro nomeia a variável e o valor; a linha de comando o imprime.
+    Zero or negative made the daemon loop spin with no pause over the proxy, and a
+    string crashed startup with a traceback that did not say which variable to fix.
+    The error names the variable and the value; the command line prints it.
     """
     raw = os.environ.get(name, default)
     try:

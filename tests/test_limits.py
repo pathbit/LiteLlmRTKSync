@@ -1,9 +1,10 @@
-"""Coerência da hierarquia de limites.
+"""Coherence of the limit hierarchy.
 
-O LiteLLM aceita, sem reclamar, uma chave cujo `rpm_limit` é dez vezes o do time
-que a contém — verificado contra um proxy real, não deduzido do código. O limite
-que vale na prática é sempre o mais restritivo do caminho, então o número maior
-existe só no cadastro. Quem configurou acha que tem 600 e recebe 60.
+LiteLLM accepts, without complaining, a key whose `rpm_limit` is ten times that
+of the team that contains it — checked against a real proxy, not deduced from the
+code. The limit that applies in practice is always the most restrictive one on
+the path, so the larger number exists only in the registration. Whoever
+configured it thinks they have 600 and gets 60.
 """
 
 import unittest
@@ -46,7 +47,7 @@ class TestKeyAgainstTeam(unittest.TestCase):
         self.assertEqual(finding_count[0].cap_value, 60)
 
     def test_a_key_equal_to_the_cap_is_coherent(self):
-        """Igual não é maior: o limite vale exatamente como está escrito."""
+        """Equal is not greater: the limit applies exactly as written."""
         rel = evaluate([key("no-limite", "t1", rpm_limit=60)], self.times)
         self.assertTrue(rel.coherent)
 
@@ -67,7 +68,7 @@ class TestKeyAgainstTeam(unittest.TestCase):
         self.assertIn("600", message)
         self.assertIn("60", message)
         self.assertIn("time-restrito", message)
-        # O ponto da mensagem e dizer a consequencia, nao so o numero.
+        # The point of the message is to state the consequence, not only the number.
         self.assertIn("vale o teto", message)
 
 
@@ -97,11 +98,11 @@ class TestTeamAgainstPlatform(unittest.TestCase):
 
 
 class TestDegenerateValues(unittest.TestCase):
-    """Zero, vazio e texto aparecem no cadastro real e não podem virar acusação."""
+    """Zero, empty and text show up in real registrations and cannot become an accusation."""
 
     def test_zero_on_a_team_is_a_cap_of_zero_not_the_absence_of_a_cap(self):
-        # Antes este teste fixava o contrario ("zero e sem limite"). Medido no
-        # gateway 1.115.0: limite zero recusa toda requisicao.
+        # This test used to pin the opposite ("zero means no limit"). Measured on gateway
+        # 1.115.0: a limit of zero refuses every request.
         rel = evaluate([key("k", "t1", rpm_limit=10)], [time("t1", "t", rpm_limit=0)])
         self.assertFalse(rel.coherent)
         self.assertEqual(rel.by_severity(SEVERITY_UNCAPPED), [])
@@ -119,9 +120,8 @@ class TestDegenerateValues(unittest.TestCase):
         self.assertEqual(rel.finding_count, [])
 
     def test_a_number_too_large_for_a_float_and_nan_never_raise_and_are_not_limits(self):
-        # Um inteiro de 400 dígitos é JSON válido; float() dele levanta
-        # OverflowError, que derrubava o ciclo inteiro. E "nan" saía como
-        # achado: "declara nan".
+        # A 400-digit integer is valid JSON; float() of it raises OverflowError, which
+        # took down the whole cycle. And "nan" came out as a finding: "declares nan".
         for value in (10 ** 400, "nan", float("nan")):
             for field_name in CAP_FIELDS:
                 with self.subTest(value=str(value)[:12], field_name=field_name):
@@ -129,8 +129,8 @@ class TestDegenerateValues(unittest.TestCase):
                     self.assertEqual(rel.finding_count, [])
 
     def test_nan_is_not_a_limit_where_nothing_above_caps_it_either(self):
-        # Com teto acima, `nan > teto` é falso e nada sai de qualquer jeito: é
-        # sem teto que o NaN virava o achado "declara nan e nada acima dela limita".
+        # With a cap above, `nan > cap` is false and nothing comes out anyway: it is
+        # without a cap that NaN became the finding "declares nan and nothing above it limits".
         for value in ("nan", float("nan")):
             for field_name in CAP_FIELDS:
                 with self.subTest(value=repr(value), field_name=field_name):
@@ -150,7 +150,7 @@ class TestDegenerateValues(unittest.TestCase):
 
 
 class TestZeroLimit(unittest.TestCase):
-    """Zero declarado fecha a chave: HTTP 422 (orçamento) e 429 (rpm) no gateway real."""
+    """A declared zero closes the key: HTTP 422 (budget) and 429 (rpm) on the real gateway."""
 
     def findings_of(self, **caps):
         rel = evaluate([key("fechada", None, **caps)], [])
@@ -203,7 +203,7 @@ class TestZeroLimit(unittest.TestCase):
                 self.assertIn("recusa toda requisição das chaves deste time", finding_count[0].message)
 
     def test_a_zero_in_the_platform_setting_is_still_no_cap_declared(self):
-        """`PLATFORM_*` é configuração daqui, não campo do gateway."""
+        """`PLATFORM_*` is configuration from here, not a gateway field."""
         rel = evaluate([key("avulsa", None, rpm_limit=5000)], [time("t1", "t", rpm_limit=100)],
                       {"rpm_limit": 0, "tpm_limit": 0, "max_budget": 0.0})
         self.assertTrue(rel.coherent)
@@ -239,7 +239,7 @@ class TestZeroLimit(unittest.TestCase):
         self.assertEqual(sum("recusa toda requisição" in line for line in record.output), 2)
 
     def test_a_zero_limit_is_not_logged_as_a_key_blocked_in_the_proxy(self):
-        """`blocked` no cadastro e limite zero dão o mesmo estado, mas não a mesma frase."""
+        """`blocked` in the registration and a zero limit give the same state, but not the same sentence."""
         class FakeClient:
             def list_keys(self):
                 return [key("rpm-zero", None, rpm_limit=0),

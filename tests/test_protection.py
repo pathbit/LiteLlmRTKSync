@@ -1,8 +1,8 @@
-"""O freio contra força bruta: teto, espera que cresce e prova de trabalho.
+"""The brute-force throttle: a cap, a growing delay and proof of work.
 
-Um painel preso ao loopback não precisa disso. Um painel atrás de um túnel
-precisa — e o túnel é um botão que o operador aperta quando quiser, então o
-freio tem de já estar instalado quando ele apertar.
+A dashboard bound to loopback does not need this. A dashboard behind a tunnel
+does — and the tunnel is a button the operator presses whenever they want, so the
+throttle has to be already in place when they press it.
 """
 
 import unittest
@@ -27,7 +27,7 @@ class WindowCap(unittest.TestCase):
         self.assertGreater(retry_after, 0, "o 429 precisa dizer QUANTO esperar")
 
     def test_one_address_does_not_block_another(self):
-        """Senão um único atacante derruba o acesso de todo mundo."""
+        """Otherwise a single attacker takes down everyone's access."""
         for _ in range(protection.ATTEMPTS_PER_WINDOW + 5):
             protection.register_attempt("10.0.0.1")
         allowed, _ = protection.register_attempt("10.0.0.2")
@@ -50,7 +50,7 @@ class GrowingDelay(unittest.TestCase):
         self.assertGreater(two, one)
 
     def test_delay_is_capped(self):
-        """Sem teto, o processo ficaria preso segurando a resposta."""
+        """Without a cap, the process would be stuck holding the response."""
         for _ in range(40):
             protection.record_failure("10.0.0.3")
         self.assertLessEqual(
@@ -85,7 +85,7 @@ class ProofOfWork(unittest.TestCase):
         self.assertFalse(protection.answer_matches(challenge, "opcao_invalida_xyz"))
 
     def test_same_answer_cannot_be_used_twice(self):
-        """Sem consumo, um bot resolveria uma vez e repetiria para sempre."""
+        """Without consumption, a bot would solve it once and repeat it forever."""
         challenge = protection.new_challenge()
         details = protection.challenge_details(challenge)
         self.assertTrue(protection.answer_matches(challenge, details["target"]))
@@ -106,7 +106,7 @@ class ProofOfWork(unittest.TestCase):
 
 
 class GrowingDifficulty(unittest.TestCase):
-    """Mais falhas aumentam o número de opções para reduzir chance de acerto ao acaso."""
+    """More failures raise the number of options, to lower the odds of a lucky guess."""
 
     def setUp(self):
         protection.clear_after_success("10.0.0.9")
@@ -139,7 +139,7 @@ class GrowingDifficulty(unittest.TestCase):
 
 class ClientAddress(unittest.TestCase):
     def test_ignores_the_source_port(self):
-        """A porta muda a cada conexão; contar por ela não limitaria nada."""
+        """The port changes on every connection; counting by it would limit nothing."""
         self.assertEqual(protection.client_ip(("192.168.0.7", 54321)), "192.168.0.7")
 
     def test_odd_input_does_not_crash(self):

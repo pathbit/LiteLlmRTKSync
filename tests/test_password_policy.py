@@ -1,4 +1,4 @@
-"""Testes da politica de senha e da credencial gravada em SQLite."""
+"""Tests of the password policy and of the credential stored in SQLite."""
 
 import os
 import tempfile
@@ -20,7 +20,7 @@ class TestPasswordStrength(unittest.TestCase):
         self.assertEqual(validate_password_strength("Sample1!"), [])
 
     def test_reports_every_broken_rule_at_once(self):
-        """Uma regra por tentativa faria o usuario adivinhar a politica aos poucos."""
+        """One rule per attempt would make the user guess the policy bit by bit."""
         problems = validate_password_strength("abc")
         self.assertIn("password.too_short", problems)
         self.assertIn("password.needs_upper", problems)
@@ -59,7 +59,7 @@ class TestPasswordHashing(unittest.TestCase):
         self.assertFalse(password_matches(stored, ""))
 
     def test_legacy_plaintext_still_authenticates(self):
-        """Quem ja tinha senha no arquivo antigo nao pode ficar trancado do lado de fora."""
+        """Whoever already had a password in the old file cannot be locked outside."""
         self.assertTrue(password_matches("senha-antiga", "senha-antiga"))
         self.assertFalse(password_matches("senha-antiga", "outra"))
 
@@ -100,10 +100,10 @@ class TestCredentialsInSqlite(unittest.TestCase):
         self.assertNotIn(b"Sample1!", raw)
 
     def test_headless_mode_refuses_to_write(self):
-        """Com a senha vindo do ambiente, gravar aqui criaria estado que ninguem le."""
+        """With the password coming from the environment, writing here would create state nobody reads."""
         headless = Settings(data_dir=self.tmp.name, dashboard_auth_from_env=True)
         self.assertFalse(headless.update_auth_credentials("admin", "Sample1!"))
-        # E o banner nao aparece: quem opera o ambiente ja controla o segredo.
+        # And the banner does not show up: whoever runs the environment already controls the secret.
         self.assertFalse(headless.is_default_password())
 
     def test_credentials_round_trip_through_the_database(self):
@@ -116,7 +116,7 @@ class TestCredentialsInSqlite(unittest.TestCase):
 
 
 class TestNoFactoryPassword(unittest.TestCase):
-    """Uma senha padrao estatica e, por definicao, uma credencial publica."""
+    """A static default password is, by definition, a public credential."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

@@ -1,14 +1,16 @@
-"""Motor de agendamento em background (CronScheduler) deste sincronizador.
+"""Background scheduling engine (CronScheduler) of this synchronizer.
 
-A classe é a mesma dos projetos irmãos — recebe um callback e um intervalo, e
-não sabe nada sobre o que o ciclo faz. O que muda é o **vocabulário do resumo**,
-e essa diferença é o motivo de este arquivo não ser uma cópia literal.
+The class is the same as in the sibling projects — it takes a callback and an
+interval, and knows nothing about what the cycle does. What changes is the
+**vocabulary of the summary**, and that difference is the reason this file is
+not a literal copy.
 
-Os irmãos renovam credenciais OAuth, então o resumo deles traz `refreshed` e
-`total`. Aqui não há o que renovar: o ciclo inspeciona chaves virtuais, modelos
-e coerência de limites. A tradução entre os dois mundos acontece em um só lugar
-(`summarize_cycle`, que o painel também usa), para que o resto — cartão,
-histórico e `/api/cron-status` — continue estruturalmente idêntico ao dos irmãos.
+The siblings refresh OAuth credentials, so their summary has `refreshed` and
+`total`. There is nothing to refresh here: the cycle inspects virtual keys,
+models and limit coherence. The translation between the two worlds happens in a
+single place (`summarize_cycle`, which the dashboard also uses), so that the
+rest — card, history and `/api/cron-status` — stays structurally identical to
+the siblings'.
 """
 
 import threading
@@ -22,19 +24,19 @@ from .messages import Joined, Message
 
 
 def _extract_log_lines(res: Any) -> List[str]:
-    """Extrai as ações registradas pelo motor de inspeção neste ciclo.
+    """Extracts the actions the inspection engine recorded in this cycle.
 
-    Guarda só o que explica o resultado — erro, achado de limite, credencial
-    recusada. Um ciclo sem nada a relatar devolve lista vazia, e a tela mostra
-    isso como tal, em vez de fingir que houve trabalho.
+    Keeps only what explains the result — error, limit finding, refused credential.
+    A cycle with nothing to report returns an empty list, and the screen shows it
+    as such, instead of pretending there was work.
     """
     if not isinstance(res, dict):
         return [Message("engine.unexpected_result_value", result=repr(res))]
 
     lines: List[str] = []
-    # O resumo daqui acumula falhas de leitura numa LISTA (`errors`), e não num
-    # campo único como o dos irmãos: uma rota indisponível não derruba o ciclo,
-    # então pode haver mais de uma no mesmo ciclo. Todas vão para o log.
+    # The summary here collects read failures in a LIST (`errors`), not in a single
+    # field like the siblings': one unavailable route does not bring down the cycle,
+    # so there can be more than one in the same cycle. All of them go to the log.
     for failure in res.get("errors", []) or []:
         lines.append(Message("engine.error_line", detail=failure))
     if res.get("error"):
@@ -44,8 +46,8 @@ def _extract_log_lines(res: Any) -> List[str]:
         actions = detail.get("actions") or []
         if not actions:
             continue
-        # Não existe "provider" no resumo daqui; o que identifica um item é o
-        # que ele é (chave, modelo, limite) mais o nome.
+        # There is no "provider" in the summary here; what identifies an item is what it
+        # is (key, model, limit) plus the name.
         label = f"{detail.get('kind', '?')} · {detail.get('name', '?')}"
         for action in actions:
             lines.append(Joined([label, action]))
@@ -54,18 +56,18 @@ def _extract_log_lines(res: Any) -> List[str]:
 
 
 def summarize_cycle(res: Any) -> Tuple[int, int, Optional[str]]:
-    """Traduz o resumo do motor para (inspecionados, achados, erro).
+    """Translates the engine summary into (inspected, findings, error).
 
-    É aqui que os dois vocabulários se encontram, e o mapeamento é deliberado:
+    This is where the two vocabularies meet, and the mapping is deliberate:
 
-    - o que os irmãos chamam de **renovadas** aqui é **o que o ciclo encontrou**
-      (`limit_findings + invalid_credentials`), porque é o número que muda de
-      ciclo para ciclo e que o operador precisa ver subir;
-    - o que eles chamam de **total** aqui é **o que foi inspecionado**
-      (`keys + models`), que é a superfície realmente percorrida — times entram
-      na avaliação de limites, mas não são itens inspecionados um a um.
+    - what the siblings call **refreshed** is, here, **what the cycle found**
+      (`limit_findings + invalid_credentials`), because it is the number that
+      changes from cycle to cycle and that the operator needs to see go up;
+    - what they call **total** is, here, **what was inspected**
+      (`keys + models`), which is the surface actually covered — teams take part in
+      the limit evaluation, but are not items inspected one by one.
 
-    O erro vira texto único porque o histórico mostra uma linha por ciclo.
+    The error becomes a single text because the history shows one line per cycle.
     """
     if not isinstance(res, dict):
         return 0, 0, Message("engine.unexpected_result")
@@ -80,7 +82,7 @@ def summarize_cycle(res: Any) -> Tuple[int, int, Optional[str]]:
 
 
 class CronScheduler:
-    """Agendador em background que mantém a inspeção contínua do gateway."""
+    """Background scheduler that keeps the gateway under continuous inspection."""
 
     def __init__(
         self,
@@ -98,7 +100,7 @@ class CronScheduler:
         self._wake = threading.Event()
         self._lock = threading.Lock()
 
-        # Métricas
+        # Metrics
         self.total_runs = 0
         self.total_findings = 0
         self.last_run_at: Optional[str] = None
@@ -126,7 +128,7 @@ class CronScheduler:
 
     def trigger_now(self) -> Dict[str, Any]:
         entry = self._execute_cycle(reason="manual_trigger")
-        # The panel shows the next run a full interval from now: the loop waits that long.
+        # The dashboard shows the next run a full interval from now: the loop waits that long.
         self._wake.set()
         return entry
 
@@ -156,9 +158,9 @@ class CronScheduler:
         try:
             res = self.sync_callback()
         except Exception as e:
-            # Falha do callback é resultado de ciclo, não queda do agendador: o
-            # laço precisa sobreviver a um proxy fora do ar. O tipo vai junto
-            # porque a mensagem de um erro inesperado costuma não dizer nada.
+            # A callback failure is a cycle result, not a scheduler crash: the loop has to
+            # survive a proxy that is down. The type goes along because the message of an
+            # unexpected error usually says nothing.
             crash = f"{type(e).__name__}: {' '.join(str(e).split())}"
             get_logger().error(f"[CRON] Ciclo falhou com erro inesperado ({crash})")
             res = {"success": False, "errors": [crash]}

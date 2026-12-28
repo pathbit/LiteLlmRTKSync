@@ -1,11 +1,12 @@
-"""Estado de uma chave virtual e de um modelo cadastrado.
+"""Status of a virtual key and of a registered model.
 
-Duas regras herdadas dos projetos irmãos, e que valem igual aqui:
+Two rules inherited from the sibling projects, which apply here just the same:
 
-- validade não declarada **não** é "ilimitada" — dizer "ilimitado" afirma algo
-  que o dado não sustenta, e foi exatamente a queixa que motivou a regra;
-- nenhuma projeção devolve segredo: a chave virtual aparece por apelido ou
-  mascarada, e do modelo sai apenas se *tem* chave, nunca qual é.
+- an undeclared expiry is **not** "unlimited" — saying "unlimited" claims
+  something the data does not support, and it was exactly the complaint that
+  motivated the rule;
+- no projection returns a secret: the virtual key appears by alias or masked,
+  and from the model only whether it *has* a key comes out, never which one.
 """
 
 import unittest
@@ -35,7 +36,7 @@ class TestInstantParsing(unittest.TestCase):
         self.assertEqual(parse_instant("2026-09-12T15:20:22.362Z").year, 2026)
 
     def test_a_numeric_epoch_written_as_text(self):
-        """A forma que originou toda esta família de projetos."""
+        """The shape that gave rise to this whole family of projects."""
         instant = parse_instant("1789226422362")
         self.assertIsNotNone(instant, "epoch em texto nao pode virar None")
         self.assertEqual(instant.year, 2026)
@@ -86,8 +87,8 @@ class TestKeyHealth(unittest.TestCase):
         self.assertNotIn("ilimitad", projection)
 
     def test_a_zero_budget_is_a_budget_of_zero_and_the_key_is_over_it(self):
-        # Antes este teste fixava o contrario. Medido no gateway 1.115.0: com
-        # max_budget 0 toda requisicao recebe HTTP 422 "Budget has been exceeded".
+        # This test used to pin the opposite. Measured on gateway 1.115.0: with
+        # max_budget 0 every request gets HTTP 422 "Budget has been exceeded".
         key = VirtualKeyRecord({"key_alias": "k", "spend": 0.0, "max_budget": 0})
         self.assertEqual(key.max_budget, 0)
         self.assertEqual(key.to_dict()["maxBudget"], 0)
@@ -104,7 +105,7 @@ class TestKeyHealth(unittest.TestCase):
                 self.assertIsNone(parse_instant(value))
 
     def test_a_number_too_large_for_a_float_never_raises(self):
-        # float() de um inteiro de 400 dígitos levanta OverflowError.
+        # float() of a 400-digit integer raises OverflowError.
         huge = 10 ** 400
         key = VirtualKeyRecord({
             "key_alias": "k", "spend": huge, "max_budget": huge,

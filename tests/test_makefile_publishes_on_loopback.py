@@ -1,11 +1,11 @@
-"""Todo mapeamento de porta do Makefile tem de publicar só no loopback.
+"""Every port mapping in the Makefile must publish on loopback only.
 
-O painel lê o banco do gateway e mostra a saúde das credenciais -- a wiki manda
-manter a porta dele em `127.0.0.1`, e todos os composes fazem isso. Quem
-escapava era o Makefile: `-p 9093:9090` publica em TODA interface, o Wi-Fi do
-café, a VLAN do escritório. O teste de portas existente varre apenas
-`docker-compose*.yml` e `*.md`, então essa divergência sobreviveu até alguém
-achar no olho. Esta guarda fecha o buraco.
+The dashboard reads the gateway database and shows the health of the credentials
+-- the wiki says to keep its port on `127.0.0.1`, and every compose file does.
+What got away was the Makefile: `-p 9093:9090` publishes on EVERY interface, the
+café Wi-Fi, the office VLAN. The existing port test only scans
+`docker-compose*.yml` and `*.md`, so this divergence survived until someone
+spotted it by eye. This guard closes the hole.
 """
 
 import pathlib
@@ -36,7 +36,7 @@ class MakefilePublishesOnLoopback(unittest.TestCase):
         )
 
     def test_dashboard_port_is_this_repositorys(self):
-        """Publicar na porta do irmão mostra este painel no endereço do outro produto."""
+        """Publishing on the sibling's port shows this dashboard at the other product's address."""
         text = MAKEFILE.read_text(encoding="utf-8")
         for ip, host, container_port in PORT_MAPPING.findall(text):
             if container_port == "9090":

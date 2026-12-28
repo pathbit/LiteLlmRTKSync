@@ -1,19 +1,19 @@
-"""O produto lê data de um jeito só.
+"""The product reads dates in one way only.
 
-Havia dois leitores para o mesmo campo. `models.to_epoch_ms` lia carimbo ISO sem
-fuso como UTC -- que é como os gateways gravam -- e
-`normalizer.parse_iso_or_str_to_ms` deixava o Python assumir o fuso da máquina.
-Nesta máquina (-03) isso dava três horas de diferença para o mesmo texto.
+There were two readers for the same field. `models.to_epoch_ms` read an ISO
+timestamp without a time zone as UTC -- which is how the gateways write it -- and
+`normalizer.parse_iso_or_str_to_ms` let Python assume the machine's time zone. On
+this machine (-03) that gave a three-hour difference for the same text.
 
-Não era diferença acadêmica: o normalizer é quem decide APAGAR a trava de rate
-limit quando ela venceu, e o models é quem decide MOSTRAR `rate_limited` na
-tela. Com leitores que discordam, o painel podia desenhar uma trava que o
-próprio sincronizador já tinha considerado vencida -- ou pior, o sincronizador
-apagar uma trava que ainda valia.
+It was not an academic difference: the normalizer is what decides to ERASE the
+rate-limit lock when it has expired, and models is what decides to SHOW
+`rate_limited` on the screen. With readers that disagree, the dashboard could
+draw a lock that the synchronizer itself had already considered expired -- or
+worse, the synchronizer could erase a lock that still applied.
 
-Nenhum teste cobria isso, e foi um cético lendo o diff que percebeu. Este teste
-existe para que os dois não voltem a divergir: qualquer carimbo tem de valer o
-mesmo instante para os dois módulos.
+No test covered this, and it was a skeptic reading the diff who noticed. This
+test exists so that the two do not diverge again: any timestamp has to mean the
+same instant to both modules.
 """
 
 import os
@@ -34,18 +34,18 @@ def package_name():
 
 PACKAGE_DIR = package_name()
 
-# Os formatos que os gateways realmente gravam, incluindo os tortos que deram
-# origem a esta família de projetos.
+# The formats the gateways really write, including the crooked ones that gave
+# rise to this family of projects.
 STAMPS = (
-    "2026-09-12T15:20:22",            # ISO sem fuso -- o caso que divergia
-    "2026-09-12T15:20:22Z",           # ISO em UTC explícito
-    "2026-09-12T15:20:22.336Z",       # com milissegundos
-    "2026-09-12T15:20:22+00:00",      # deslocamento explícito
-    "1789226422000",                  # epoch em ms, gravado como TEXTO
-    1789226422000,                    # epoch em ms, numérico
-    1789226422,                       # epoch em segundos
-    "",                               # vazio
-    None,                             # ausente
+    "2026-09-12T15:20:22",            # ISO without time zone -- the case that diverged
+    "2026-09-12T15:20:22Z",           # ISO in explicit UTC
+    "2026-09-12T15:20:22.336Z",       # with milliseconds
+    "2026-09-12T15:20:22+00:00",      # explicit offset
+    "1789226422000",                  # epoch in ms, stored as TEXT
+    1789226422000,                    # epoch in ms, numeric
+    1789226422,                       # epoch in seconds
+    "",                               # empty
+    None,                             # absent
 )
 
 
@@ -57,7 +57,7 @@ class BothModulesReadTheSameDate(unittest.TestCase):
             self.normalizer = import_module(f"{PACKAGE_DIR}.normalizer")
         except ModuleNotFoundError:
             self.skipTest("este produto não tem normalizer.py")
-        # O nome da função difere entre os irmãos; o que importa é o critério.
+        # The function name differs between the siblings; what matters is the criterion.
         self.read_from_normalizer = getattr(self.normalizer, "parse_iso_or_str_to_ms", None) \
             or getattr(self.normalizer, "parse_expiry_to_ms", None)
         self.assertIsNotNone(
@@ -77,11 +77,10 @@ class BothModulesReadTheSameDate(unittest.TestCase):
                 )
 
     def test_stamp_without_zone_is_read_as_utc(self):
-        """O critério certo, explicitado: os gateways gravam em UTC.
+        """The right criterion, spelled out: the gateways write in UTC.
 
-        Assumir o fuso da máquina faria o mesmo dado significar horas diferentes
-        em dois servidores, o que é indefensável para um painel que compara
-        prazos.
+        Assuming the machine's time zone would make the same data mean different hours on
+        two servers, which is indefensible for a dashboard that compares deadlines.
         """
         without_zone = self.models.to_epoch_ms("2026-09-12T15:20:22")
         with_utc = self.models.to_epoch_ms("2026-09-12T15:20:22Z")

@@ -1,12 +1,12 @@
-"""Toda variável que um compose exige precisa existir no .env.example.
+"""Every variable a compose file requires has to exist in .env.example.
 
-O fluxo documentado é `cp .env.example .env`, preencher e subir. Se o compose
-usa uma variável que o exemplo não menciona, esse fluxo produz um `.env`
-incompleto: ou a stack recusa subir com `variable is not set`, ou — pior — sobe
-com um default silencioso que ninguém escolheu.
+The documented flow is `cp .env.example .env`, fill it in and bring the stack up.
+If compose uses a variable the example does not mention, that flow produces an
+incomplete `.env`: either the stack refuses to start with `variable is not set`,
+or — worse — it starts with a silent default nobody chose.
 
-Foi exatamente o que aconteceu com o painel: o compose de teste não passava
-`DASHBOARD_PASSWORD`, e não havia como definir a senha pelo `.env`.
+That is exactly what happened with the dashboard: the test compose did not pass
+`DASHBOARD_PASSWORD`, and there was no way to set the password through `.env`.
 """
 
 import os
@@ -15,7 +15,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ${VAR}, ${VAR:-default}, ${VAR:?mensagem}
+# ${VAR}, ${VAR:-default}, ${VAR:?message}
 RX_USAGE = re.compile(r"\$\{([A-Z][A-Z0-9_]*)[:}?-]")
 RX_DECLARATION = re.compile(r"^\s*#?\s*([A-Z][A-Z0-9_]*)=", re.M)
 
@@ -49,8 +49,8 @@ class TestEnvExampleCoversComposes(unittest.TestCase):
         )
 
     def test_the_panel_credentials_are_offered_by_the_example(self):
-        # O caminho de entrada no painel tem de estar no exemplo, senão quem
-        # copia o arquivo não descobre que essas variáveis existem.
+        # The way into the dashboard has to be in the example, or whoever copies the
+        # file never finds out that these variables exist.
         declared_vars = declared_in_example()
         for v in ("DASHBOARD_USER", "DASHBOARD_PASSWORD"):
             self.assertIn(v, declared_vars, f"{v} precisa aparecer no .env.example")
@@ -70,8 +70,8 @@ class TestHeadroomImage(unittest.TestCase):
 
 class TestLinesWithoutEffect(unittest.TestCase):
     def test_the_composes_do_not_set_what_9router_ignores(self):
-        # No 9Router 0.6.5 estas duas variaveis nao mudam resposta nenhuma, e
-        # "=false" se le como login e chave desligados.
+        # On 9Router 0.6.5 these two variables change no response at all, and
+        # "=false" reads as login and key turned off.
         for c in composes():
             with open(c, encoding="utf-8") as f:
                 text = f.read()
@@ -96,26 +96,26 @@ class TestRemoteAccessProfiles(unittest.TestCase):
                 self.assertIn("- TUNNEL_TOKEN=${TUNNEL_TOKEN:-}", text, name)
 
     def test_a_tailnet_serve_config_comes_with_its_file(self):
-        # O containerboot encerra se a pasta do TS_SERVE_CONFIG nao existir.
+        # containerboot exits if the TS_SERVE_CONFIG folder does not exist.
         for name, text in self._texts():
             if re.search(r"(?m)^\s*- TS_SERVE_CONFIG=", text):
                 self.assertRegex(text, r"(?m)^\s*- [^#\n]*:/config(/|:|$)", name)
 
 
 class TestHeadroomProfile(unittest.TestCase):
-    """Medido no headroom v0.46.0: a imagem ignora UPSTREAM_URL e PORT."""
+    """Measured on headroom v0.46.0: the image ignores UPSTREAM_URL and PORT."""
 
     def test_the_service_gets_the_variables_the_image_reads(self):
         with open(os.path.join(ROOT, "docker-compose.example.yml"), encoding="utf-8") as f:
             text = f.read()
         service = re.search(r"(?ms)^  [\w-]*-headroom:\n(.*?)(?=^\S|^  [\w-]+:\n|\Z)", text).group(1)
         for line in (
-            # Sem isto a imagem só escuta no próprio loopback; a escuta aberta é
-            # aceitável porque o host a publica só em 127.0.0.1.
+            # Without this the image only listens on its own loopback; listening openly is
+            # acceptable because the host publishes it only on 127.0.0.1.
             "- HEADROOM_HOST=0.0.0.0",
             "- HEADROOM_ALLOW_UNAUTHENTICATED_BIND=1",
             '- "127.0.0.1:8787:8787"',
-            # Sem estas o tráfego vai direto aos fornecedores.
+            # Without these the traffic goes straight to the providers.
             "- OPENAI_TARGET_API_URL=http://litellmrtk-router:4000",
             "- ANTHROPIC_TARGET_API_URL=http://litellmrtk-router:4000",
             "- HEADROOM_BEACON=off",

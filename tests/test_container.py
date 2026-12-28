@@ -1,11 +1,11 @@
-"""Validação da imagem Docker do LiteLlmRTKSync usando Testcontainers.
+"""Docker image validation for LiteLlmRTKSync using Testcontainers.
 
-Garante que a imagem Docker gerada:
-1. Inicializa sem falhas com as configurações padrão.
-2. Expõe o dashboard web na porta 9090.
-3. Responde requisições HTTP em /login com código 200 e página HTML válida.
-4. Responde no endpoint /healthz com o cabeçalho e corpo documentados.
-5. Permite executar a CLI (litellmrtksync --help) com sucesso dentro do container.
+Makes sure the built Docker image:
+1. Starts without failures with the default configuration.
+2. Exposes the web dashboard on port 9090.
+3. Answers HTTP requests on /login with status 200 and a valid HTML page.
+4. Answers on the /healthz endpoint with the documented header and body.
+5. Runs the CLI (litellmrtksync --help) successfully inside the container.
 """
 
 from contextlib import closing
@@ -57,7 +57,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
             url_login = f"http://{host}:{port}/login"
             url_healthz = f"http://{host}:{port}/healthz"
 
-            # 1. Aguarda o servidor web aceitar conexões (até 15s)
+            # 1. Waits for the web server to accept connections (up to 15s)
             connected = False
             last_error = None
             for _ in range(15):
@@ -72,7 +72,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
 
             self.assertTrue(connected, f"Não foi possível conectar ao dashboard web na porta {port}: {last_error}")
 
-            # 2. Valida resposta do endpoint /login
+            # 2. Checks the response of the /login endpoint
             with urllib.request.urlopen(url_login, timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 headers = dict(resp.getheaders())
@@ -81,7 +81,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
                 self.assertIn("LiteLlmRTKSync", body)
                 self.assertIn("<!DOCTYPE html>", body)
 
-            # 3. Valida resposta do endpoint /healthz
+            # 3. Checks the response of the /healthz endpoint
             try:
                 with urllib.request.urlopen(url_healthz, timeout=5) as resp:
                     status_healthz = resp.status
@@ -97,7 +97,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
             self.assertEqual(server_header, "LiteLlmRTKSync")
             self.assertIn("LITELLM_UNREACHABLE", healthz_body)
 
-            # 4. Valida execução da CLI dentro do container
+            # 4. Checks that the CLI runs inside the container
             exit_code, output = container.exec(["litellmrtksync", "--help"])
             self.assertEqual(exit_code, 0, f"Comando litellmrtksync --help falhou com código {exit_code}: {output}")
             output_text = output.decode("utf-8")

@@ -1,11 +1,11 @@
-"""O que a página carrega para executar: os arquivos do CDN e os scripts dela.
+"""What the page loads to run: the CDN files and its scripts.
 
-Cada arquivo do CDN vai com o SHA-384 do conteúdo (Subresource Integrity), e cada
-script escrito na própria página entra na CSP pela impressão do texto exato, no
-lugar de `'unsafe-inline'`. Por isso os scripts ficam aqui, sem nada
-interpolado, e nenhum elemento usa `onclick`.
+Each CDN file goes with the SHA-384 of its content (Subresource Integrity), and
+each script written in the page itself enters the CSP by the digest of its
+exact text, in place of `'unsafe-inline'`. That is why the scripts live here,
+with nothing interpolated, and no element uses `onclick`.
 
-Ao trocar a versão de um arquivo, troque o hash junto:
+When changing the version of a file, change the hash with it:
 `curl -sS <url> | openssl dgst -sha384 -binary | openssl base64 -A`.
 """
 
@@ -35,7 +35,7 @@ def cdn_script(url: str) -> str:
     return f'<script src="{url}" integrity="{INTEGRITY[url]}" crossorigin="anonymous"></script>'
 
 
-# Idioma: guarda a escolha no navegador e atende os links com `data-idioma`.
+# Language: stores the choice in the browser and handles the `data-language` links.
 LANGUAGE_SCRIPT = """
   (function() {
     try {
@@ -69,7 +69,7 @@ LANGUAGE_SCRIPT = """
   });
   """
 
-# Desafio da tela de entrada: marca a opção escolhida.
+# Sign-in screen challenge: marks the chosen option.
 CHALLENGE_SCRIPT = """
         (function() {
           const btns = document.querySelectorAll('.challenge-btn');
@@ -119,7 +119,7 @@ CHALLENGE_SCRIPT = """
         })();
         """
 
-# Botões "testar" da configuração do acesso federado.
+# "Test" buttons of the federated access configuration.
 SSO_TEST_SCRIPT = """
           (function() {
             function bindTest(btnId, resId, url, dataFn) {
@@ -173,15 +173,15 @@ SSO_TEST_SCRIPT = """
           })();
           """
 
-# Conforto de uso do painel (jQuery).
+# Dashboard convenience (jQuery).
 DASHBOARD_SCRIPT = """
-    // A página é renderizada no servidor; o jQuery só cuida de conforto de uso.
+    // The page is rendered on the server; jQuery only handles usability comforts.
     jQuery(function ($) {
-      // Paginacao do historico do agendador, de dez em dez. Ela e feita AQUI, e
-      // nao no servidor como nos quatro grids da pagina, por uma razao simples:
-      // este conteudo vive dentro de um modal, e virar pagina pelo servidor
-      // recarregaria o documento -- o que FECHA o modal. O operador clicaria em
-      // "proxima" e a janela sumiria.
+      // Pagination of the scheduler history, ten at a time. It is done HERE, and not
+      // on the server as in the four grids of the page, for a simple reason: this
+      // content lives inside a modal, and turning pages on the server would reload
+      // the document -- which CLOSES the modal. The operator would click "next" and
+      // the window would vanish.
       var $cycles = $('.history-cycle');
       if ($cycles.length) {
         var $count = $('#historyCount');
@@ -193,8 +193,8 @@ DASHBOARD_SCRIPT = """
           $('.history-page[data-goto="' + n + '"]').closest('.page-item').addClass('active');
           var start = (n - 1) * perPage + 1;
           var end = Math.min(n * perPage, total);
-          // O total e o TOTAL, e nao o tamanho da pagina: e o que responde
-          // "quantos ciclos existem" sem obrigar a contar linha na tela.
+          // The total is the TOTAL, not the page size: it is what answers "how many
+          // cycles are there" without making anyone count lines on the screen.
           $count.text(start + '-' + end + ' / ' + total);
         };
         $('.history-page').on('click', function () {
@@ -209,11 +209,11 @@ DASHBOARD_SCRIPT = """
                .find('i').attr('class', 'bi bi-hourglass-split me-1');
       });
 
-      // O aviso da ultima acao viaja na querystring (POST-Redirect-GET, para o
-      // F5 nao repetir a acao). O efeito colateral e que ele fica: a URL guarda
-      // o texto, e recarregar traz de volta uma mensagem de algo que ja
-      // aconteceu. Assim que a pagina desenha, a querystring e limpa do
-      // historico -- sem nova requisicao -- e o aviso some sozinho.
+      // The notice of the last action travels in the query string (POST-Redirect-GET,
+      // so that F5 does not repeat the action). The side effect is that it stays: the
+      // URL keeps the text, and reloading brings back a message about something that
+      // already happened. As soon as the page draws, the query string is cleared from
+      // the history -- with no new request -- and the notice disappears on its own.
       var $notice = $('[data-notice]');
       if ($notice.length) {
         if (window.history.replaceState) {
@@ -228,7 +228,7 @@ DASHBOARD_SCRIPT = """
 
 
 def inline_script(code: str) -> str:
-    """O elemento com o texto exato que a CSP libera."""
+    """The element with the exact text the CSP allows."""
     return f"<script>{code}</script>"
 
 
@@ -236,8 +236,8 @@ def _fingerprint(code: str) -> str:
     return "'sha256-" + base64.b64encode(hashlib.sha256(code.encode("utf-8")).digest()).decode("ascii") + "'"
 
 
-# O `script-src` da política: os dois arquivos do CDN, e não o CDN inteiro, mais
-# os scripts acima.
+# The `script-src` of the policy: the two CDN files, not the whole CDN, plus
+# the scripts above.
 SCRIPT_SOURCES = " ".join(
     ["'self'", JQUERY_JS, BOOTSTRAP_JS]
     + [_fingerprint(s) for s in (LANGUAGE_SCRIPT, CHALLENGE_SCRIPT, SSO_TEST_SCRIPT, DASHBOARD_SCRIPT)]

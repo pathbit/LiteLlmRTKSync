@@ -1,12 +1,12 @@
-"""Preferências da interface persistidas em SQLite.
+"""Interface preferences persisted in SQLite.
 
-Usa um banco próprio do sincronizador, nunca o SQLite do gateway: escrever
-tabelas nossas no banco do gateway criaria acoplamento de schema e risco de
-conflito com as migrações dele.
+Uses the synchronizer's own database, never the gateway's SQLite: writing our
+tables into the gateway database would create schema coupling and a risk of
+conflict with its migrations.
 
-O caminho segue o mesmo diretório das demais credenciais locais do painel, então
-a preferência sobrevive a troca de navegador, aba anônima e limpeza de cache —
-ao contrário do localStorage.
+The path follows the same directory as the dashboard's other local credentials,
+so the preference survives a browser change, a private window and a cache
+clear — unlike localStorage.
 """
 
 import os
@@ -20,28 +20,28 @@ _lock = threading.Lock()
 
 
 def resolve_prefs_path(base_dir: str) -> str:
-    """Caminho do banco de preferências dentro do diretório informado."""
+    """Path of the preferences database inside the given directory."""
     return os.path.join(base_dir or ".", PREFS_FILE_NAME)
 
 
 def _restrict_to_owner(path: str) -> None:
-    """O banco guarda o hash da senha do painel: nasce, e fica, legível só pelo dono.
+    """The database holds the dashboard password hash: always readable by its owner only.
 
-    Sem isto o arquivo nascia com o modo que o processo tivesse (0644 no
-    container), ao lado da credencial de recuperação, que já é 0600.
+    Without this the file was created with whatever mode the process had (0644 in
+    the container), next to the recovery credential, which is already 0600.
     """
     if not path or path == ":memory:" or path.startswith("file:"):
         return
     try:
         os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
-        # `lstat`: através de um link simbólico o `chmod` mudaria o arquivo para
-        # onde ele aponta, que não é nosso.
+        # `lstat`: through a symbolic link `chmod` would change the file it points to,
+        # which is not ours.
         mode = os.lstat(path).st_mode
         if stat.S_ISREG(mode) and mode & 0o077:
             os.chmod(path, 0o600)
     except OSError:
-        # Sem permissão para criar ou ajustar, quem responde é o connect logo
-        # abaixo, com o erro que quem chama já sabe tratar.
+        # With no permission to create or adjust, the connect just below is what
+        # answers, with the error the caller already knows how to handle.
         pass
 
 
@@ -59,7 +59,7 @@ def _connect(path: str) -> sqlite3.Connection:
 
 
 def get_preference(path: str, key: str, default: Optional[str] = None) -> Optional[str]:
-    """Lê uma preferência. Devolve o padrão quando o banco não existe ou falha."""
+    """Reads a preference. Returns the default when the database does not exist or fails."""
     if not path:
         return default
     try:
@@ -77,7 +77,7 @@ def get_preference(path: str, key: str, default: Optional[str] = None) -> Option
 
 
 def set_preference(path: str, key: str, value: str) -> bool:
-    """Grava uma preferência. Devolve False quando o disco não permite escrita."""
+    """Writes a preference. Returns False when the disk does not allow writing."""
     return set_preferences(path, {key: value})
 
 

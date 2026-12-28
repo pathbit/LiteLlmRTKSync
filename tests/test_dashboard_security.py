@@ -1,9 +1,9 @@
-"""Quem consegue o quê no painel, medido por HTTP num servidor de verdade.
+"""Who can do what on the dashboard, measured over HTTP on a real server.
 
-Senha atual para trocar a senha, origem do pedido, sessão encerrada no "Sair",
-porta Basic com o login local desligado, endereço do visitante atrás de um
-proxy, nomes a que o painel atende, teto de conexões, prazo do pedido e o que
-as páginas deixam o navegador executar.
+Current password to change the password, request origin, session ended on "Sign
+out", Basic door with local login disabled, visitor address behind a proxy, names
+the dashboard answers to, connection cap, request timeout and what the pages let
+the browser run.
 """
 
 import base64
@@ -29,13 +29,13 @@ from litellm_rtksync import config, logs, prefs, protection, session, sso, web
 
 PASSWORD = "Senha-Certa-9!"
 NEW_PASSWORD = "Outra-Senha-7#"
-# O LiteLlmRTKSync tem outro arranque e não tem a rota JSON de troca de senha.
+# LiteLlmRTKSync starts differently and has no JSON route for changing the password.
 OWN_STARTUP = hasattr(web, "start_web")
 HAS_JSON_ROUTE = hasattr(web.DashboardHandler, "handle_change_password")
 
 
 def module(name: str):
-    """Módulo do mesmo pacote, buscado só no teste que o usa."""
+    """A module of the same package, fetched only in the test that uses it."""
     return importlib.import_module(f"{web.__package__}.{name}")
 
 
@@ -45,7 +45,7 @@ def basic(user: str, password: str) -> dict:
 
 
 class _Dashboard(unittest.TestCase):
-    """Um painel de verdade, numa porta efêmera, com conta local e credencial de recuperação."""
+    """A real dashboard, on an ephemeral port, with a local account and a recovery credential."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -56,7 +56,7 @@ class _Dashboard(unittest.TestCase):
         self.addCleanup(env.stop)
         for name in ("SSO_DISABLED", "TRUSTED_PROXIES", "ALLOWED_HOSTS"):
             os.environ.pop(name, None)
-        # A espera que cresce é de outro teste; aqui ela só atrasaria.
+        # The growing delay belongs to another test; here it would only slow things down.
         no_delay = mock.patch.object(protection, "INITIAL_DELAY_SECONDS", 0)
         no_delay.start()
         self.addCleanup(no_delay.stop)
@@ -122,7 +122,7 @@ class _Dashboard(unittest.TestCase):
             connection.close()
 
     def browser(self, cookie: str = "") -> dict:
-        """O que um navegador manda num formulário da própria página."""
+        """What a browser sends in a form from the page itself."""
         headers = {
             "Origin": f"http://127.0.0.1:{self.port}",
             "Content-Type": "application/x-www-form-urlencoded",
@@ -132,7 +132,7 @@ class _Dashboard(unittest.TestCase):
         return headers
 
     def sign_in(self, user: str, password: str, **extras):
-        """(status, cookie) do formulário de entrada."""
+        """(status, cookie) of the sign-in form."""
         status, headers, _ = self.request_page(
             "POST", "/login", urlencode({"username": user, "password": password}), dict(self.browser(), **extras)
         )
@@ -199,7 +199,7 @@ class TestCurrentPassword(_Dashboard):
                 status, _, page = self.request_page("GET", "/", headers={"Cookie": self.session(user, password)})
                 self.assertEqual(status, 200)
                 self.assertIn('name="password"', page)
-                # `id`, não `name`: o formulário do SSO tem um campo de mesmo nome.
+                # `id`, not `name`: the SSO form has a field with the same name.
                 self.assertEqual('id="currentPassword"' in page, appears)
 
     def test_a_wrong_current_password_spends_the_cap(self):
@@ -330,7 +330,7 @@ class TestBehindAProxy(_Dashboard):
         self.start_server(trusted_proxies=module("boundary").parse_trusted_proxies("127.0.0.1"))
         self.lock_out("203.0.113.1")
         self.assertEqual(self.sign_in("operador", PASSWORD, **{"X-Forwarded-For": "203.0.113.2"})[0], 302)
-        # O que o visitante escreve à esquerda não muda quem ele é.
+        # What the visitor writes on the left does not change who they are.
         forged_cookie = {"X-Forwarded-For": "203.0.113.9, 203.0.113.1"}
         self.assertEqual(self.sign_in("operador", PASSWORD, **forged_cookie)[0], 429)
 
@@ -338,7 +338,7 @@ class TestBehindAProxy(_Dashboard):
         boundary = module("boundary")
         proxies = boundary.parse_trusted_proxies("10.0.0.0/8, 127.0.0.1")
         for peer, forwarded, expected_value in (
-            ("198.51.100.7", ["203.0.113.1"], "198.51.100.7"),  # par não listado
+            ("198.51.100.7", ["203.0.113.1"], "198.51.100.7"),  # unlisted peer
             ("127.0.0.1", ["203.0.113.1"], "203.0.113.1"),
             ("10.1.2.3", ["6.6.6.6, 203.0.113.1, 10.9.9.9"], "203.0.113.1"),
             ("10.1.2.3", ["203.0.113.1", "10.9.9.9"], "203.0.113.1"),
@@ -373,7 +373,7 @@ class TestServedHostNames(_Dashboard):
         for host in ("rebind.atacante.exemplo:9090", "atacante.exemplo", "[:"):
             with self.subTest(host=host):
                 self.assertEqual(self.status(host), 421)
-        # O probe de saúde não entrega nada, e quem o chama nem sempre escolhe o nome.
+        # The health probe gives nothing away, and its caller does not always pick the name.
         self.assertNotEqual(self.status("atacante.exemplo", "/healthz"), 421)
 
     def test_the_public_sso_host_and_the_listed_ones_are_served(self):
@@ -406,7 +406,8 @@ class TestConnectionsAndDeadline(_Dashboard):
         idle_connections = [socket.create_connection(("127.0.0.1", self.port), timeout=5) for _ in range(2)]
         try:
             time.sleep(0.3)
-            # A recusa chega sem pedido nenhum: é escrita assim que a conexão é aceita.
+            # The refusal arrives with no request at all: it is written as soon as the
+            # connection is accepted.
             with socket.create_connection(("127.0.0.1", self.port), timeout=5) as excess:
                 self.assertIn(b" 503 ", excess.recv(200))
         finally:
@@ -416,7 +417,7 @@ class TestConnectionsAndDeadline(_Dashboard):
         self.assertEqual(self.request_page("GET", "/robots.txt")[0], 200)
 
     def drip_feed(self, started_at: bytes, seconds: float = 6.0) -> bool:
-        """Manda um byte a cada 0,2 s. True se o servidor desistiu antes do tempo."""
+        """Sends one byte every 0.2 s. True if the server gave up before the time was out."""
         with socket.create_connection(("127.0.0.1", self.port), timeout=5) as connection:
             connection.sendall(started_at)
             end = time.monotonic() + seconds
@@ -464,7 +465,7 @@ class TestWhatThePageRuns(_Dashboard):
                     self.assertIn(f"'sha256-{fingerprint}'", allowed, code[:80])
             for stylesheet in re.findall(r"<link[^>]+cdn\.jsdelivr\.net[^>]*>", page):
                 self.assertRegex(stylesheet, r'integrity="sha384-[^"]+" crossorigin="anonymous"')
-            # Atributo `on...=` é script inline que a política não deixa rodar.
+            # An `on...=` attribute is inline script, which the policy does not let run.
             markup = re.sub(r"<script[^>]*>.*?</script>", "", page, flags=re.S)
             self.assertIsNone(re.search(r"<[^<>]+\son[a-z]+=", markup))
 

@@ -1,28 +1,28 @@
 name: litellmrtksync-stack
 
-# Stack de exemplo: o proxy LiteLLM, o Postgres que ele exige, o 9Router para
-# onde o proxy encadeia e o sincronizador. Mesma forma dos irmaos 9RTKSync e
-# OmniRTKSync -- gateway, banco do gateway e o sincronizador ao lado, com o
-# painel preso ao loopback.
+# Example stack: the LiteLLM proxy, the Postgres it requires, the 9Router the
+# proxy chains to and the synchronizer. Same shape as the 9RTKSync and
+# OmniRTKSync siblings -- gateway, gateway database and the synchronizer next to
+# them, with the dashboard held to loopback.
 #
-# POR QUE ESTA STACK TEM O PROPRIO 9ROUTER
+# WHY THIS STACK HAS ITS OWN 9ROUTER
 #
-# Antes, o encadeamento do LiteLLM apontava para o `9rtk-router`, que pertence
-# a stack do 9RTKSync, pela rede de inferencia compartilhada. Funcionava e era
-# fragil: subir esta stack sozinha dava um proxy sem para onde encadear, e
-# derrubar a stack do vizinho quebrava a inferencia daqui sem que nada neste
-# arquivo tivesse mudado. Com o `litellmrtk-9router` aqui dentro, a stack sobe
-# inteira e funciona sozinha -- e o vizinho volta a ser opcional.
+# LiteLLM chaining used to point at `9rtk-router`, which belongs to the 9RTKSync
+# stack, over the shared inference network. It worked but was fragile: bringing
+# up this stack alone gave a proxy with nothing to chain to, and taking down the
+# neighbor's stack broke inference here without anything in this file having
+# changed. With `litellmrtk-9router` inside, the whole stack comes up and works
+# by itself -- and the neighbor is optional again.
 #
-#   make setup    # cria o .env a partir do .env.example
-#   # preencha o .env
+#   make setup    # creates .env from .env.example
+#   # fill in .env
 #   docker compose -f docker-compose.example.yml up -d
 
 services:
   litellmrtk-db:
-    # O LiteLLM guarda chaves virtuais, times e orcamentos em Postgres via
-    # Prisma. Nao ha modo sem banco: sem ele o proxy sobe sem API administrativa,
-    # e e justamente a API administrativa que este sincronizador le.
+    # LiteLLM stores virtual keys, teams and budgets in Postgres through Prisma.
+    # There is no database-free mode: without it the proxy starts with no admin API,
+    # and the admin API is exactly what this synchronizer reads.
     image: postgres:16-alpine
     container_name: litellmrtk-db
     hostname: litellmrtk-db
@@ -32,8 +32,8 @@ services:
     environment:
       - POSTGRES_USER=litellm
       - POSTGRES_DB=litellm
-      # Sem valor de fallback: uma senha publicada em arquivo de exemplo vira a
-      # senha real de toda implantacao que so copiou e colou.
+      # No fallback value: a password published in an example file becomes the real
+      # password of every deployment that just copied and pasted it.
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
     volumes:
       - litellmrtksync_db:/var/lib/postgresql/data
@@ -44,29 +44,29 @@ services:
       retries: 20
 
   litellmrtk-9router:
-    # O gateway DESTA stack -- o mesmo programa que roda no 9RTKSync, mas uma
-    # instancia propria, com banco proprio, chave propria e ciclo de vida
-    # amarrado a este compose. E ele que o `litellmrtk-router` usa como provedor
-    # encadeado; o `9rtk-router` do vizinho deixou de fazer parte do caminho.
+    # THIS stack's gateway -- the same program that runs in 9RTKSync, but its own
+    # instance, with its own database, its own key and a lifecycle tied to this
+    # compose. It is what `litellmrtk-router` uses as the chained provider; the
+    # neighbor's `9rtk-router` is no longer on the path.
     #
-    # Nome no padrao da stack (`litellmrtk-<papel>`), com servico =
-    # container_name = hostname, como nos demais: e por esse nome que o proxy o
-    # alcanca na rede interna, e e esse nome que aparece no `docker logs`.
+    # The name follows the stack pattern (`litellmrtk-<role>`), with service =
+    # container_name = hostname, like the others: it is by this name that the proxy
+    # reaches it on the internal network, and this is the name shown in
+    # `docker logs`.
     image: decolua/9router:0.6.5
     container_name: litellmrtk-9router
     hostname: litellmrtk-9router
     networks:
-      # SO a rede de gestao desta stack. Nao entra na `rtk-inference-net` de
-      # proposito: a rede compartilhada existe para alcancar gateway de OUTRA
-      # stack, e este aqui e de casa. Mante-lo fora e o que torna o
-      # encadeamento independente de a rede externa existir e de o vizinho
-      # estar no ar.
+      # ONLY this stack's management network. It stays off `rtk-inference-net` on
+      # purpose: the shared network exists to reach a gateway of ANOTHER stack, and
+      # this one is our own. Keeping it off is what makes the chaining independent of
+      # the external network existing and of the neighbor being up.
       - litellmrtksync-net
     restart: unless-stopped
     ports:
-      # Porta interna 20128 (padrao do 9Router); publicada em 8383 no host.
-      # Nao colide com nenhuma das que ja estao em uso -- 8081 do 9Router do
-      # 9RTKSync, 8082 do OmniRoute, 8083 deste proxy, 20128 da stack do artigo.
+      # Internal port 20128 (9Router default); published on 8383 on the host.
+      # It does not collide with any already in use -- 8081 of the 9RTKSync 9Router,
+      # 8082 of OmniRoute, 8083 of this proxy, 20128 of the article's stack.
       - "127.0.0.1:8383:20128"
     environment:
       - DATA_DIR=/app/data
@@ -74,27 +74,27 @@ services:
       - HOSTNAME=0.0.0.0
       - NEXT_PUBLIC_BASE_URL=http://localhost:8383
       - NODE_ENV=production
-      # Sem valor de fallback, pelo mesmo motivo da senha do Postgres acima: um
-      # default publicado em arquivo de exemplo vira a senha real de toda
-      # implantacao que so copiou e colou. O compose recusa subir enquanto as
-      # duas nao estiverem no .env, e a recusa nomeia a variavel, nunca o valor.
+      # No fallback value, for the same reason as the Postgres password above: a
+      # default published in an example file becomes the real password of every
+      # deployment that just copied and pasted it. Compose refuses to start until both
+      # are in .env, and the refusal names the variable, never the value.
       - INITIAL_PASSWORD=${INITIAL_PASSWORD:?defina INITIAL_PASSWORD no .env}
       - JWT_SECRET=${JWT_SECRET:?defina JWT_SECRET no .env (openssl rand -hex 32)}
-      # O proxy chega como vizinho de rede Docker e, nos caminhos que ele chama,
-      # recebeu 401 sem chave valida em todo estado dos ajustes do gateway: ele
-      # sempre apresenta a chave emitida neste painel (Chaining-Gateways.md, 5.3).
-      # O login e a chave sao os ajustes "Require login" e "Require API key" do
-      # proprio gateway, ligados os dois num volume novo. Mantenha a 8383 presa
-      # em 127.0.0.1 e nao aponte tunel, tailnet nem proxy reverso para este
-      # servico (litellmrtk-9router:20128). Veja docs/wiki/Remote-Access.md.
+      # The proxy arrives as a Docker network neighbor and, on the paths it calls, got
+      # a 401 without a valid key in every state of the gateway settings: it always
+      # presents the key issued in this dashboard (Chaining-Gateways.md, 5.3).
+      # Sign-in and the key are the gateway's own "Require login" and "Require API
+      # key" settings, both enabled on a new volume. Keep 8383 held to 127.0.0.1 and
+      # do not point a tunnel, tailnet or reverse proxy at this service
+      # (litellmrtk-9router:20128). See docs/wiki/Remote-Access.md.
     volumes:
-      # Volume proprio: contas, chaves e configuracao deste gateway nao se
-      # misturam com as do 9Router do vizinho, que vive noutro volume.
+      # Its own volume: this gateway's accounts, keys and configuration do not mix
+      # with those of the neighbor's 9Router, which lives in another volume.
       - litellmrtksync_9router:/app/data
     healthcheck:
-      # `/api/health` devolve 200 com {"ok":true}. Nao use `/dashboard`: ele
-      # responde 307 (redireciona para o login) e um teste que aceita 307 passa
-      # a aceitar tambem um gateway que so sabe redirecionar.
+      # `/api/health` returns 200 with {"ok":true}. Do not use `/dashboard`: it
+      # answers 307 (redirects to sign-in), and a test that accepts 307 also accepts a
+      # gateway that can only redirect.
       test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:20128/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))\""]
       interval: 15s
       timeout: 5s
@@ -106,45 +106,45 @@ services:
     container_name: litellmrtk-router
     hostname: litellmrtk-router
     networks:
-      # Duas redes de proposito (ver o bloco `networks:` no fim do arquivo):
-      # a propria, de gestao, onde ficam o Postgres, o 9Router desta stack e o
-      # sincronizador -- e e por ela que o encadeamento acontece hoje, pelo
-      # nome `litellmrtk-9router`; e a de inferencia, que continua existindo
-      # so para alcancar gateway de OUTRA stack (`omnirtk-router`) e agora e
-      # opcional para o caminho principal.
+      # Two networks on purpose (see the `networks:` block at the end of the file):
+      # its own management network, which holds Postgres, this stack's 9Router and the
+      # synchronizer -- and it is the one the chaining goes through today, by the name
+      # `litellmrtk-9router`; and the inference network, which still exists only to
+      # reach a gateway of ANOTHER stack (`omnirtk-router`) and is now optional for
+      # the main path.
       - litellmrtksync-net
       - rtk-inference-net
     restart: unless-stopped
     ports:
-      # Porta interna 4000 (padrao do LiteLLM); publicada em 8083 no host.
-      # Cada gateway tem a sua porta no host -- 8081 9Router do 9RTKSync,
-      # 8082 OmniRoute, 8083 este proxy, 8383 o 9Router desta stack -- para que
-      # todos rodem juntos, inclusive ao lado da stack do artigo, que fica com
-      # a 20128.
+      # Internal port 4000 (LiteLLM default); published on 8083 on the host.
+      # Each gateway has its own host port -- 8081 the 9RTKSync 9Router,
+      # 8082 OmniRoute, 8083 this proxy, 8383 this stack's 9Router -- so that
+      # all of them run together, even alongside the article's stack, which keeps
+      # 20128.
       - "127.0.0.1:8083:4000"
     environment:
       - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@litellmrtk-db:5432/litellm
       - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
       - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?defina LITELLM_SALT_KEY no .env (openssl rand -hex 32)}
       - STORE_MODEL_IN_DB=True
-      # Credencial da UI do LiteLLM. Medido no LiteLLM 1.115.0: sem estas duas,
-      # a tela de login aceita `admin` com a MASTER_KEY como senha; com as duas,
-      # recusa a MASTER_KEY e aceita so este par. Nos dois casos o login devolve
-      # uma chave com papel proxy_admin, que cria chaves e muda configuracao: a
-      # LITELLM_UI_PASSWORD administra o proxy inteiro, entao escolha-a com o
-      # mesmo cuidado da MASTER_KEY. Veja docs/wiki/Remote-Access.md.
+      # LiteLLM UI credential. Measured on LiteLLM 1.115.0: without these two, the
+      # sign-in screen accepts `admin` with MASTER_KEY as the password; with both, it
+      # refuses MASTER_KEY and accepts only this pair. In both cases sign-in returns a
+      # key with the proxy_admin role, which creates keys and changes configuration:
+      # LITELLM_UI_PASSWORD administers the whole proxy, so choose it with the same
+      # care as MASTER_KEY. See docs/wiki/Remote-Access.md.
       - UI_USERNAME=${DASHBOARD_USER:-admin}
       - UI_PASSWORD=${LITELLM_UI_PASSWORD:?defina LITELLM_UI_PASSWORD no .env}
-      # Chaves de provedor nao vem por padrao: as rotas de repasse do proxy as
-      # usam para qualquer chave virtual. Para um modelo ler `os.environ/NOME`,
-      # acrescente aqui a linha `- NOME`; o valor vem do .env.
+      # Provider keys are not passed by default: the proxy's pass-through routes use
+      # them for any virtual key. For a model to read `os.environ/NAME`, add the line
+      # `- NAME` here; the value comes from .env.
     depends_on:
       litellmrtk-db:
         condition: service_healthy
     healthcheck:
-      # Esperar o proxy ficar saudavel, e nao apenas iniciado: o LiteLLM roda as
-      # migracoes do Prisma durante o boot, e subir antes disso faz o primeiro
-      # ciclo encontrar uma API que responde sem tabela nenhuma.
+      # Wait for the proxy to be healthy, not just started: LiteLLM runs the Prisma
+      # migrations during boot, and starting before that makes the first cycle find an
+      # API that responds with no tables at all.
       test:
         - CMD-SHELL
         - >-
@@ -162,9 +162,9 @@ services:
       - litellmrtksync-net
     restart: unless-stopped
     ports:
-      # Porta interna 9090, igual nos tres sincronizadores; publicada em 9093 no
-      # host (9091 do 9RTKSync, 9092 do OmniRTKSync), para que os tres paineis
-      # rodem lado a lado. O bind em 127.0.0.1 mantem o painel fora da rede.
+      # Internal port 9090, the same in all three synchronizers; published on 9093 on
+      # the host (9091 for 9RTKSync, 9092 for OmniRTKSync), so the three dashboards
+      # run side by side. Binding to 127.0.0.1 keeps the dashboard off the network.
       - "127.0.0.1:9093:9090"
     volumes:
       - litellmrtksync_data:/app/data
@@ -174,26 +174,26 @@ services:
       - DATA_DIR=/app/data
       - SYNC_INTERVAL=${SYNC_INTERVAL:-300}
       - REFRESH_MARGIN=${REFRESH_MARGIN:-900}
-      # Teto da plataforma: nenhum time e nenhuma chave pode declarar acima.
-      # Vazio significa "sem teto declarado" -- relatado como escolha, nao erro.
+      # Platform cap: no team and no key can declare above it.
+      # Empty means "no cap declared" -- reported as a choice, not an error.
       - PLATFORM_RPM_LIMIT=${PLATFORM_RPM_LIMIT:-}
       - PLATFORM_TPM_LIMIT=${PLATFORM_TPM_LIMIT:-}
       - PLATFORM_MAX_BUDGET=${PLATFORM_MAX_BUDGET:-}
       - ENABLE_WEB_DASHBOARD=${ENABLE_WEB_DASHBOARD:-1}
       - WEB_PORT=${WEB_PORT:-9090}
-      # Credencial do painel. Sem senha definida, o primeiro acesso usa a
-      # credencial de recuperacao gerada no boot -- o log diz em qual arquivo
-      # ela esta, nunca o valor.
+      # Dashboard credential. With no password set, the first sign-in uses the
+      # recovery credential generated at boot -- the log says which file it is in,
+      # never the value.
       - DASHBOARD_USER=${DASHBOARD_USER:-admin}
       - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
       # Break-glass credential; empty = one is generated on the first boot.
       - DASHBOARD_RECOVERY_HASH=${DASHBOARD_RECOVERY_HASH:-}
-      # Acesso federado. O resto da configuracao e pela tela; aqui so o segredo
-      # (que o ambiente sobrepoe ao arquivo 0600) e o interruptor de emergencia,
-      # que precisa funcionar exatamente quando o painel nao abre.
+      # Federated sign-in. The rest of the configuration is done on the screen; here
+      # there is only the secret (which the environment puts over the 0600 file) and
+      # the kill switch, which must work exactly when the dashboard does not open.
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
       - SSO_DISABLED=${SSO_DISABLED:-0}
-      # Atras de proxy reverso ou com nome proprio: ver .env.example.
+      # Behind a reverse proxy or with your own hostname: see .env.example.
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-}
       - ALLOWED_HOSTS=${ALLOWED_HOSTS:-}
       - CREDENTIAL_CHECK_ENABLED=${CREDENTIAL_CHECK_ENABLED:-1}
@@ -211,42 +211,41 @@ services:
       retries: 3
       start_period: 10s
 
-  # --- Acesso remoto (opcional, nao sobe por padrao) -----------------------
+  # --- Remote access (optional, not started by default) --------------------
   #
-  # Os dois servicos abaixo so existem quando voce pede o perfil:
+  # The two services below exist only when you ask for the profile:
   #   docker compose -f docker-compose.example.yml --profile tunnel   up -d
   #   docker compose -f docker-compose.example.yml --profile tailnet up -d
-  # O primeiro da uma URL publica via Cloudflare; o segundo poe um no na sua
-  # tailnet, sem publicar nada nele. Nenhum dos dois perfis foi executado na
-  # medicao que sustenta os comentarios abaixo: eles descrevem o que este arquivo
-  # declara.
+  # The first gives a public URL through Cloudflare; the second puts a node on your
+  # tailnet, without publishing anything on it. Neither profile was run in the
+  # measurement that backs the comments below: they describe what this file
+  # declares.
   #
-  # ANTES DE LIGAR QUALQUER UM DOS DOIS, leia docs/wiki/Remote-Access.md. O
-  # resumo: o tunel aponta para o proxy LiteLLM, que no 1.115.0 respondeu 401
-  # sem chave em toda rota de inferencia e de administracao testada. O que o
-  # tunel poe ao alcance de qualquer um e a tela de login da UI do proxy, e
-  # quem entra por ela recebe uma chave que administra o proxy inteiro. Por
-  # isso a MASTER_KEY e a LITELLM_UI_PASSWORD tem de ser longas e aleatorias
-  # ANTES de o tunel subir.
+  # BEFORE ENABLING EITHER ONE, read docs/wiki/Remote-Access.md. In short: the
+  # tunnel points at the LiteLLM proxy, which on 1.115.0 answered 401 without a key
+  # on every inference and admin route tested. What the tunnel puts within anyone's
+  # reach is the proxy UI sign-in screen, and whoever gets in through it receives a
+  # key that administers the whole proxy. So MASTER_KEY and LITELLM_UI_PASSWORD
+  # must be long and random BEFORE the tunnel comes up.
   # Upgrading: run `up -d --remove-orphans` once, or a tunnel started under the
   # former service name keeps the gateway public.
   litellmrtk-tunnel:
-    # O LiteLLM 1.115.0 nao tem recurso de tunel proprio, e a imagem dele nao
-    # traz o cloudflared. Aqui o tunel e uma peca declarada, que sobe e desce
-    # com o resto e deixa rastro no compose.
+    # LiteLLM 1.115.0 has no tunnel feature of its own, and its image does not ship
+    # cloudflared. Here the tunnel is a declared piece, which goes up and down with
+    # the rest and leaves a trace in compose.
     image: cloudflare/cloudflared:latest
     container_name: litellmrtk-tunnel
     hostname: litellmrtk-tunnel
     # legacy-name: `--profile tunel` still starts it
     profiles: ["tunnel", "tunel"]
     restart: unless-stopped
-    # Sem TUNNEL_TOKEN: quick tunnel, URL aleatoria a cada subida, zero
-    # configuracao, boa para uma demonstracao; o destino e o proxy. Com
-    # TUNNEL_TOKEN de um tunel nomeado: URL estavel e a possibilidade de por o
-    # Cloudflare Access na frente, que autentica ANTES de a requisicao chegar no
-    # gateway; o destino passa a ser o configurado no tunel, na Cloudflare, e o
-    # token chega ao cloudflared pela variavel de ambiente, fora da linha de
-    # comando.
+    # Without TUNNEL_TOKEN: quick tunnel, random URL on every start, zero
+    # configuration, good for a demo; the destination is the proxy. With the
+    # TUNNEL_TOKEN of a named tunnel: a stable URL and the option of putting
+    # Cloudflare Access in front, which authenticates BEFORE the request reaches the
+    # gateway; the destination becomes the one configured in the tunnel, on
+    # Cloudflare, and the token reaches cloudflared through the environment
+    # variable, off the command line.
     environment:
       - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
     command: >-
@@ -258,38 +257,40 @@ services:
       - litellmrtk-router
 
   litellmrtk-tailnet:
-    # Diferenca que decide a escolha: o tunel da uma URL que QUALQUER UM com o
-    # endereco alcanca; a tailnet so admite dispositivo que voce cadastrou.
-    # Para um painel que le credenciais, a segunda e quase sempre a certa.
+    # The difference that decides the choice: the tunnel gives a URL that ANYONE
+    # with the address can reach; the tailnet only admits devices you registered.
+    # For a dashboard that reads credentials, the second is almost always the right
+    # one.
     image: tailscale/tailscale:latest
     container_name: litellmrtk-tailnet
-    # UNICA excecao a regra "container_name igual ao hostname" desta stack, e de
-    # proposito: o hostname deste container vira o nome do no na tailnet, e
-    # `litellmrtk` e mais curto que `litellmrtk-tailnet`.
+    # The ONLY exception to this stack's "container_name equals hostname" rule, on
+    # purpose: this container's hostname becomes the node name on the tailnet, and
+    # `litellmrtk` is shorter than `litellmrtk-tailnet`.
     hostname: litellmrtk
     profiles: ["tailnet"]
     restart: unless-stopped
     environment:
-      # Gere em https://login.tailscale.com/admin/settings/keys (chave efemera,
-      # para o no sumir sozinho quando o container morrer). Sem `:?` de
-      # proposito: o compose interpola tudo ANTES de filtrar por perfil, entao
-      # exigir aqui cobraria a chave ate de quem nunca vai usar este perfil.
-      # Quem cobra e o proprio container, na partida, e so quando o perfil sobe.
+      # Generate it at https://login.tailscale.com/admin/settings/keys (ephemeral
+      # key, so the node goes away by itself when the container dies). No `:?` on
+      # purpose: compose interpolates everything BEFORE filtering by profile, so
+      # requiring it here would demand the key even from people who never use this
+      # profile. The container itself demands it, at startup, and only when the
+      # profile is up.
       - TS_AUTHKEY=${TS_AUTHKEY:-}
       - TS_STATE_DIR=/var/lib/tailscale
       - TS_USERSPACE=true
-      # Este perfil so poe o no na tailnet: o painel e o proxy NAO ficam
-      # publicados nele. Publicar pede um serve config (TS_SERVE_CONFIG) com o
-      # arquivo montado, que este repositorio nao traz.
+      # This profile only puts the node on the tailnet: the dashboard and the proxy
+      # are NOT published on it. Publishing needs a serve config (TS_SERVE_CONFIG)
+      # with the file mounted, which this repository does not ship.
     volumes:
       - litellmrtk_tailnet:/var/lib/tailscale
     networks:
       - litellmrtksync-net
 
-  # --- Otimizacao de tokens (opcional) --------------------------------------
+  # --- Token optimization (optional) ---------------------------------------
   #
-  # Comprime payloads de contexto e reduz custos de tokens para agentes de IA (Claude
-  # Code, Cursor, Windsurf) intermediando chamadas antes do gateway:
+  # Compresses context payloads and cuts token costs for AI agents (Claude Code,
+  # Cursor, Windsurf) by sitting between their calls and the gateway:
   #   docker compose --profile headroom up -d
   litellmrtk-headroom:
     image: ghcr.io/headroomlabs-ai/headroom:0.46.0
@@ -300,14 +301,14 @@ services:
     ports:
       - "127.0.0.1:8787:8787"
     environment:
-      # A imagem escuta só no loopback; a porta publicada no host é só 127.0.0.1.
+      # The image listens on loopback only; the published host port is 127.0.0.1 only.
       - HEADROOM_HOST=0.0.0.0
       - HEADROOM_PORT=8787
       - HEADROOM_ALLOW_UNAUTHENTICATED_BIND=1
-      # Para onde vai o tráfego: sem isto, direto aos fornecedores.
+      # Where the traffic goes: without this, straight to the providers.
       - OPENAI_TARGET_API_URL=http://litellmrtk-router:4000
       - ANTHROPIC_TARGET_API_URL=http://litellmrtk-router:4000
-      # A imagem envia estatísticas de uso ao fabricante, a menos que isto diga não.
+      # The image sends usage statistics to its maker unless this says no.
       - HEADROOM_BEACON=off
     networks:
       - litellmrtksync-net
@@ -318,49 +319,49 @@ volumes:
   litellmrtk_tailnet:
   litellmrtksync_db:
   litellmrtksync_data:
-  # Contas, chaves e configuracao do 9Router desta stack. Apagar este volume
-  # (`docker compose down -v`) apaga a chave que o `.env` guarda em
-  # NINEROUTER_API_KEY -- o arquivo continua com o valor antigo e a inferencia
-  # passa a responder 401. Veja docs/wiki/Chaining-Gateways.md, secao 5.4.
+  # Accounts, keys and configuration of this stack's 9Router. Deleting this volume
+  # (`docker compose down -v`) deletes the key that `.env` keeps in
+  # NINEROUTER_API_KEY -- the file still holds the old value and inference starts
+  # answering 401. See docs/wiki/Chaining-Gateways.md, section 5.4.
   litellmrtksync_9router:
 
 networks:
   litellmrtksync-net:
     name: litellmrtksync-net
-    # Rede propria da stack. Na rede default, duas stacks no mesmo
-    # daemon resolvem o mesmo nome curto e nao da para saber a qual
-    # gateway o sincronizador se conectou.
+    # The stack's own network. On the default network, two stacks on the same daemon
+    # resolve the same short name and there is no telling which gateway the
+    # synchronizer connected to.
 
-  # POR QUE SAO DUAS REDES
+  # WHY THERE ARE TWO NETWORKS
   #
-  # A de cima e de GESTAO e e a rede de casa: Postgres, 9Router desta stack,
-  # proxy e sincronizador. Ela continua isolada das outras stacks -- e isso que
-  # garante que o painel do LiteLlmRTKSync nunca leia, sem querer, o gateway de
-  # um irmao; antes, com todos na rede default, o mesmo nome curto resolvia
-  # para stacks diferentes e ninguem sabia a qual gateway o painel estava
-  # conectado. Nao desfaca.
+  # The one above is for MANAGEMENT and is the home network: Postgres, this stack's
+  # 9Router, proxy and synchronizer. It stays isolated from the other stacks --
+  # that is what guarantees the LiteLlmRTKSync dashboard never reads a sibling's
+  # gateway by accident; before, with everyone on the default network, the same
+  # short name resolved to different stacks and nobody knew which gateway the
+  # dashboard was connected to. Do not undo it.
   #
-  # E e por ELA que o encadeamento principal passa hoje: o proxy alcanca
-  # http://litellmrtk-9router:20128/v1 sem sair de casa. Foi a mudanca que
-  # tornou esta stack autossuficiente -- antes o caminho dependia da rede
-  # abaixo e de um container de outra stack estar no ar.
+  # And IT is what the main chaining goes through today: the proxy reaches
+  # http://litellmrtk-9router:20128/v1 without leaving home. That change is what
+  # made this stack self-sufficient -- before, the path depended on the network
+  # below and on a container of another stack being up.
   #
-  # A de baixo e de INFERENCIA e e compartilhada de proposito. Ela responde ao
-  # sintoma "nao consigo conectar o LiteLLM com um gateway de OUTRA stack":
-  # sem ela, `getent hosts omnirtk-router` de dentro deste container nao
-  # resolve nada, porque cada stack vive so na sua rede. Com ela, um deployment
-  # pode apontar para http://omnirtk-router:20128/v1 ou http://9rtk-router:20128/v1.
-  # Atencao: 127.0.0.1:8082 NAO serve de api_base -- dentro deste container o
-  # loopback e o proprio LiteLLM. Tem de ser o nome do servico.
+  # The one below is for INFERENCE and is shared on purpose. It answers the symptom
+  # "I cannot connect LiteLLM to a gateway of ANOTHER stack": without it,
+  # `getent hosts omnirtk-router` inside this container resolves nothing, because
+  # each stack lives only on its own network. With it, a deployment can point at
+  # http://omnirtk-router:20128/v1 or http://9rtk-router:20128/v1.
+  # Note: 127.0.0.1:8082 does NOT work as api_base -- inside this container the
+  # loopback is LiteLLM itself. It has to be the service name.
   #
-  # So os gateways e este proxy entram nela; os sincronizadores NAO -- eles nao
-  # tem o que fazer no caminho de inferencia, e mante-los de fora preserva o
-  # isolamento de gestao. O `litellmrtk-9router` tambem fica de fora: ele e de
-  # casa, e por a-lo numa rede compartilhada so o exporia as outras stacks sem
-  # dar nada em troca.
+  # Only the gateways and this proxy join it; the synchronizers do NOT -- they have
+  # nothing to do on the inference path, and keeping them out preserves the
+  # management isolation. `litellmrtk-9router` also stays out: it is one of ours,
+  # and putting it on a shared network would only expose it to the other stacks
+  # with nothing in return.
   #
-  # `external: true` porque a rede e compartilhada pelas tres stacks: ela nao
-  # pertence a nenhuma, nasce e morre fora do ciclo de vida de qualquer uma:
+  # `external: true` because the network is shared by the three stacks: it belongs
+  # to none, and is created and removed outside the life cycle of any of them:
   #     docker network create rtk-inference-net
   rtk-inference-net:
     name: rtk-inference-net
