@@ -82,7 +82,12 @@ class _ProviderConnection(http.client.HTTPConnection):
     def connect(self):
         sock = _connect(self.host, self.port, self.timeout, self.private)
         try:
-            self.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=self.host) if self.tls else sock
+            if self.tls:
+                context = ssl.create_default_context()
+                context.minimum_version = ssl.TLSVersion.TLSv1_2
+                self.sock = context.wrap_socket(sock, server_hostname=self.host)
+            else:
+                self.sock = sock
         except Exception:
             sock.close()
             raise

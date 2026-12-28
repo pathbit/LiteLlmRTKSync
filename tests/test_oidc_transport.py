@@ -3,6 +3,7 @@ import http.client
 import io
 import os
 import socket
+import ssl
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -45,6 +46,7 @@ class ProviderNetworkPolicy(unittest.TestCase):
             transport._ProviderConnection(parts, 3, False).connect()
             resolve.assert_called_once_with("idp.test", 443, type=socket.SOCK_STREAM)
             dial.return_value.connect.assert_called_once_with(("8.8.8.8", 443))
+            self.assertEqual(tls.return_value.minimum_version, ssl.TLSVersion.TLSv1_2)
             tls.return_value.wrap_socket.assert_called_once_with(dial.return_value, server_hostname="idp.test")
 
     def test_body_size_and_completeness(self):

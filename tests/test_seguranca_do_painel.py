@@ -23,7 +23,7 @@ import time
 import unittest
 from html.parser import HTMLParser
 from unittest import mock
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from litellm_rtksync import config, logs, prefs, protecao, sessao, sso, web
 
@@ -455,7 +455,7 @@ class _PageScripts(HTMLParser):
         if tag == "script":
             self.current = attributes
             self.body = []
-        elif tag == "link" and "cdn.jsdelivr.net" in (attributes.get("href") or "").lower():
+        elif tag == "link" and urlsplit(attributes.get("href") or "").hostname == "cdn.jsdelivr.net":
             self.cdn_links.append(attributes)
 
     def handle_data(self, data):
@@ -469,6 +469,14 @@ class _PageScripts(HTMLParser):
 
 
 class TestPageScripts(unittest.TestCase):
+    def test_cdn_links_use_the_exact_host(self):
+        page = _PageScripts(
+            '<link href="https://CDN.JSDELIVR.NET/asset.css">'
+            '<link href="https://cdn.jsdelivr.net.example.org/extra.css">'
+            '<link href="/other?file=cdn.jsdelivr.net">'
+        )
+        self.assertEqual(page.cdn_links, [{"href": "https://CDN.JSDELIVR.NET/asset.css"}])
+
     def test_mixed_case_tags_and_attributes_keep_the_exact_inline_text(self):
         page = _PageScripts(
             '<ScRiPt>if (a < b && c > d) f("&amp;");</SCRIPT>'
