@@ -1407,17 +1407,21 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if referer:
             try:
                 parsed = urlparse(referer)
-                # Só um caminho deste painel serve de destino. "//host/x" e
-                # "/\host/x" o navegador lê como outro site, e um caminho sem
-                # barra na frente nem é um caminho daqui.
-                if parsed.path.startswith("/") and parsed.path[1:2] not in ("/", "\\"):
-                    destino = parsed.path
-                    if parsed.query:
-                        q = parse_qs(parsed.query)
-                        q.pop("lang", None)
-                        if q:
-                            destino += "?" + urlencode(q, doseq=True)
-            except Exception:
+                # Rebuild only a dashboard query. A Referer must never supply
+                # the redirect path or carry a callback code to another route.
+                host = self.headers.get("Host", "").lower()
+                if (parsed.path in ("/", "/index.html") and parsed.scheme in ("", "http", "https")
+                        and (not parsed.netloc or parsed.netloc.lower() == host)):
+                    query = parse_qs(parsed.query, max_num_fields=128)
+                    # Only the four grid page numbers persist across language changes.
+                    pages = {}
+                    for key in ("pag_conexoes", "pag_chaves", "pag_modelos", "pag_combos"):
+                        raw = query.get(key, [""])[0]
+                        if re.fullmatch(r"[0-9]{1,9}", raw) and int(raw) > 0:
+                            pages[key] = int(raw)
+                    if pages:
+                        destino = "/?" + urlencode(pages)
+            except ValueError:
                 destino = "/"
 
         self.send_response(HTTPStatus.SEE_OTHER)
