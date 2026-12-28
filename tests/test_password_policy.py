@@ -145,22 +145,22 @@ class TestNoFactoryPassword(unittest.TestCase):
 class TestEnvManagedAuthNeedsAPassword(unittest.TestCase):
     def setUp(self):
         self.original = {
-            chave: os.environ.get(chave)
-            for chave in ("DASHBOARD_USER", "DASHBOARD_PASSWORD")
+            key: os.environ.get(key)
+            for key in ("DASHBOARD_USER", "DASHBOARD_PASSWORD")
         }
-        self.addCleanup(self.restaurar)
-        for chave in self.original:
-            os.environ.pop(chave, None)
+        self.addCleanup(self.restore)
+        for key in self.original:
+            os.environ.pop(key, None)
 
     def settings(self):
         return Settings.from_env()
 
-    def restaurar(self):
-        for chave, valor in self.original.items():
-            if valor is None:
-                os.environ.pop(chave, None)
+    def restore(self):
+        for key, value in self.original.items():
+            if value is None:
+                os.environ.pop(key, None)
             else:
-                os.environ[chave] = valor
+                os.environ[key] = value
 
     def test_only_the_user_set_is_not_env_managed(self):
         os.environ["DASHBOARD_USER"] = "admin"

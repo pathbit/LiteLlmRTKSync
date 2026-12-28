@@ -12,7 +12,7 @@ sendo carregados dinamicamente na inicialização e sob demanda via
 Chave ausente numa tradução cai para o padrão, nunca para a chave crua.
 
 O catálogo é o mesmo texto nos três irmãos. O nome do produto e o do gateway
-nunca são escritos aqui: entram por interpolação a partir de `identidade.py`,
+nunca são escritos aqui: entram por interpolação a partir de `identity.py`,
 que é o único arquivo onde eles moram.
 """
 
@@ -20,7 +20,7 @@ import json
 import pathlib
 from typing import Dict
 
-from .identidade import ROTULOS_DO_PRODUTO, NOME_DO_GATEWAY
+from .identity import PRODUCT_LABELS, GATEWAY_NAME
 
 DEFAULT_LANGUAGE = "pt"
 
@@ -34,40 +34,40 @@ LANGUAGES: Dict[str, tuple] = {
 LOCALES_DIR = pathlib.Path(__file__).resolve().parent / "locales"
 
 
-def carrega_catalogo(idioma: str) -> Dict[str, str]:
-    """Carrega o catálogo do arquivo JSON, interpolando o gateway de identidade.py."""
-    caminho = LOCALES_DIR / f"{idioma}.json"
-    if caminho.is_file():
+def load_catalog(language: str) -> Dict[str, str]:
+    """Carrega o catálogo do arquivo JSON, interpolando o gateway de identity.py."""
+    path = LOCALES_DIR / f"{language}.json"
+    if path.is_file():
         try:
-            with open(caminho, "r", encoding="utf-8") as f:
-                bruto = json.load(f)
+            with open(path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
                 return {
-                    k: str(v).replace("{NOME_DO_GATEWAY}", NOME_DO_GATEWAY)
-                    for k, v in bruto.items()
+                    k: str(v).replace("{GATEWAY_NAME}", GATEWAY_NAME)
+                    for k, v in raw.items()
                 }
         except Exception:
             pass
     return {}
 
 
-def carrega_todas_traducoes() -> Dict[str, Dict[str, str]]:
+def load_all_translations() -> Dict[str, Dict[str, str]]:
     """Carrega todos os idiomas suportados do disco."""
-    traducoes: Dict[str, Dict[str, str]] = {}
+    translations: Dict[str, Dict[str, str]] = {}
     for code in LANGUAGES:
-        traducoes[code] = carrega_catalogo(code)
-    return traducoes
+        translations[code] = load_catalog(code)
+    return translations
 
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = carrega_todas_traducoes()
+TRANSLATIONS: Dict[str, Dict[str, str]] = load_all_translations()
 
 
-def recarrega_traducoes() -> None:
+def reload_translations() -> None:
     """Recarrega os catálogos JSON do disco em tempo de execução."""
     global TRANSLATIONS
-    novas = carrega_todas_traducoes()
-    for lang, catalogo in novas.items():
-        if catalogo:
-            TRANSLATIONS[lang] = catalogo
+    fresh = load_all_translations()
+    for lang, catalog in fresh.items():
+        if catalog:
+            TRANSLATIONS[lang] = catalog
 
 
 def normalize_language(code: str) -> str:
@@ -82,17 +82,17 @@ def translate(key: str, lang: str = DEFAULT_LANGUAGE, **params) -> str:
     """Traduz uma chave, com fallback para o idioma padrão e interpolação opcional."""
     lang = normalize_language(lang)
     # O rótulo do produto vem primeiro: são as poucas chaves que dependem do que
-    # ESTE gateway faz, e elas moram em identidade.py justamente para que o
+    # ESTE gateway faz, e elas moram em identity.py justamente para que o
     # catálogo possa ser o mesmo texto nos três irmãos.
-    text = ROTULOS_DO_PRODUTO.get(lang, {}).get(key)
+    text = PRODUCT_LABELS.get(lang, {}).get(key)
     if text is None:
         text = TRANSLATIONS.get(lang, {}).get(key)
     if text is None:
-        text = ROTULOS_DO_PRODUTO.get(DEFAULT_LANGUAGE, {}).get(key)
+        text = PRODUCT_LABELS.get(DEFAULT_LANGUAGE, {}).get(key)
     if text is None:
         text = TRANSLATIONS.get(DEFAULT_LANGUAGE, {}).get(key)
     if text is None:
-        text = ROTULOS_DO_PRODUTO.get("en", {}).get(key)
+        text = PRODUCT_LABELS.get("en", {}).get(key)
     if text is None:
         text = TRANSLATIONS.get("en", {}).get(key, key)
     if params:

@@ -16,7 +16,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .identidade import NOME_DO_PRODUTO
+from .identity import PRODUCT_NAME
 from .logs import get_logger
 from .messages import Joined, Message
 
@@ -86,7 +86,7 @@ class CronScheduler:
         self,
         sync_callback: Callable[[], Dict[str, Any]],
         interval_seconds: int = 300,
-        name: str = f"{NOME_DO_PRODUTO}-Cron",
+        name: str = f"{PRODUCT_NAME}-Cron",
     ):
         self.sync_callback = sync_callback
         self.interval_seconds = max(10, interval_seconds)
@@ -159,9 +159,9 @@ class CronScheduler:
             # Falha do callback é resultado de ciclo, não queda do agendador: o
             # laço precisa sobreviver a um proxy fora do ar. O tipo vai junto
             # porque a mensagem de um erro inesperado costuma não dizer nada.
-            falha = f"{type(e).__name__}: {' '.join(str(e).split())}"
-            get_logger().error(f"[CRON] Ciclo falhou com erro inesperado ({falha})")
-            res = {"success": False, "errors": [falha]}
+            crash = f"{type(e).__name__}: {' '.join(str(e).split())}"
+            get_logger().error(f"[CRON] Ciclo falhou com erro inesperado ({crash})")
+            res = {"success": False, "errors": [crash]}
 
         duration_ms = int((time.time() - start_ts) * 1000)
         inspected, findings, failure = summarize_cycle(res)

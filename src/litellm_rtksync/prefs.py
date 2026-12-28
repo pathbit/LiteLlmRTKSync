@@ -24,7 +24,7 @@ def resolve_prefs_path(base_dir: str) -> str:
     return os.path.join(base_dir or ".", PREFS_FILE_NAME)
 
 
-def _so_o_dono_le(path: str) -> None:
+def _restrict_to_owner(path: str) -> None:
     """O banco guarda o hash da senha do painel: nasce, e fica, legível só pelo dono.
 
     Sem isto o arquivo nascia com o modo que o processo tivesse (0644 no
@@ -36,8 +36,8 @@ def _so_o_dono_le(path: str) -> None:
         os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))
         # `lstat`: através de um link simbólico o `chmod` mudaria o arquivo para
         # onde ele aponta, que não é nosso.
-        modo = os.lstat(path).st_mode
-        if stat.S_ISREG(modo) and modo & 0o077:
+        mode = os.lstat(path).st_mode
+        if stat.S_ISREG(mode) and mode & 0o077:
             os.chmod(path, 0o600)
     except OSError:
         # Sem permissão para criar ou ajustar, quem responde é o connect logo
@@ -46,7 +46,7 @@ def _so_o_dono_le(path: str) -> None:
 
 
 def _connect(path: str) -> sqlite3.Connection:
-    _so_o_dono_le(path)
+    _restrict_to_owner(path)
     conn = sqlite3.connect(path, timeout=10.0)
     conn.execute(
         "CREATE TABLE IF NOT EXISTS ui_preferences ("

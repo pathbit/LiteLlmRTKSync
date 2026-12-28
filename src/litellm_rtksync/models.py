@@ -128,7 +128,7 @@ def to_epoch_ms(value: Any) -> Optional[int]:
     return int(moment.timestamp() * 1000) if moment is not None else None
 
 
-def _prazo_ilegivel(value: Any) -> bool:
+def _unreadable_expiry(value: Any) -> bool:
     """Se há um prazo gravado que não dá para ler -- diferente de não haver prazo."""
     return value not in (None, "") and to_epoch_ms(value) is None
 
@@ -337,7 +337,7 @@ class ConnectionRecord:
 
     @property
     def expiry_unreadable(self) -> bool:
-        return _prazo_ilegivel(self.data.get("expiresAt"))
+        return _unreadable_expiry(self.data.get("expiresAt"))
 
     @property
     def is_expired(self) -> bool:
@@ -561,9 +561,9 @@ class VirtualKeyRecord:
         caracteres identificam a linha para quem a emitiu e não reconstroem o
         segredo. O começo, que é o que serve para autenticar, nunca aparece.
         """
-        for campo in ("key_alias", "key_name"):
-            if self.data.get(campo):
-                return str(self.data[campo])
+        for field_name in ("key_alias", "key_name"):
+            if self.data.get(field_name):
+                return str(self.data[field_name])
         token = str(self.data.get("token") or "")
         return f"…{token[-6:]}" if token else "—"
 
@@ -656,12 +656,12 @@ class VirtualKeyRecord:
         Zero não é "sem limite": o gateway recusa toda requisição de uma chave
         assim, e por isso ela conta como bloqueada. Campo ausente não conta.
         """
-        for campo in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
-            valor = self.data.get(campo)
-            if valor is None or isinstance(valor, bool):
+        for field_name in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
+            value = self.data.get(field_name)
+            if value is None or isinstance(value, bool):
                 continue
             try:
-                if float(valor) == 0:
+                if float(value) == 0:
                     return True
             except (TypeError, ValueError, OverflowError):
                 continue
@@ -686,7 +686,7 @@ class VirtualKeyRecord:
 
     @property
     def expiry_unreadable(self) -> bool:
-        return _prazo_ilegivel(self.data.get("expiresAt") or self.data.get("expires"))
+        return _unreadable_expiry(self.data.get("expiresAt") or self.data.get("expires"))
 
     @property
     def remaining_seconds(self) -> Optional[int]:

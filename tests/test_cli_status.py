@@ -83,7 +83,7 @@ class StatusCommandTests(unittest.TestCase):
                 code, output, error = self.run_status(health_status=health_status)
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
-                self.assertIn("[ERRO] LiteLLM: erro inesperado (ValueError)", error)
+                self.assertIn("[ERROR] LiteLLM: erro inesperado (ValueError)", error)
                 self.assertNotIn("Traceback", error)
                 self.assertNotIn("synthetic-key", error)
 
@@ -93,7 +93,7 @@ class StatusCommandTests(unittest.TestCase):
                 code, output, error = self.run_status(total_pages="muitas", health_status=health_status)
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
-                self.assertIn("[ERRO] LiteLLM: /key/list: o proxy devolveu um total_pages que não é um número", error)
+                self.assertIn("[ERROR] LiteLLM: /key/list: o proxy devolveu um total_pages que não é um número", error)
                 self.assertNotIn("erro inesperado", error)
                 self.assertNotIn("muitas", error)
 
@@ -106,13 +106,13 @@ class StatusCommandTests(unittest.TestCase):
     def test_an_inconsistent_limit_keeps_its_own_exit_code(self):
         code, output, error = self.run_status(rpm_limit=100)
         self.assertEqual(code, 1)
-        self.assertIn("[INCOERENTE]", output)
+        self.assertIn("[INCOHERENT]", output)
         self.assertEqual(error, "")
 
     def test_a_zero_limit_is_reported_as_a_key_that_passes_nothing(self):
         code, output, error = self.run_status(rpm_limit=0)
         self.assertEqual(code, 1)
-        self.assertIn("[INCOERENTE] rpm_limit: a chave 'example' declara 0", output)
+        self.assertIn("[INCOHERENT] rpm_limit: a chave 'example' declara 0", output)
         self.assertIn("o gateway recusa toda requisição desta chave", output)
         self.assertEqual(error, "")
 

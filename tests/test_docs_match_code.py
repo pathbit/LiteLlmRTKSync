@@ -1,0 +1,42 @@
+"""A documentação não pode afirmar o que o código não faz.
+
+Documentação envelhece em silêncio. Uma variável renomeada, uma flag que saiu
+do CLI, uma rota que mudou de nome — nada disso quebra um teste, nem aparece
+num diff de revisão. Quem descobre é o leitor, quando o comando não funciona, e
+ele não tem como saber que o errado é o texto.
+
+Este teste roda o verificador de `tools/validate_docs.py` sobre o repositório
+inteiro e falha quando uma página cita uma variável de ambiente que ninguém lê,
+uma flag que o CLI não tem, ou uma rota que o servidor não serve.
+
+Casos reais que motivaram isto, todos encontrados assim:
+
+- a página de saída de rede do 9RTKSync descrevia o gateway do irmão, com
+  campos que não existem aqui;
+- a wiki do OmniRTKSync anunciava uma resposta de `/healthz` que o servidor
+  nunca devolveu;
+- o README do LiteLlmRTKSync citava uma rota `POST /api/sync` inexistente.
+"""
+
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+
+from validate_docs import verify  # noqa: E402
+
+
+class TestDocsMatchTheCode(unittest.TestCase):
+    def test_no_page_claims_something_the_code_does_not_do(self):
+        mismatches = verify(ROOT, os.path.basename(ROOT))
+        self.assertEqual(
+            mismatches,
+            [],
+            "a documentação diverge do código:\n  " + "\n  ".join(mismatches),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

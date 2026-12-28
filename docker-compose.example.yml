@@ -214,7 +214,7 @@ services:
   # --- Acesso remoto (opcional, nao sobe por padrao) -----------------------
   #
   # Os dois servicos abaixo so existem quando voce pede o perfil:
-  #   docker compose -f docker-compose.example.yml --profile tunel   up -d
+  #   docker compose -f docker-compose.example.yml --profile tunnel   up -d
   #   docker compose -f docker-compose.example.yml --profile tailnet up -d
   # O primeiro da uma URL publica via Cloudflare; o segundo poe um no na sua
   # tailnet, sem publicar nada nele. Nenhum dos dois perfis foi executado na
@@ -228,14 +228,17 @@ services:
   # quem entra por ela recebe uma chave que administra o proxy inteiro. Por
   # isso a MASTER_KEY e a LITELLM_UI_PASSWORD tem de ser longas e aleatorias
   # ANTES de o tunel subir.
-  litellmrtk-tunel:
+  # Upgrading: run `up -d --remove-orphans` once, or a tunnel started under the
+  # former service name keeps the gateway public.
+  litellmrtk-tunnel:
     # O LiteLLM 1.115.0 nao tem recurso de tunel proprio, e a imagem dele nao
     # traz o cloudflared. Aqui o tunel e uma peca declarada, que sobe e desce
     # com o resto e deixa rastro no compose.
     image: cloudflare/cloudflared:latest
-    container_name: litellmrtk-tunel
-    hostname: litellmrtk-tunel
-    profiles: ["tunel"]
+    container_name: litellmrtk-tunnel
+    hostname: litellmrtk-tunnel
+    # legacy-name: `--profile tunel` still starts it
+    profiles: ["tunnel", "tunel"]
     restart: unless-stopped
     # Sem TUNNEL_TOKEN: quick tunnel, URL aleatoria a cada subida, zero
     # configuracao, boa para uma demonstracao; o destino e o proxy. Com

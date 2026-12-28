@@ -31,10 +31,10 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 
-from .identidade import NOME_DO_PRODUTO
+from .identity import PRODUCT_NAME
 
 DEFAULT_TIMEOUT_SECONDS = 8.0
-USER_AGENT = f"{NOME_DO_PRODUTO}-CredentialCheck/1.0"
+USER_AGENT = f"{PRODUCT_NAME}-CredentialCheck/1.0"
 
 # States a probe can conclude. "not_checked" is the absence of a probe.
 STATE_VALID = "valid"
@@ -326,12 +326,12 @@ def looks_encrypted(value: Any) -> bool:
     return isinstance(value, str) and value.startswith(ENCRYPTED_PREFIX)
 
 
-def _unreadable(campo: str) -> "CheckResult":
+def _unreadable(field_name: str) -> "CheckResult":
     """Resultado honesto para o que nao conseguimos sequer ler."""
     return CheckResult(
         state=STATE_UNSUPPORTED,
         detail=(
-            f"{campo} is encrypted at rest by the gateway; "
+            f"{field_name} is encrypted at rest by the gateway; "
             "not verifiable from here"
         ),
         checked_at=_now_iso(),

@@ -30,16 +30,16 @@ class SavedTogether(unittest.TestCase):
         self.path = os.path.join(folder.name, prefs.PREFS_FILE_NAME)
 
     def test_sso_settings_are_all_written_or_none(self):
-        self.assertTrue(sso.gravar(self.path, {sso.CHAVE_PROVEDOR: "", "sso.issuer": "https://old.example"}))
+        self.assertTrue(sso.save(self.path, {sso.KEY_PROVIDER: "", "sso.issuer": "https://old.example"}))
         refuse(self.path, "sso.client_id")
 
-        self.assertFalse(sso.gravar(self.path, {
-            sso.CHAVE_PROVEDOR: "oidc",
+        self.assertFalse(sso.save(self.path, {
+            sso.KEY_PROVIDER: "oidc",
             "sso.issuer": "https://new.example",
             "sso.client_id": "panel",
         }))
 
-        self.assertEqual(prefs.get_preference(self.path, sso.CHAVE_PROVEDOR), "")
+        self.assertEqual(prefs.get_preference(self.path, sso.KEY_PROVIDER), "")
         self.assertEqual(prefs.get_preference(self.path, "sso.issuer"), "https://old.example")
 
     def test_user_and_password_hash_change_together(self):

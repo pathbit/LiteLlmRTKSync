@@ -15,49 +15,49 @@ import pathlib
 import re
 import unittest
 
-RAIZ = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 # O pacote é o único diretório sob src/ que declara identidade: descobri-lo
 # em vez de escrever o nome mantém este teste igual nos três repositórios.
-PACOTE = next(
-    p for p in sorted((RAIZ / "src").iterdir()) if (p / "identidade.py").is_file()
+PACKAGE_DIR = next(
+    p for p in sorted((ROOT / "src").iterdir()) if (p / "identity.py").is_file()
 )
-RENDER = PACOTE / "render.py"
+RENDER = PACKAGE_DIR / "render.py"
 
 
-class TodaPaginaTemIcone(unittest.TestCase):
+class EveryPageHasAnIcon(unittest.TestCase):
     def setUp(self):
-        self.fonte = RENDER.read_text(encoding="utf-8")
+        self.source = RENDER.read_text(encoding="utf-8")
 
-    def test_o_icone_e_uma_constante_unica(self):
+    def test_the_icon_is_a_single_constant(self):
         """Duplicar o SVG em cada página é como as duas cópias divergem.
 
         A moldura (viewBox, rect, transform) é comum aos três painéis e mora
-        aqui; o desenho e a cor vêm de identidade.py. Por isso a constante é
+        aqui; o desenho e a cor vêm de identity.py. Por isso a constante é
         montada por concatenação, e não escrita de uma vez.
         """
         # re.M porque assertRegex usa re.search sem flags, e `^` sozinho só
         # casaria no primeiro caractere do arquivo.
         self.assertIsNotNone(
-            re.search(r'^FAVICON = \(\n\s+"data:image/svg\+xml,', self.fonte, re.M),
+            re.search(r'^FAVICON = \(\n\s+"data:image/svg\+xml,', self.source, re.M),
             "o ícone tem de ser uma constante no topo do módulo",
         )
 
-    def test_todo_documento_servido_declara_o_icone(self):
+    def test_every_served_document_declares_the_icon(self):
         """Conta os <head> e exige um <link rel=icon> para cada um."""
-        heads = self.fonte.count("<head>")
-        icones = len(re.findall(r'<link rel="icon" href="\{FAVICON\}">', self.fonte))
+        heads = self.source.count("<head>")
+        icons = len(re.findall(r'<link rel="icon" href="\{FAVICON\}">', self.source))
         self.assertEqual(
-            icones,
+            icons,
             heads,
-            f"{heads} documentos servidos e {icones} declarações de ícone: "
+            f"{heads} documentos servidos e {icons} declarações de ícone: "
             "a aba de algum deles fica com o ícone genérico",
         )
 
-    def test_o_icone_nao_depende_de_requisicao(self):
+    def test_the_icon_needs_no_request(self):
         """Um href para arquivo seria buscado, e /favicon.ico responde 401."""
-        modulo = importlib.import_module(f"{PACOTE.name}.render")
+        module = importlib.import_module(f"{PACKAGE_DIR.name}.render")
         self.assertTrue(
-            modulo.FAVICON.startswith("data:"),
+            module.FAVICON.startswith("data:"),
             "o ícone precisa ser data URI: qualquer URL seria buscada e levaria 401",
         )
 

@@ -20,7 +20,7 @@ import math
 # --- medido: perfil de UMA sessao ativa de agente ---
 PROFILE_SOURCE = "measure_agent_usage.py, instantaneo de 2026-09-13T02:11:02Z, uma maquina"
 PROFILES = {
-    "mediana": {"rate_per_hour": 213, "billable_input": 3745, "output": 732},
+    "median": {"rate_per_hour": 213, "billable_input": 3745, "output": 732},
     "p90": {"rate_per_hour": 342, "billable_input": 7668, "output": 1351},
 }
 
@@ -78,6 +78,6 @@ for label, profile in PROFILES.items():
 
 print("\n\n### folga da rajada contra o tier Start (1000 rpm)")
 for size in TEAM_SIZES:
-    _, rpm, _, _ = burst_demand(size, 0.6, PROFILES["mediana"])
+    _, rpm, _, _ = burst_demand(size, 0.6, PROFILES["median"])
     print(f"{size:>2} devs, c=0.6 -> pico exigido {rpm:6.0f} rpm; "
           f"Start cobre {math.floor(1000 / rpm)}x a demanda")

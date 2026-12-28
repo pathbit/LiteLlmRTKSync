@@ -15,7 +15,7 @@ name: litellmrtksync-egress
 # de terceiro nem de sorte de rede.
 #
 #   docker compose -f docker-compose.egress-test.yml up -d
-#   tools/testa_saida_de_rede.sh
+#   tools/check_egress.sh
 #   docker compose -f docker-compose.egress-test.yml down -v
 #
 # NO LITELLM nao ha vinculo por conta: o proxy vai no ambiente do container do

@@ -236,11 +236,11 @@ def verify_credentials(
         # As duas metades são sempre calculadas. Com um `and` direto, o usuário
         # errado pulava a derivação da senha e a resposta voltava dezenas de
         # vezes mais rápido: o tempo dizia se o nome de usuário existe.
-        usuario_confere = constant_time_equals(user, stored_user)
-        senha_confere = password_matches(stored_password, password)
-        return usuario_confere and senha_confere
+        user_ok = constant_time_equals(user, stored_user)
+        password_ok = password_matches(stored_password, password)
+        return user_ok and password_ok
 
     # 2. Primeiro acesso: valem as credenciais de fábrica.
-    usuario_confere = constant_time_equals(user, factory_user)
-    senha_confere = constant_time_equals(password, factory_password)
-    return usuario_confere and senha_confere
+    user_ok = constant_time_equals(user, factory_user)
+    password_ok = constant_time_equals(password, factory_password)
+    return user_ok and password_ok

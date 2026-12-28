@@ -40,7 +40,8 @@ from .credential_check import (
     STATE_VALID,
     check_api_key,
 )
-from .identidade import NOME_DO_GATEWAY, NOME_DO_PRODUTO
+from .identity import GATEWAY_NAME, PRODUCT_NAME
+from . import legacy
 from .logs import get_logger
 from .messages import Joined, Message
 from .models import RegisteredModelRecord, VirtualKeyRecord, summarize
@@ -50,84 +51,84 @@ from .models import RegisteredModelRecord, VirtualKeyRecord, summarize
 # Cliente da API administrativa
 # ---------------------------------------------------------------------------
 DEFAULT_TIMEOUT_SECONDS = 10.0
-USER_AGENT = f"{NOME_DO_PRODUTO}/1.0"
+USER_AGENT = f"{PRODUCT_NAME}/1.0"
 
 # As duas rotas pelas quais o cliente reconhece a API administrativa. Sem elas
 # não há o que inspecionar; `/model/info` e `/router/settings` continuam
 # tolerantes, porque faltam em instalações legítimas.
-ROTAS_ADMINISTRATIVAS = ("/key/list", "/team/list")
+ADMIN_ROUTES = ("/key/list", "/team/list")
 
 # O servidor respondeu HTTP, mas a rota não existe nele. Medido: 404 no
 # componente `gateway` de uma implantação dividida e no litellm-rs; 501 no
 # litellm-gateway rodando sozinho.
-STATUS_SEM_API_ADMINISTRATIVA = (404, 501)
-STATUS_DE_CREDENCIAL_RECUSADA = (401, 403)
+NO_ADMIN_API_STATUSES = (404, 501)
+REFUSED_CREDENTIAL_STATUSES = (401, 403)
 
 # O que fazer quando o endereço responde e a API administrativa não está lá.
-ORIENTACAO_SEM_API_ADMINISTRATIVA = Message("engine.no_admin_api_hint")
+NO_ADMIN_API_GUIDANCE = Message("engine.no_admin_api_hint")
 
 
 # Até onde a paginação de /key/list caminha: com 100 chaves por página, um
 # milhão de chaves. Passou disso, é o proxy que não sabe onde a lista acaba.
-LIMITE_DE_PAGINAS = 10_000
+PAGE_LIMIT = 10_000
 
 # Teto de uma resposta. Uma página de chaves ou o cadastro de modelos ficam
 # muito abaixo disto; o que passa é outro servidor, ou um proxy com defeito.
-LIMITE_DO_CORPO = 32 * 1024 * 1024
+BODY_LIMIT = 32 * 1024 * 1024
 
 # Quanto um ciclo pode levar somando todas as leituras: o intervalo entre
 # ciclos, e nunca menos que isto (o /health chama cada provedor de verdade).
-PRAZO_MINIMO_DO_CICLO = 300.0
-PRAZO_ESGOTADO = Message("engine.deadline")
+MIN_CYCLE_DEADLINE = 300.0
+DEADLINE_EXCEEDED = Message("engine.deadline")
 
 # Por thread: o painel pergunta de outra thread enquanto o ciclo lê, e não
 # herda o prazo dele.
-_PRAZO = threading.local()
+_DEADLINE = threading.local()
 
 
 @contextmanager
-def prazo_de_leitura(segundos: float):
+def read_deadline(seconds: float):
     """Toda leitura do proxy feita neste bloco, nesta thread, divide um prazo só."""
-    anterior = getattr(_PRAZO, "fim", None)
-    _PRAZO.fim = time.monotonic() + segundos
+    previous = getattr(_DEADLINE, "end", None)
+    _DEADLINE.end = time.monotonic() + seconds
     try:
         yield
     finally:
-        _PRAZO.fim = anterior
+        _DEADLINE.end = previous
 
 
-def resta_do_prazo() -> Optional[float]:
+def time_left() -> Optional[float]:
     """Segundos até o fim do prazo em curso; ``None`` fora de um ciclo."""
-    fim = getattr(_PRAZO, "fim", None)
-    return None if fim is None else fim - time.monotonic()
+    end = getattr(_DEADLINE, "end", None)
+    return None if end is None else end - time.monotonic()
 
 
-def _ler_corpo(caminho: str, resposta: Any, status: int) -> bytes:
+def _read_body(path: str, response: Any, status: int) -> bytes:
     """O corpo, em pedaços: para no teto e no fim do prazo, sem esperar o resto."""
     # `read1` faz uma leitura de rede por vez; o `read(n)` esperaria os n bytes
     # inteiros, e um proxy que manda um byte de cada vez não soltaria a conta.
-    ler = resposta.read1 if isinstance(resposta, http.client.HTTPResponse) else resposta.read
-    partes: List[bytes] = []
+    read = response.read1 if isinstance(response, http.client.HTTPResponse) else response.read
+    parts: List[bytes] = []
     total = 0
     while True:
-        resta = resta_do_prazo()
-        if resta is not None and resta <= 0:
-            raise GatewayError(Joined([caminho, PRAZO_ESGOTADO]))
-        parte = ler(65536)
-        if not parte:
+        remaining = time_left()
+        if remaining is not None and remaining <= 0:
+            raise GatewayError(Joined([path, DEADLINE_EXCEEDED]))
+        part = read(65536)
+        if not part:
             break
-        total += len(parte)
-        if total > LIMITE_DO_CORPO:
+        total += len(part)
+        if total > BODY_LIMIT:
             raise GatewayError(
-                Message("engine.too_large", path=caminho, size=LIMITE_DO_CORPO // (1024 * 1024)), status=status)
-        partes.append(parte)
-    if getattr(resposta, "length", None):
+                Message("engine.too_large", path=path, size=BODY_LIMIT // (1024 * 1024)), status=status)
+        parts.append(part)
+    if getattr(response, "length", None):
         # O `read1` não acusa o corpo que termina antes do anunciado.
-        raise http.client.IncompleteRead(b"".join(partes), resposta.length)
-    return b"".join(partes)
+        raise http.client.IncompleteRead(b"".join(parts), response.length)
+    return b"".join(parts)
 
 
-class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """Não segue redirecionamento: o 3xx volta como erro HTTP.
 
     O `urllib` reenvia os cabeçalhos da requisição ao destino de um 3xx, o
@@ -140,7 +141,7 @@ class _SemRedirecionamento(urllib.request.HTTPRedirectHandler):
 
 
 # O envio padrão do cliente: o mesmo do `urlopen`, menos o redirecionamento.
-_ABRIR_SEM_REDIRECIONAR = urllib.request.build_opener(_SemRedirecionamento).open
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect).open
 
 
 class GatewayError(RuntimeError):
@@ -177,24 +178,24 @@ class GatewayClient:
         # credencial recusada, API ausente, redirecionamento ou resposta fora do
         # formato. O painel pergunta `health()` de outra thread enquanto o ciclo
         # lê, daí a trava.
-        self._rotas_desmentidas: set = set()
-        self._trava = threading.Lock()
+        self._disproven_routes: set = set()
+        self._lock = threading.Lock()
 
     # -- transporte ---------------------------------------------------------
 
     def _get(
         self, path: str, params: Optional[Dict[str, Any]] = None, timeout: Optional[float] = None
     ) -> Any:
-        limite = timeout or self.timeout
-        resta = resta_do_prazo()
-        if resta is not None:
-            if resta <= 0:
-                raise GatewayError(Joined([path, PRAZO_ESGOTADO]))
-            limite = min(limite, resta)
+        probe_timeout = timeout or self.timeout
+        remaining = time_left()
+        if remaining is not None:
+            if remaining <= 0:
+                raise GatewayError(Joined([path, DEADLINE_EXCEEDED]))
+            probe_timeout = min(probe_timeout, remaining)
         url = f"{self.base_url}{path}"
         if params:
             url = f"{url}?{urllib.parse.urlencode(params)}"
-        send = self.opener or _ABRIR_SEM_REDIRECIONAR
+        send = self.opener or _NO_REDIRECT_OPENER
         try:
             # Dentro do `try`: um endereço que o `urllib` não aceita levanta já
             # aqui, e o `health()` responde "não" em vez de levantar junto.
@@ -202,35 +203,35 @@ class GatewayClient:
             request.add_header("User-Agent", USER_AGENT)
             if self.master_key:
                 request.add_header("Authorization", f"Bearer {self.master_key}")
-            with send(request, timeout=limite) as resposta:
-                status = getattr(resposta, "status", 200)
-                corpo = _ler_corpo(path, resposta, status).decode("utf-8", errors="replace")
+            with send(request, timeout=probe_timeout) as response:
+                status = getattr(response, "status", 200)
+                body = _read_body(path, response, status).decode("utf-8", errors="replace")
         except urllib.error.HTTPError as e:
             if 300 <= e.code < 400:
                 # A master key viaja no cabeçalho desta requisição; o destino do
                 # redirecionamento não a recebe.
-                destino = e.headers.get("Location") if e.headers else None
+                target = e.headers.get("Location") if e.headers else None
                 # O `Location` é texto de quem respondeu, e vai para o log: sem
                 # caractere de controle (quebra de linha de cabeçalho dobrado,
                 # sequência de escape de terminal) ele não forja nem pinta linha.
-                destino = ("".join(c if c.isprintable() else "?" for c in str(destino))[:LIMITE_DO_DETALHE]
-                           if destino else Message("engine.redirect_without_target"))
+                target = ("".join(c if c.isprintable() else "?" for c in str(target))[:DETAIL_LIMIT]
+                           if target else Message("engine.redirect_without_target"))
                 raise GatewayError(
-                    Message("engine.redirected", path=path, target=destino, status=e.code),
+                    Message("engine.redirected", path=path, target=target, status=e.code),
                     status=e.code,
                 ) from e
-            if e.code in STATUS_SEM_API_ADMINISTRATIVA and path in ROTAS_ADMINISTRATIVAS:
+            if e.code in NO_ADMIN_API_STATUSES and path in ADMIN_ROUTES:
                 # O servidor respondeu: dizer "inacessível" mandaria o operador
                 # olhar a rede quando o que está errado é o endereço.
                 raise GatewayError(
                     Message("engine.no_admin_api", path=path, status=e.code,
-                            hint=ORIENTACAO_SEM_API_ADMINISTRATIVA),
+                            hint=NO_ADMIN_API_GUIDANCE),
                     status=e.code,
                 ) from e
             # 401 aqui quase sempre significa master key errada, e dizer isso
             # poupa o operador de procurar o erro no lugar errado.
-            detalhe = Message("engine.master_key_refused") if e.code in STATUS_DE_CREDENCIAL_RECUSADA else str(e)
-            raise GatewayError(Joined([path, detalhe]), status=e.code) from e
+            detail = Message("engine.master_key_refused") if e.code in REFUSED_CREDENTIAL_STATUSES else str(e)
+            raise GatewayError(Joined([path, detail]), status=e.code) from e
         except (ValueError, http.client.InvalidURL) as e:
             # O `http.client` recusa um cabeçalho com quebra de linha e escreve o
             # VALOR inteiro na mensagem ("Invalid header value b'Bearer ...'"):
@@ -240,25 +241,25 @@ class GatewayClient:
             # também recusado antes da rede, e não uma resposta que não é HTTP.
             raise GatewayError(Message("engine.request_not_built", path=path, error=type(e).__name__)) from None
         except (urllib.error.URLError, OSError) as e:
-            resta = resta_do_prazo()
-            if resta is not None and resta <= 0:
-                raise GatewayError(Joined([path, PRAZO_ESGOTADO])) from e
+            remaining = time_left()
+            if remaining is not None and remaining <= 0:
+                raise GatewayError(Joined([path, DEADLINE_EXCEEDED])) from e
             raise GatewayError(Message("engine.unreachable", path=path, error=str(e))) from e
         except http.client.HTTPException as e:
             # Algo atendeu na porta e não falou HTTP, ou cortou a resposta no
             # meio. Só o tipo: o texto do erro é o que o outro lado mandou.
             raise GatewayError(Message("engine.not_http", path=path, error=type(e).__name__)) from None
 
-        if not corpo.strip():
+        if not body.strip():
             return {}
         try:
-            return json.loads(corpo)
+            return json.loads(body)
         except ValueError as e:
             # O status viaja junto: quem chamou precisa saber que houve resposta
             # HTTP, e não queda de conexão.
             raise GatewayError(Message("engine.not_json", path=path, error=str(e)), status=status) from e
 
-    def _ler_rota_administrativa(self, path: str, params: Optional[Dict[str, Any]], tem_o_formato) -> Any:
+    def _read_admin_route(self, path: str, params: Optional[Dict[str, Any]], has_expected_shape) -> Any:
         """GET numa rota administrativa, conferindo que quem respondeu é a API.
 
         Um servidor qualquer que devolva 200 com corpo vazio ou JSON genérico
@@ -268,7 +269,7 @@ class GatewayClient:
         painel perguntam.
         """
         try:
-            dados = self._get(path, params)
+            data = self._get(path, params)
         except GatewayError as e:
             # Só o que o liveliness não enxerga: o servidor respondeu HTTP e
             # mesmo assim não serviu a leitura (2xx sem formato, 3xx que não é
@@ -276,24 +277,24 @@ class GatewayClient:
             # erro 5xx ficam de fora — o primeiro o liveliness já acusa, o
             # segundo é do proxy certo, em dificuldade.
             if e.status is not None and (
-                e.status in STATUS_DE_CREDENCIAL_RECUSADA
-                or e.status in STATUS_SEM_API_ADMINISTRATIVA
+                e.status in REFUSED_CREDENTIAL_STATUSES
+                or e.status in NO_ADMIN_API_STATUSES
                 or 200 <= e.status < 400
             ):
-                self._anotar_leitura(path, desmentida=True)
+                self._record_read(path, disproven=True)
             raise
-        if not tem_o_formato(dados):
-            self._anotar_leitura(path, desmentida=True)
+        if not has_expected_shape(data):
+            self._record_read(path, disproven=True)
             raise GatewayError(Message("engine.wrong_shape", path=path), status=200)
-        self._anotar_leitura(path, desmentida=False)
-        return dados
+        self._record_read(path, disproven=False)
+        return data
 
-    def _anotar_leitura(self, path: str, desmentida: bool) -> None:
-        with self._trava:
-            if desmentida:
-                self._rotas_desmentidas.add(path)
+    def _record_read(self, path: str, disproven: bool) -> None:
+        with self._lock:
+            if disproven:
+                self._disproven_routes.add(path)
             else:
-                self._rotas_desmentidas.discard(path)
+                self._disproven_routes.discard(path)
 
     # -- leitura ------------------------------------------------------------
 
@@ -310,8 +311,8 @@ class GatewayClient:
         quando essa leitura dá certo. Antes de qualquer leitura administrativa
         vale só o liveliness.
         """
-        with self._trava:
-            if self._rotas_desmentidas:
+        with self._lock:
+            if self._disproven_routes:
                 return False
         try:
             self._get("/health/liveliness")
@@ -319,76 +320,76 @@ class GatewayClient:
             return False
         # De novo: uma leitura administrativa pode ter sido recusada enquanto o
         # liveliness respondia.
-        with self._trava:
-            return not self._rotas_desmentidas
+        with self._lock:
+            return not self._disproven_routes
 
     def list_keys(self, page_size: int = 100) -> List[Dict[str, Any]]:
         """Chaves virtuais. Pagina até o fim, porque o padrão da API é parcial."""
-        chaves: List[Dict[str, Any]] = []
-        pagina = 1
-        lote_anterior: Optional[List[Any]] = None
+        keys: List[Dict[str, Any]] = []
+        page = 1
+        previous_batch: Optional[List[Any]] = None
         while True:
             # Lista vazia é estado normal (instalação sem chave); a AUSÊNCIA da
             # lista é outro servidor respondendo no lugar do proxy.
-            dados = self._ler_rota_administrativa(
+            data = self._read_admin_route(
                 "/key/list",
-                {"page": pagina, "size": page_size, "return_full_object": "true"},
+                {"page": page, "size": page_size, "return_full_object": "true"},
                 lambda d: isinstance(d, dict) and isinstance(d.get("keys"), list),
             )
-            lote = dados["keys"]
-            if not lote:
+            batch = data["keys"]
+            if not batch:
                 break
-            if lote == lote_anterior:
+            if batch == previous_batch:
                 # O proxy não atendeu o parâmetro `page`. Seguir adiante juntaria
                 # as mesmas chaves, página após página, até o teto.
-                self._anotar_leitura("/key/list", desmentida=True)
-                raise GatewayError(Message("engine.same_page", path="/key/list", page=pagina), status=200)
-            lote_anterior = lote
+                self._record_read("/key/list", disproven=True)
+                raise GatewayError(Message("engine.same_page", path="/key/list", page=page), status=200)
+            previous_batch = batch
             # Com return_full_object a API devolve objetos; sem ele, strings.
-            objetos = [k for k in lote if isinstance(k, dict)]
-            if not objetos:
+            objects = [k for k in batch if isinstance(k, dict)]
+            if not objects:
                 # Página só de identificadores: o proxy TEM chaves e não atendeu
                 # o `return_full_object`. Descartá-las todas era relatar "zero
                 # chaves" com tudo verde. Os identificadores não vão na mensagem.
-                self._anotar_leitura("/key/list", desmentida=True)
+                self._record_read("/key/list", disproven=True)
                 raise GatewayError(
-                    Message("engine.keys_without_fields", path="/key/list", count=len(lote)), status=200)
-            chaves.extend(objetos)
-            total_paginas = dados.get("total_pages") or 1
+                    Message("engine.keys_without_fields", path="/key/list", count=len(batch)), status=200)
+            keys.extend(objects)
+            total_pages = data.get("total_pages") or 1
             try:
-                ultima_pagina = int(total_paginas)
+                last_page = int(total_pages)
             except (TypeError, ValueError, OverflowError):
                 # Texto, lista, infinito ou NaN onde a API põe o número de
                 # páginas. Só o tipo: o valor é o que o outro lado mandou.
-                self._anotar_leitura("/key/list", desmentida=True)
+                self._record_read("/key/list", disproven=True)
                 raise GatewayError(
-                    Message("engine.bad_total_pages", path="/key/list", type=type(total_paginas).__name__),
+                    Message("engine.bad_total_pages", path="/key/list", type=type(total_pages).__name__),
                     status=200,
                 ) from None
-            if pagina >= ultima_pagina:
+            if page >= last_page:
                 break
-            if pagina >= LIMITE_DE_PAGINAS:
+            if page >= PAGE_LIMIT:
                 # Um total de páginas absurdo com páginas sempre cheias não tem
                 # fim, e o ciclo segura a trava do motor enquanto caminha.
-                self._anotar_leitura("/key/list", desmentida=True)
+                self._record_read("/key/list", disproven=True)
                 raise GatewayError(
-                    Message("engine.too_many_pages", path="/key/list", pages=str(total_paginas)[:20],
-                            limit=LIMITE_DE_PAGINAS),
+                    Message("engine.too_many_pages", path="/key/list", pages=str(total_pages)[:20],
+                            limit=PAGE_LIMIT),
                     status=200,
                 )
-            pagina += 1
-        return chaves
+            page += 1
+        return keys
 
     def list_teams(self) -> List[Dict[str, Any]]:
-        dados = self._ler_rota_administrativa(
+        data = self._read_admin_route(
             "/team/list",
             None,
             lambda d: isinstance(d, list)
             or (isinstance(d, dict) and isinstance(d.get("teams"), list)),
         )
-        if isinstance(dados, list):
-            return [t for t in dados if isinstance(t, dict)]
-        return [t for t in dados["teams"] if isinstance(t, dict)]
+        if isinstance(data, list):
+            return [t for t in data if isinstance(t, dict)]
+        return [t for t in data["teams"] if isinstance(t, dict)]
 
     def list_models(self) -> List[Dict[str, Any]]:
         """Modelos cadastrados, com `litellm_params` (onde mora a chave real).
@@ -399,12 +400,12 @@ class GatewayClient:
         então a ausência de modelos vira exatamente o que é: nenhum modelo.
         """
         try:
-            dados = self._get("/model/info")
+            data = self._get("/model/info")
         except GatewayError as e:
             if e.status in (404, 500):
                 return []
             raise
-        return self._lista_do_corpo("/model/info", dados, "data")
+        return self._list_from_body("/model/info", data, "data")
 
     def router_settings(self) -> Dict[str, Any]:
         """Configuração corrente do roteador — é de onde saem os fallbacks.
@@ -418,15 +419,15 @@ class GatewayClient:
         derrubar a página: quem some é o conteúdo do cartão, nunca o cartão.
         """
         try:
-            dados = self._get("/router/settings")
+            data = self._get("/router/settings")
         except GatewayError as e:
             if e.status in (404, 405, 500):
                 return {}
             raise
-        if not isinstance(dados, dict):
+        if not isinstance(data, dict):
             return {}
-        valores = dados.get("current_values")
-        return valores if isinstance(valores, dict) else {}
+        values = data.get("current_values")
+        return values if isinstance(values, dict) else {}
 
     def health_check(self, timeout: Optional[float] = None) -> Dict[str, Any]:
         """Veredito do PRÓPRIO proxy sobre cada modelo cadastrado.
@@ -451,42 +452,42 @@ class GatewayClient:
         cadastro, não para isso.
         """
         try:
-            dados = self._get("/health", timeout=timeout)
+            data = self._get("/health", timeout=timeout)
         except GatewayError as e:
             # Versão sem a rota, ou proxy ocupado: ausência de veredito é um
             # estado legítimo e não pode derrubar o ciclo inteiro.
             if e.status in (404, 405):
                 return {}
             raise
-        return dados if isinstance(dados, dict) else {}
+        return data if isinstance(data, dict) else {}
 
     def list_credentials(self) -> List[Dict[str, Any]]:
         """Credenciais nomeadas e reutilizáveis (a tabela de credenciais)."""
         try:
-            dados = self._get("/credentials")
+            data = self._get("/credentials")
         except GatewayError as e:
             # Versões anteriores à tabela de credenciais não expõem a rota.
             if e.status == 404:
                 return []
             raise
-        return self._lista_do_corpo("/credentials", dados, "credentials")
+        return self._list_from_body("/credentials", data, "credentials")
 
     @staticmethod
-    def _lista_do_corpo(path: str, dados: Any, campo: str) -> List[Dict[str, Any]]:
+    def _list_from_body(path: str, data: Any, field_name: str) -> List[Dict[str, Any]]:
         """A lista `campo` de um corpo que precisa ser um objeto JSON.
 
         Um corpo que chegava como lista, texto ou número levantava
         AttributeError aqui, e a fronteira do ciclo dava o ciclo inteiro por
         perdido. Agora é a leitura desta rota que falha, com o nome dela.
         """
-        if not dados:
+        if not data:
             return []
-        itens = dados.get(campo, []) if isinstance(dados, dict) else None
-        if itens is None and isinstance(dados, dict):
+        items = data.get(field_name, []) if isinstance(data, dict) else None
+        if items is None and isinstance(data, dict):
             return []
-        if not isinstance(itens, list):
-            raise GatewayError(Message("engine.not_a_list", path=path, list=campo), status=200)
-        return [item for item in itens if isinstance(item, dict)]
+        if not isinstance(items, list):
+            raise GatewayError(Message("engine.not_a_list", path=path, list=field_name), status=200)
+        return [item for item in items if isinstance(item, dict)]
 
 
 # ---------------------------------------------------------------------------
@@ -503,85 +504,85 @@ class GatewayClient:
 # ---------------------------------------------------------------------------
 
 # Campos que existem nos três níveis e para os quais "menor é mais restritivo".
-CAMPOS_DE_TETO = ("tpm_limit", "rpm_limit", "max_parallel_requests", "max_budget")
+CAP_FIELDS = ("tpm_limit", "rpm_limit", "max_parallel_requests", "max_budget")
 
-SEVERIDADE_INCOERENTE = "incoerente"
-SEVERIDADE_SEM_TETO = "sem_teto"
-SEVERIDADE_OK = "ok"
+SEVERITY_INCOHERENT = "incoherent"
+SEVERITY_UNCAPPED = "uncapped"
+SEVERITY_OK = "ok"
 
 # Nível que declara o limite, no achado de limite zero.
-NIVEL_CHAVE = "chave"
-NIVEL_TIME = "time"
-NIVEL_PLATAFORMA = "padrão da plataforma"
+LEVEL_KEY = "key"
+LEVEL_TEAM = "team"
+LEVEL_PLATFORM = "padrão da plataforma"
 
 
 @dataclass
-class Achado:
+class Finding:
     """Uma incoerência entre dois níveis, já em linguagem de operador."""
 
     key_alias: str
     team_alias: str
-    campo: str
-    valor_da_chave: Optional[float]
-    valor_do_teto: Optional[float]
-    nivel_do_teto: str
-    severidade: str
-    sujeito: str = NIVEL_CHAVE
+    field_name: str
+    key_value: Optional[float]
+    cap_value: Optional[float]
+    cap_level: str
+    severity: str
+    subject: str = LEVEL_KEY
 
     @property
-    def mensagem(self) -> str:
-        if self.valor_da_chave == 0:
+    def message(self) -> str:
+        if self.key_value == 0:
             # Limite ZERO declarado: não é incoerência entre níveis, é um nível
             # que fecha a passagem sozinho.
-            which = "engine.zero_team" if self.nivel_do_teto == NIVEL_TIME else "engine.zero_key"
-            return Message(which, field=self.campo, alias=self.key_alias)
-        if self.severidade == SEVERIDADE_SEM_TETO:
-            return Message("engine.no_cap", field=self.campo, alias=self.key_alias,
-                           value=_formatar(self.valor_da_chave))
-        if self.nivel_do_teto == NIVEL_PLATAFORMA:
+            which = "engine.zero_team" if self.cap_level == LEVEL_TEAM else "engine.zero_key"
+            return Message(which, field=self.field_name, alias=self.key_alias)
+        if self.severity == SEVERITY_UNCAPPED:
+            return Message("engine.no_cap", field=self.field_name, alias=self.key_alias,
+                           value=_format_limit(self.key_value))
+        if self.cap_level == LEVEL_PLATFORM:
             # PLATFORM_* is this synchronizer's own policy: no gateway applies it.
-            which = "engine.above_platform_team" if self.sujeito == NIVEL_TIME else "engine.above_platform_key"
-            return Message(which, field=self.campo, alias=self.key_alias,
-                           value=_formatar(self.valor_da_chave), cap=_formatar(self.valor_do_teto))
+            which = "engine.above_platform_team" if self.subject == LEVEL_TEAM else "engine.above_platform_key"
+            return Message(which, field=self.field_name, alias=self.key_alias,
+                           value=_format_limit(self.key_value), cap=_format_limit(self.cap_value))
         # The only level left is the team of the key.
-        return Message("engine.above_team", field=self.campo, alias=self.key_alias, team=self.team_alias,
-                       value=_formatar(self.valor_da_chave), cap=_formatar(self.valor_do_teto))
+        return Message("engine.above_team", field=self.field_name, alias=self.key_alias, team=self.team_alias,
+                       value=_format_limit(self.key_value), cap=_format_limit(self.cap_value))
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "keyAlias": self.key_alias,
             "teamAlias": self.team_alias,
-            "field": self.campo,
-            "keyValue": self.valor_da_chave,
-            "capValue": self.valor_do_teto,
-            "capLevel": self.nivel_do_teto,
-            "severity": self.severidade,
-            "message": self.mensagem,
+            "field": self.field_name,
+            "keyValue": self.key_value,
+            "capValue": self.cap_value,
+            "capLevel": self.cap_level,
+            "severity": self.severity,
+            "message": self.message,
         }
 
 
 @dataclass
-class Relatorio:
-    achados: List[Achado] = field(default_factory=list)
-    chaves_avaliadas: int = 0
+class CoherenceReport:
+    finding_count: List[Finding] = field(default_factory=list)
+    keys_checked: int = 0
 
     @property
-    def coerente(self) -> bool:
-        return not any(a.severidade == SEVERIDADE_INCOERENTE for a in self.achados)
+    def coherent(self) -> bool:
+        return not any(a.severity == SEVERITY_INCOHERENT for a in self.finding_count)
 
-    def por_severidade(self, severidade: str) -> List[Achado]:
-        return [a for a in self.achados if a.severidade == severidade]
+    def by_severity(self, severity: str) -> List[Finding]:
+        return [a for a in self.finding_count if a.severity == severity]
 
 
-def _formatar(valor: Optional[float]) -> str:
-    if valor is None:
+def _format_limit(value: Optional[float]) -> str:
+    if value is None:
         return "sem limite"
-    if float(valor).is_integer():
-        return str(int(valor))
-    return f"{valor:g}"
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:g}"
 
 
-def _numero(valor: Any) -> Optional[float]:
+def _as_number(value: Any) -> Optional[float]:
     """Converte para número, tratando ausência e texto vazio como "sem limite".
 
     Zero NÃO é ausência: é limite zero declarado. Medido contra o gateway
@@ -589,38 +590,38 @@ def _numero(valor: Any) -> Optional[float]:
     exceeded") e uma com `rpm_limit: 0` recebe HTTP 429 em toda requisição.
     Devolver `None` aqui fazia a chave que não passa nada aparecer sem achado.
     """
-    if valor is None or valor == "" or isinstance(valor, bool):
+    if value is None or value == "" or isinstance(value, bool):
         return None
     try:
-        numero = float(valor)
+        number = float(value)
     except (TypeError, ValueError, OverflowError):
         # OverflowError: um inteiro que não cabe num float.
         return None
     # NaN não é limite: `nan < 0` é falso, e o achado saía como "declara nan".
-    return None if numero != numero or numero < 0 else numero
+    return None if number != number or number < 0 else number
 
 
-def _identificar(registro: Dict[str, Any], *chaves: str) -> str:
+def _display_name(record: Dict[str, Any], *keys: str) -> str:
     """Nome legível de um registro, sem jamais devolver a credencial inteira."""
-    for chave in chaves:
-        valor = registro.get(chave)
-        if not valor:
+    for key in keys:
+        value = record.get(key)
+        if not value:
             continue
-        if chave == "token":
+        if key == "token":
             # Sem apelido, o unico identificador e o proprio token. Ele serve
             # para o operador reconhecer a linha, nao para ser copiado: vai
             # mascarado, como no painel.
-            texto = str(valor)
-            return f"…{texto[-6:]}" if len(texto) > 6 else Message("engine.unnamed")
-        return str(valor)
+            text = str(value)
+            return f"…{text[-6:]}" if len(text) > 6 else Message("engine.unnamed")
+        return str(value)
     return Message("engine.unnamed")
 
 
-def avaliar(
-    chaves: List[Dict[str, Any]],
-    times: List[Dict[str, Any]],
-    padrao_da_plataforma: Optional[Dict[str, Any]] = None,
-) -> Relatorio:
+def evaluate(
+    keys: List[Dict[str, Any]],
+    teams: List[Dict[str, Any]],
+    platform_default: Optional[Dict[str, Any]] = None,
+) -> CoherenceReport:
     """Compara cada chave com o time dela e com o padrão da plataforma.
 
     A regra é uma só, aplicada campo a campo: **o valor de um nível nunca pode
@@ -630,72 +631,72 @@ def avaliar(
     """
     # O teto da plataforma é configuração DESTE sincronizador (`PLATFORM_*`),
     # não campo do gateway: ali zero continua sendo "sem teto declarado".
-    padrao = {
-        campo: _numero(valor) or None
-        for campo, valor in (padrao_da_plataforma or {}).items()
+    default = {
+        field_name: _as_number(value) or None
+        for field_name, value in (platform_default or {}).items()
     }
-    por_time = {str(t.get("team_id")): t for t in times if t.get("team_id")}
-    relatorio = Relatorio()
+    by_team = {str(t.get("team_id")): t for t in teams if t.get("team_id")}
+    report = CoherenceReport()
 
-    for chave in chaves:
-        relatorio.chaves_avaliadas += 1
-        apelido_chave = _identificar(chave, "key_alias", "key_name", "token")
-        time = por_time.get(str(chave.get("team_id") or ""))
-        if time:
-            teto = time
-            nivel = "time"
-            apelido_teto = _identificar(time, "team_alias", "team_id")
+    for key in keys:
+        report.keys_checked += 1
+        key_name = _display_name(key, "key_alias", "key_name", "token")
+        team = by_team.get(str(key.get("team_id") or ""))
+        if team:
+            cap = team
+            level = "team"
+            cap_owner = _display_name(team, "team_alias", "team_id")
         else:
-            teto = padrao
-            nivel = NIVEL_PLATAFORMA
-            apelido_teto = "plataforma"
+            cap = default
+            level = LEVEL_PLATFORM
+            cap_owner = "plataforma"
 
-        for campo in CAMPOS_DE_TETO:
-            valor_chave = _numero(chave.get(campo))
-            if valor_chave is None:
+        for field_name in CAP_FIELDS:
+            key_limit = _as_number(key.get(field_name))
+            if key_limit is None:
                 # Chave sem limite herda o de cima; nada a comparar.
                 continue
-            if valor_chave == 0:
+            if key_limit == 0:
                 # Zero é o achado mais grave que há: nada passa por esta chave.
-                relatorio.achados.append(
-                    Achado(apelido_chave, apelido_teto, campo, valor_chave, valor_chave,
-                           NIVEL_CHAVE, SEVERIDADE_INCOERENTE)
+                report.finding_count.append(
+                    Finding(key_name, cap_owner, field_name, key_limit, key_limit,
+                           LEVEL_KEY, SEVERITY_INCOHERENT)
                 )
                 continue
-            valor_teto = _numero(teto.get(campo))
-            if valor_teto is None:
-                relatorio.achados.append(
-                    Achado(apelido_chave, apelido_teto, campo, valor_chave, None, nivel,
-                           SEVERIDADE_SEM_TETO)
+            cap_limit = _as_number(cap.get(field_name))
+            if cap_limit is None:
+                report.finding_count.append(
+                    Finding(key_name, cap_owner, field_name, key_limit, None, level,
+                           SEVERITY_UNCAPPED)
                 )
                 continue
-            if valor_chave > valor_teto:
-                relatorio.achados.append(
-                    Achado(apelido_chave, apelido_teto, campo, valor_chave, valor_teto,
-                           nivel, SEVERIDADE_INCOERENTE)
+            if key_limit > cap_limit:
+                report.finding_count.append(
+                    Finding(key_name, cap_owner, field_name, key_limit, cap_limit,
+                           level, SEVERITY_INCOHERENT)
                 )
 
     # Um time também não pode exceder o padrão da plataforma.
-    for time in times:
-        apelido_time = _identificar(time, "team_alias", "team_id")
-        for campo in CAMPOS_DE_TETO:
-            valor_time = _numero(time.get(campo))
-            if valor_time == 0:
-                relatorio.achados.append(
-                    Achado(apelido_time, apelido_time, campo, valor_time, valor_time,
-                           NIVEL_TIME, SEVERIDADE_INCOERENTE)
+    for team in teams:
+        team_name = _display_name(team, "team_alias", "team_id")
+        for field_name in CAP_FIELDS:
+            team_limit = _as_number(team.get(field_name))
+            if team_limit == 0:
+                report.finding_count.append(
+                    Finding(team_name, team_name, field_name, team_limit, team_limit,
+                           LEVEL_TEAM, SEVERITY_INCOHERENT)
                 )
                 continue
-            valor_padrao = _numero(padrao.get(campo))
-            if valor_time is None or valor_padrao is None:
+            default_limit = _as_number(default.get(field_name))
+            if team_limit is None or default_limit is None:
                 continue
-            if valor_time > valor_padrao:
-                relatorio.achados.append(
-                    Achado(apelido_time, "plataforma", campo, valor_time, valor_padrao,
-                           NIVEL_PLATAFORMA, SEVERIDADE_INCOERENTE, sujeito=NIVEL_TIME)
+            if team_limit > default_limit:
+                report.finding_count.append(
+                    Finding(team_name, "plataforma", field_name, team_limit, default_limit,
+                           LEVEL_PLATFORM, SEVERITY_INCOHERENT, subject=LEVEL_TEAM)
                 )
 
-    return relatorio
+    return report
 
 
 # ---------------------------------------------------------------------------
@@ -716,70 +717,70 @@ def avaliar(
 #    prática — o gateway aceita a configuração sem reclamar.
 # ---------------------------------------------------------------------------
 
-PREFIXOS_DE_ERRO = {"FALHA", "ERRO", "ERROR", "FAILURE"}
-PREFIXOS_DE_AVISO = {"AVISO", "WARN", "WARNING"}
+ERROR_PREFIXES = {"FAILURE", "ERROR", *legacy.ERROR_TAGS}
+WARNING_PREFIXES = {"WARNING", "WARN", *legacy.WARNING_TAGS}
 
 # Quanto do erro do gateway cabe na tela. O `/health` devolve o traceback
 # inteiro do proxy junto com a mensagem do provedor; a primeira linha é a que
 # diz o que aconteceu, o resto é ruído para quem opera.
-LIMITE_DO_DETALHE = 160
+DETAIL_LIMIT = 160
 
 
-def _classificar_erro_do_gateway(erro: Any) -> Dict[str, str]:
+def _classify_gateway_error(error: Any) -> Dict[str, str]:
     """Traduz o erro que o `/health` do gateway devolve para um estado da tela.
 
     Conservador de propósito: só chama de RECUSADA o que o provedor disse ser
     problema de autenticação. Qualquer outra falha vira "desconhecido", porque
     marcar de inválida uma chave boa manda o operador trocar a credencial errada.
     """
-    texto = str(erro or "").strip()
+    text = str(error or "").strip()
 
     # SÓ o cabeçalho entra na classificação. O `/health` cola o traceback do
     # proxy depois da mensagem, e um traceback tem números de linha: uma falha
     # qualquer cujo rastro passe por `File "...", line 401` viraria "chave
     # recusada" na tela, e o operador iria trocar uma credencial que estava boa.
-    cabecalho = re.split(r"stack trace|traceback \(most recent call last\)", texto,
+    header = re.split(r"stack trace|traceback \(most recent call last\)", text,
                          maxsplit=1, flags=re.IGNORECASE)[0]
-    minusculo = cabecalho.lower()
+    lowered = header.lower()
     # One line: a provider answers with JSON spread over several.
-    primeira_linha = " ".join(cabecalho.split())[:LIMITE_DO_DETALHE] or Message("engine.no_detail")
+    first_line = " ".join(header.split())[:DETAIL_LIMIT] or Message("engine.no_detail")
 
-    if ("authenticationerror" in minusculo
-            or "invalid api key" in minusculo
-            or "invalid_api_key" in minusculo
-            or "api key not valid" in minusculo
-            or "unauthorized" in minusculo):
-        return {"state": STATE_INVALID, "detail": primeira_linha}
-    limitado = {"state": STATE_RATE_LIMITED,
-                "detail": Message("engine.gateway_rate_limited", detail=primeira_linha)}
-    if "ratelimiterror" in minusculo or "rate limit" in minusculo:
-        return limitado
-    if ("apiconnectionerror" in minusculo or "connection" in minusculo
-            or "timeout" in minusculo or "timed out" in minusculo):
+    if ("authenticationerror" in lowered
+            or "invalid api key" in lowered
+            or "invalid_api_key" in lowered
+            or "api key not valid" in lowered
+            or "unauthorized" in lowered):
+        return {"state": STATE_INVALID, "detail": first_line}
+    limited = {"state": STATE_RATE_LIMITED,
+                "detail": Message("engine.gateway_rate_limited", detail=first_line)}
+    if "ratelimiterror" in lowered or "rate limit" in lowered:
+        return limited
+    if ("apiconnectionerror" in lowered or "connection" in lowered
+            or "timeout" in lowered or "timed out" in lowered):
         return {"state": STATE_UNREACHABLE,
-                "detail": Message("engine.gateway_unreachable", detail=primeira_linha)}
+                "detail": Message("engine.gateway_unreachable", detail=first_line)}
     # A bare status code comes last, as a whole number: a port, an address or an
     # object id can hold the same digits.
-    if re.search(r"\b401\b", minusculo):
-        return {"state": STATE_INVALID, "detail": primeira_linha}
-    if re.search(r"\b429\b", minusculo):
-        return limitado
+    if re.search(r"\b401\b", lowered):
+        return {"state": STATE_INVALID, "detail": first_line}
+    if re.search(r"\b429\b", lowered):
+        return limited
     return {"state": "unknown",
-            "detail": Message("engine.gateway_unexplained", detail=primeira_linha)}
+            "detail": Message("engine.gateway_unexplained", detail=first_line)}
 
 
-def log_msg(prefixo: str, texto: str):
+def log_msg(prefix: str, text: str):
     """Nível segue o prefixo: com LOG_LEVEL=WARNING a falha continua aparecendo."""
     logger = get_logger()
-    alvo = str(prefixo).upper()
+    target = str(prefix).upper()
     # The logger writes the level itself: a tag that repeats it says nothing.
-    mensagem = texto if alvo in ("INFO", "ERROR", "WARNING") else f"[{prefixo}] {texto}"
-    if alvo in PREFIXOS_DE_ERRO:
-        logger.error(mensagem)
-    elif alvo in PREFIXOS_DE_AVISO:
-        logger.warning(mensagem)
+    message = text if target in ("INFO", "ERROR", "WARNING") else f"[{prefix}] {text}"
+    if target in ERROR_PREFIXES:
+        logger.error(message)
+    elif target in WARNING_PREFIXES:
+        logger.warning(message)
     else:
-        logger.info(mensagem)
+        logger.info(message)
 
 
 # The counters of a cycle. One that could not be read is listed in the summary's
@@ -821,15 +822,15 @@ class SyncEngine:
     def sync_all(self) -> Dict[str, Any]:
         with self._lock:
             try:
-                with prazo_de_leitura(max(PRAZO_MINIMO_DO_CICLO, self.settings.sync_interval)):
+                with read_deadline(max(MIN_CYCLE_DEADLINE, self.settings.sync_interval)):
                     return self._sync_all_locked()
             except Exception as e:
                 # Fronteira do ciclo. Payload malformado ou tipo inesperado é um
                 # ciclo que falhou, e não a morte de quem o conduz: o agendador,
                 # o laço do daemon e o botão da tela chamam todos por aqui.
-                detalhe = " ".join(str(e).split())[:LIMITE_DO_DETALHE]
-                erro = Message("engine.unexpected_error", type=type(e).__name__, detail=detalhe)
-                log_msg("FALHA", f"Ciclo interrompido por {erro}")
+                detail = " ".join(str(e).split())[:DETAIL_LIMIT]
+                error = Message("engine.unexpected_error", type=type(e).__name__, detail=detail)
+                log_msg("FAILURE", f"Ciclo interrompido por {error}")
                 return {
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "success": False,
@@ -841,13 +842,13 @@ class SyncEngine:
                     "limit_findings": 0,
                     "unknown": list(COUNTERS),
                     "details": [],
-                    "errors": [Message("engine.cycle", error=erro)],
+                    "errors": [Message("engine.cycle", error=error)],
                 }
 
     def _sync_all_locked(self) -> Dict[str, Any]:
-        agora = datetime.now(timezone.utc).isoformat()
-        resumo: Dict[str, Any] = {
-            "timestamp": agora,
+        now = datetime.now(timezone.utc).isoformat()
+        digest: Dict[str, Any] = {
+            "timestamp": now,
             "success": True,
             "keys": 0,
             "teams": 0,
@@ -863,87 +864,87 @@ class SyncEngine:
         # Cada leitura degrada por conta própria. Uma rota indisponível numa
         # versão do proxy não pode apagar o que as outras já responderam — o
         # ciclo diz o que conseguiu ver e o que não conseguiu.
-        chaves_brutas = self._ler(Message("engine.read_keys"), self.client.list_keys, resumo,
+        raw_keys = self._read(Message("engine.read_keys"), self.client.list_keys, digest,
                                   ("keys", "expiring", "limit_findings"))
-        times = self._ler(Message("engine.read_teams"), self.client.list_teams, resumo,
+        teams = self._read(Message("engine.read_teams"), self.client.list_teams, digest,
                           ("teams", "limit_findings"))
-        modelos_brutos = self._ler(Message("engine.read_models"), self.client.list_models, resumo,
+        raw_models = self._read(Message("engine.read_models"), self.client.list_models, digest,
                                    ("models", "invalid_credentials"))
 
-        if chaves_brutas is None and times is None and modelos_brutos is None:
+        if raw_keys is None and teams is None and raw_models is None:
             # Nada respondeu: o proxy está fora, e não há o que relatar.
-            resumo["success"] = False
-            return resumo
+            digest["success"] = False
+            return digest
 
-        chaves_brutas = chaves_brutas or []
-        times = times or []
-        modelos_brutos = modelos_brutos or []
+        raw_keys = raw_keys or []
+        teams = teams or []
+        raw_models = raw_models or []
 
-        chaves = [VirtualKeyRecord(k) for k in chaves_brutas]
-        modelos = [RegisteredModelRecord(m) for m in modelos_brutos]
-        resumo["keys"] = len(chaves)
-        resumo["teams"] = len(times)
-        resumo["models"] = len(modelos)
-        if "keys" not in resumo["unknown"]:
+        keys = [VirtualKeyRecord(k) for k in raw_keys]
+        models = [RegisteredModelRecord(m) for m in raw_models]
+        digest["keys"] = len(keys)
+        digest["teams"] = len(teams)
+        digest["models"] = len(models)
+        if "keys" not in digest["unknown"]:
             # A count per state of keys nobody listed would be zeros that mean unknown.
-            resumo["summary"] = summarize(chaves, self.settings.refresh_margin)
+            digest["summary"] = summarize(keys, self.settings.refresh_margin)
 
-        log_msg("INFO", f"Inspecionando {len(chaves)} chave(s), {len(times)} time(s) e "
-                        f"{len(modelos)} modelo(s) em {self.settings.litellm_url}")
+        log_msg("INFO", f"Inspecionando {len(keys)} chave(s), {len(teams)} time(s) e "
+                        f"{len(models)} modelo(s) em {self.settings.litellm_url}")
 
         # 1. Chaves virtuais perto do fim ou já vencidas.
-        for chave in chaves:
-            estado = chave.health_status(self.settings.refresh_margin)
-            detalhe = {"kind": "key", "name": chave.alias, "status": estado, "actions": []}
-            if estado in ("expiring_soon", "expired", "blocked", "over_budget"):
-                if estado in ("expiring_soon", "expired"):
-                    resumo["expiring"] += 1
-                nota = {
+        for key in keys:
+            state = key.health_status(self.settings.refresh_margin)
+            detail = {"kind": "key", "name": key.alias, "status": state, "actions": []}
+            if state in ("expiring_soon", "expired", "blocked", "over_budget"):
+                if state in ("expiring_soon", "expired"):
+                    digest["expiring"] += 1
+                note = {
                     "expiring_soon": Message("engine.expiring_soon"),
                     "expired": Message("engine.expired"),
                     "blocked": Message("engine.blocked"),
                     "over_budget": Message("engine.over_budget"),
-                }[estado]
-                if estado == "blocked" and not chave.blocked:
+                }[state]
+                if state == "blocked" and not key.blocked:
                     # O estado veio de limite zero (rpm, tpm ou paralelismo), e
                     # não do campo `blocked`: quem for procurar a chave bloqueada
                     # na tela do proxy não a encontra.
-                    nota = Message("engine.zero_limit")
-                detalhe["actions"].append(nota)
-                log_msg("AVISO" if estado != "expired" else "FALHA",
-                        f"[chave · {chave.alias}] {nota}")
-            resumo["details"].append(detalhe)
+                    note = Message("engine.zero_limit")
+                detail["actions"].append(note)
+                log_msg("WARNING" if state != "expired" else "FAILURE",
+                        f"[key · {key.alias}] {note}")
+            digest["details"].append(detail)
 
         # 2. Chaves de provedor declaradas nos modelos.
         if self.settings.validate_credentials:
-            self._verificar_modelos(modelos, resumo)
+            self._check_models(models, digest)
 
         # 3. Coerencia dos limites.
-        relatorio = avaliar(chaves_brutas, times, self.settings.platform_caps())
-        for achado in relatorio.por_severidade(SEVERIDADE_INCOERENTE):
-            resumo["limit_findings"] += 1
-            log_msg("AVISO", f"[limite] {achado.mensagem}")
-            resumo["details"].append(
-                {"kind": "limit", "name": achado.key_alias, "status": achado.severidade,
-                 "actions": [achado.mensagem]}
+        report = evaluate(raw_keys, teams, self.settings.platform_caps())
+        for finding in report.by_severity(SEVERITY_INCOHERENT):
+            digest["limit_findings"] += 1
+            log_msg("WARNING", f"[limit] {finding.message}")
+            digest["details"].append(
+                {"kind": "limit", "name": finding.key_alias, "status": finding.severity,
+                 "actions": [finding.message]}
             )
 
-        if resumo["errors"]:
-            resumo["success"] = False
-        return resumo
+        if digest["errors"]:
+            digest["success"] = False
+        return digest
 
-    def _ler(self, rotulo: str, funcao, resumo: Dict[str, Any], feeds: Tuple[str, ...]):
+    def _read(self, label: str, reader, digest: Dict[str, Any], feeds: Tuple[str, ...]):
         """Executa uma leitura, registrando a falha em vez de propagá-la."""
         try:
-            return funcao()
+            return reader()
         except GatewayError as e:
-            log_msg("FALHA", f"Não foi possível ler {rotulo}: {e}")
-            resumo["errors"].append(Joined([rotulo, e.args[0]]))
-            resumo["unknown"].extend(name for name in feeds if name not in resumo["unknown"])
+            log_msg("FAILURE", f"Não foi possível ler {label}: {e}")
+            digest["errors"].append(Joined([label, e.args[0]]))
+            digest["unknown"].extend(name for name in feeds if name not in digest["unknown"])
             return None
 
-    def _veredito_do_gateway(
-        self, modelos: List[RegisteredModelRecord]
+    def _gateway_verdicts(
+        self, models: List[RegisteredModelRecord]
     ) -> Optional[Dict[str, Dict[str, str]]]:
         """Pergunta ao proxy o que ELE acha de cada modelo, por `model_id`.
 
@@ -954,95 +955,95 @@ class SyncEngine:
         estados que a sonda local usa, para que a tela não precise saber de onde
         veio o veredito.
         """
-        if not modelos:
+        if not models:
             return {}
         # Uma requisição só, mas ela fala com N provedores: o timeout da leitura
         # de cadastro não serve aqui, e estourar transformaria um ciclo inteiro
         # em erro por causa de um provedor lento.
-        limite = max(30.0, self.settings.validation_timeout * len(modelos))
+        probe_timeout = max(30.0, self.settings.validation_timeout * len(models))
         try:
-            saude = self.client.health_check(timeout=limite)
+            health = self.client.health_check(timeout=probe_timeout)
         except GatewayError as e:
-            log_msg("AVISO", f"Não foi possível obter o veredito do gateway: {e}")
+            log_msg("WARNING", f"Não foi possível obter o veredito do gateway: {e}")
             return None
-        if "healthy_endpoints" not in saude and "unhealthy_endpoints" not in saude:
+        if "healthy_endpoints" not in health and "unhealthy_endpoints" not in health:
             # No /health route, or an answer in another format: nobody was judged.
             return None
 
-        vereditos: Dict[str, Dict[str, str]] = {}
-        for item in saude.get("healthy_endpoints") or []:
+        verdicts: Dict[str, Dict[str, str]] = {}
+        for item in health.get("healthy_endpoints") or []:
             if isinstance(item, dict) and item.get("model_id"):
-                vereditos[str(item["model_id"])] = {
+                verdicts[str(item["model_id"])] = {
                     "state": STATE_VALID,
                     "detail": Message("engine.accepted_by_gateway"),
                 }
-        for item in saude.get("unhealthy_endpoints") or []:
+        for item in health.get("unhealthy_endpoints") or []:
             if not isinstance(item, dict) or not item.get("model_id"):
                 continue
-            vereditos[str(item["model_id"])] = _classificar_erro_do_gateway(item.get("error"))
-        return vereditos
+            verdicts[str(item["model_id"])] = _classify_gateway_error(item.get("error"))
+        return verdicts
 
-    def _verificar_modelos(self, modelos: List[RegisteredModelRecord], resumo: Dict[str, Any]) -> None:
+    def _check_models(self, models: List[RegisteredModelRecord], digest: Dict[str, Any]) -> None:
         # Só vale a pena perguntar ao gateway se houver modelo cujo segredo este
         # lado não enxerga — que, com o gateway atual, é todo modelo.
-        invisiveis = [m for m in modelos if m.key_is_env_reference or not m.api_key]
-        vereditos = self._veredito_do_gateway(invisiveis) if invisiveis else {}
-        if vereditos is None:
+        hidden_models = [m for m in models if m.key_is_env_reference or not m.api_key]
+        verdicts = self._gateway_verdicts(hidden_models) if hidden_models else {}
+        if verdicts is None:
             # How many keys the providers refuse is unknown, which is not zero.
-            resumo.setdefault("unknown", []).append("invalid_credentials")
-            vereditos = {}
+            digest.setdefault("unknown", []).append("invalid_credentials")
+            verdicts = {}
 
-        for modelo in modelos:
+        for model in models:
             # Deployments can share a name: the id is what tells them apart.
-            detalhe = {"kind": "model", "name": modelo.name, "model_id": modelo.model_id,
+            detail = {"kind": "model", "name": model.name, "model_id": model.model_id,
                        "status": "unknown", "actions": []}
-            if modelo.key_is_env_reference or not modelo.api_key:
-                veredito = vereditos.get(modelo.model_id)
-                if not veredito:
+            if model.key_is_env_reference or not model.api_key:
+                verdict = verdicts.get(model.model_id)
+                if not verdict:
                     # Sem veredito de ninguém: a chave não está no cadastro e o
                     # gateway não respondeu por este modelo. Dizer "inválida"
                     # seria inventar; "não verificada" é o que de fato houve.
-                    detalhe["status"] = "not_checked"
-                    detalhe["actions"].append(Message("engine.no_verdict"))
-                    resumo["details"].append(detalhe)
+                    detail["status"] = "not_checked"
+                    detail["actions"].append(Message("engine.no_verdict"))
+                    digest["details"].append(detail)
                     continue
-                detalhe["status"] = veredito["state"]
-                if veredito["state"] == STATE_INVALID:
-                    resumo["invalid_credentials"] += 1
-                    nota = Message("engine.key_refused", detail=veredito["detail"])
-                    detalhe["actions"].append(nota)
-                    log_msg("FALHA", f"[modelo · {modelo.name}] {nota}")
+                detail["status"] = verdict["state"]
+                if verdict["state"] == STATE_INVALID:
+                    digest["invalid_credentials"] += 1
+                    note = Message("engine.key_refused", detail=verdict["detail"])
+                    detail["actions"].append(note)
+                    log_msg("FAILURE", f"[model · {model.name}] {note}")
                 else:
-                    detalhe["actions"].append(veredito["detail"])
-                resumo["details"].append(detalhe)
+                    detail["actions"].append(verdict["detail"])
+                digest["details"].append(detail)
                 continue
 
-            resta = resta_do_prazo()
-            if resta is not None and resta <= 0:
-                detalhe["status"] = "not_checked"
-                detalhe["actions"].append(PRAZO_ESGOTADO)
-                resumo["details"].append(detalhe)
+            remaining = time_left()
+            if remaining is not None and remaining <= 0:
+                detail["status"] = "not_checked"
+                detail["actions"].append(DEADLINE_EXCEEDED)
+                digest["details"].append(detail)
                 continue
-            resultado = check_api_key(
-                modelo.provider,
-                modelo.api_key,
-                base_url=modelo.api_base,
-                timeout=self.settings.validation_timeout if resta is None
-                else min(self.settings.validation_timeout, resta),
+            result = check_api_key(
+                model.provider,
+                model.api_key,
+                base_url=model.api_base,
+                timeout=self.settings.validation_timeout if remaining is None
+                else min(self.settings.validation_timeout, remaining),
             )
-            detalhe["status"] = resultado.state
-            if resultado.state == STATE_INVALID:
-                resumo["invalid_credentials"] += 1
-                nota = Message("engine.key_refused", detail=resultado.detail)
-                detalhe["actions"].append(nota)
-                log_msg("FALHA", f"[modelo · {modelo.name}] {nota}")
-            elif resultado.state == STATE_RATE_LIMITED:
-                detalhe["actions"].append(Message("engine.probe_rate_limited", detail=resultado.detail))
-            elif resultado.state == STATE_UNREACHABLE:
-                detalhe["actions"].append(Message("engine.probe_unreachable", detail=resultado.detail))
+            detail["status"] = result.state
+            if result.state == STATE_INVALID:
+                digest["invalid_credentials"] += 1
+                note = Message("engine.key_refused", detail=result.detail)
+                detail["actions"].append(note)
+                log_msg("FAILURE", f"[model · {model.name}] {note}")
+            elif result.state == STATE_RATE_LIMITED:
+                detail["actions"].append(Message("engine.probe_rate_limited", detail=result.detail))
+            elif result.state == STATE_UNREACHABLE:
+                detail["actions"].append(Message("engine.probe_unreachable", detail=result.detail))
             else:
-                detalhe["actions"].append(Message("engine.probe_accepted", detail=resultado.detail))
-            resumo["details"].append(detalhe)
+                detail["actions"].append(Message("engine.probe_accepted", detail=result.detail))
+            digest["details"].append(detail)
 
 
 # ---------------------------------------------------------------------------
@@ -1052,7 +1053,7 @@ class SyncEngine:
 # Os três tipos de fallback do roteador do gateway, na ordem em que a tela os
 # mostra. O valor é a CHAVE de tradução do rótulo; `general` não tem rótulo
 # porque é o caso comum e nomear o óbvio só ocupa a linha.
-TIPOS_DE_FALLBACK = (
+FALLBACK_KINDS = (
     ("fallbacks", "general", ""),
     ("context_window_fallbacks", "context_window", "combos.kind_context_window"),
     ("content_policy_fallbacks", "content_policy", "combos.kind_content_policy"),
@@ -1075,24 +1076,24 @@ def fallback_combos(router_settings: Dict[str, Any]) -> List[Dict[str, Any]]:
     combos: List[Dict[str, Any]] = []
     if not isinstance(router_settings, dict):
         return combos
-    for campo, tipo, rotulo in TIPOS_DE_FALLBACK:
-        entradas = router_settings.get(campo)
-        if isinstance(entradas, dict):
-            entradas = [entradas]
-        if not isinstance(entradas, list):
+    for field_name, kind, label in FALLBACK_KINDS:
+        entries = router_settings.get(field_name)
+        if isinstance(entries, dict):
+            entries = [entries]
+        if not isinstance(entries, list):
             continue
-        for entrada in entradas:
-            if not isinstance(entrada, dict):
+        for entry in entries:
+            if not isinstance(entry, dict):
                 continue
-            for principal, reservas in entrada.items():
-                if isinstance(reservas, str):
-                    reservas = [reservas]
-                if not isinstance(reservas, list):
+            for principal, backups in entry.items():
+                if isinstance(backups, str):
+                    backups = [backups]
+                if not isinstance(backups, list):
                     continue
                 combos.append({
                     "name": str(principal),
-                    "models": [str(m) for m in reservas],
-                    "kind": tipo,
-                    "kindLabelKey": rotulo,
+                    "models": [str(m) for m in backups],
+                    "kind": kind,
+                    "kindLabelKey": label,
                 })
     return combos

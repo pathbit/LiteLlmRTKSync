@@ -62,78 +62,78 @@ _log = logging.getLogger(__name__)
 # Prefixo `sso.` no MESMO banco de preferências do idioma e do usuário do
 # painel. Nada aqui é segredo: são endereços públicos e uma lista de quem pode
 # entrar.
-CHAVE_PROVEDOR = "sso.enabled"
-CHAVE_SENHA_HABILITADA = "auth.password_enabled"
-CHAVE_OIDC_HABILITADO = "sso.oidc.enabled"
-CHAVE_SAML_HABILITADO = "sso.saml.enabled"
-CHAVE_BASE_URL = "sso.base_url"
-CHAVE_OIDC_ISSUER = "sso.oidc.issuer"
-CHAVE_OIDC_CLIENT_ID = "sso.oidc.client_id"
-CHAVE_OIDC_SCOPES = "sso.oidc.scopes"
-CHAVE_SAML_IDP_ENTITY_ID = "sso.saml.idp_entity_id"
-CHAVE_SAML_IDP_SSO_URL = "sso.saml.idp_sso_url"
-CHAVE_SAML_IDP_CERT = "sso.saml.idp_cert"
-CHAVE_DOMINIOS = "sso.allowed_domains"
-CHAVE_EMAILS = "sso.allowed_emails"
-CHAVE_ATUALIZADO_EM = "sso.updated_at"
+KEY_PROVIDER = "sso.enabled"
+KEY_PASSWORD_ENABLED = "auth.password_enabled"
+KEY_OIDC_ENABLED = "sso.oidc.enabled"
+KEY_SAML_ENABLED = "sso.saml.enabled"
+KEY_BASE_URL = "sso.base_url"
+KEY_OIDC_ISSUER = "sso.oidc.issuer"
+KEY_OIDC_CLIENT_ID = "sso.oidc.client_id"
+KEY_OIDC_SCOPES = "sso.oidc.scopes"
+KEY_SAML_IDP_ENTITY_ID = "sso.saml.idp_entity_id"
+KEY_SAML_IDP_SSO_URL = "sso.saml.idp_sso_url"
+KEY_SAML_IDP_CERT = "sso.saml.idp_cert"
+KEY_ALLOWED_DOMAINS = "sso.allowed_domains"
+KEY_ALLOWED_EMAILS = "sso.allowed_emails"
+KEY_UPDATED_AT = "sso.updated_at"
 
-ARQUIVO_DO_SEGREDO = ".sso_client_secret"
+SECRET_FILE = ".sso_client_secret"
 # Os nomes das duas variáveis de ambiente. Eles aparecem escritos por extenso
 # em `os.environ.get` logo abaixo, e não como constante: a guarda que confere se
 # o `.env.example` documenta tudo o que o código lê varre a fonte atrás do
 # literal, e uma constante a deixaria cega justamente para a variável que
 # carrega um segredo. A repetição é deliberada, e o teste de SSO compara as duas
 # formas.
-VARIAVEL_DO_SEGREDO = "OIDC_CLIENT_SECRET"
-VARIAVEL_DE_DESLIGAMENTO = "SSO_DISABLED"
+SECRET_ENV_VAR = "OIDC_CLIENT_SECRET"
+KILL_SWITCH_ENV_VAR = "SSO_DISABLED"
 
 # Os dois tempos de espera do fluxo, nomeados.
 # Espalhados como `5.0` e `10.0` no meio das chamadas, eles são a primeira coisa
 # que alguém esquece de rever — e um pedido sem limite pendura a thread que
 # serve o painel até o provedor devolver algo.
-TIMEOUT_DESCOBERTA = 5.0
+DISCOVERY_TIMEOUT = 5.0
 TIMEOUT_TOKEN = 10.0
 
 # Os endereços que não põem um byte na rede.
 # Declarados como conjunto, e não embutidos na checagem, porque é esta lista que
 # define a ÚNICA exceção ao HTTPS obrigatório.
-HOSTS_DE_LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]"}
+LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
 
-ESCOPOS_PADRAO = "openid email profile"
+DEFAULT_SCOPES = "openid email profile"
 
 # Caminhos das rotas. Ficam aqui para que a configuração, a tela e o servidor
 # nunca discordem sobre qual é a URL de retorno registrada no provedor.
-ROTA_OIDC_INICIAR = "/sso/oidc/iniciar"
-ROTA_OIDC_CALLBACK = "/sso/oidc/callback"
-ROTA_SAML_INICIAR = "/sso/saml/iniciar"
-ROTA_SAML_ACS = "/sso/saml/acs"
-ROTA_SAML_METADATA = "/sso/saml/metadata"
+ROUTE_OIDC_START = "/sso/oidc/start"
+ROUTE_OIDC_CALLBACK = "/sso/oidc/callback"
+ROUTE_SAML_START = "/sso/saml/start"
+ROUTE_SAML_ACS = "/sso/saml/acs"
+ROUTE_SAML_METADATA = "/sso/saml/metadata"
 
 # Tolerância de relógio do `iat`. Container com hora fora do lugar derruba todo
 # o fluxo, e o sintoma parece "SSO quebrado" em vez de "relógio errado".
-TOLERANCIA_DE_RELOGIO = 300
+CLOCK_SKEW = 300
 
 # Descoberta: uma leitura por hora, por processo. A FALHA também é guardada,
 # por um minuto: a tela de login pergunta ao emissor para saber se desenha o
 # botão, e sem esse negativo curto cada carregamento da tela com o provedor
 # fora do ar pagaria o tempo de espera inteiro -- a página que tem de
 # continuar de pé quando o provedor cai seria a primeira a parar.
-VALIDADE_DA_DESCOBERTA = 3600
-VALIDADE_DA_FALHA_DE_DESCOBERTA = 60
+DISCOVERY_TTL = 3600
+DISCOVERY_FAILURE_TTL = 60
 
 # Conjunto de pendentes do SAML: dez minutos e teto duro. `/sso/saml/iniciar` é
 # pública, e estado de servidor criado por rota pública sem teto é consumo de
 # memória ilimitado à distância de um laço `while true`.
-VALIDADE_DO_PENDENTE = 600
-LIMITE_DE_PENDENTES = 500
+PENDING_TTL = 600
+PENDING_LIMIT = 500
 
-_trava = threading.Lock()
-_descobertas: Dict[str, Tuple[float, Optional[dict]]] = {}
-_pendentes: Dict[str, float] = {}
-_assercoes_consumidas: Dict[str, float] = {}
+_lock = threading.Lock()
+_discoveries: Dict[str, Tuple[float, Optional[dict]]] = {}
+_pending: Dict[str, float] = {}
+_consumed_assertions: Dict[str, float] = {}
 
 
-class FalhaDeSSO(Exception):
+class SSOFailure(Exception):
     """Falha de qualquer passo do fluxo federado.
 
     O motivo fica AQUI, para o log interno. A tela recebe sempre a mesma
@@ -145,16 +145,16 @@ class FalhaDeSSO(Exception):
     forma no dia em que alguém acrescentar um argumento à exceção.
     """
 
-    def __init__(self, detalhe: str):
-        super().__init__(detalhe)
-        self.detalhe = detalhe
+    def __init__(self, detail: str):
+        super().__init__(detail)
+        self.detail = detail
 
 
 # ---------------------------------------------------------------------------
 # Ambiente
 # ---------------------------------------------------------------------------
 
-def desligado_por_ambiente() -> bool:
+def disabled_by_environment() -> bool:
     """`SSO_DISABLED=1` vence o banco, sem tocar no SQLite.
 
     É o interruptor de emergência: quando o provedor cai e o painel está atrás
@@ -167,11 +167,11 @@ def desligado_por_ambiente() -> bool:
     )
 
 
-def segredo_do_ambiente() -> str:
+def secret_from_environment() -> str:
     return os.environ.get("OIDC_CLIENT_SECRET", "").strip()
 
 
-def _le_segredo(caminho: str) -> Tuple[str, bool]:
+def _read_secret_value(path: str) -> Tuple[str, bool]:
     """Devolve (segredo, veio_do_ambiente). Ambiente primeiro, depois o arquivo.
 
     É esta função, e nunca o nome público abaixo, que o resto do módulo chama.
@@ -180,15 +180,15 @@ def _le_segredo(caminho: str) -> Tuple[str, bool]:
     DIRETÓRIO em vez do caminho. Chamar daqui o nome público faria o núcleo
     enxergar a versão de quem ligou por último.
     """
-    do_ambiente = segredo_do_ambiente()
-    if do_ambiente:
-        return do_ambiente, True
-    if caminho and os.path.isdir(caminho):
-        caminho = os.path.join(caminho, ARQUIVO_DO_SEGREDO)
-    if caminho and os.path.exists(caminho):
+    secret_from_env = secret_from_environment()
+    if secret_from_env:
+        return secret_from_env, True
+    if path and os.path.isdir(path):
+        path = os.path.join(path, SECRET_FILE)
+    if path and os.path.exists(path):
         try:
-            with open(caminho, "r", encoding="utf-8") as arquivo:
-                return arquivo.read().strip(), False
+            with open(path, "r", encoding="utf-8") as file_path:
+                return file_path.read().strip(), False
         except OSError:
             # Sem leitura equivale a "não há segredo": o SSO não liga, e o
             # formulário local continua de pé.
@@ -196,21 +196,21 @@ def _le_segredo(caminho: str) -> Tuple[str, bool]:
     return "", False
 
 
-def ler_segredo(caminho: str) -> Tuple[str, bool]:
+def read_secret(path: str) -> Tuple[str, bool]:
     """O mesmo que `_le_segredo`. É este o nome que as rotas chamam."""
-    return _le_segredo(caminho)
+    return _read_secret_value(path)
 
 
-def grava_segredo(caminho: str, valor: str) -> bool:
+def write_secret(path: str, value: str) -> bool:
     """Grava o segredo com modo 0600, como a credencial de recuperação."""
-    if not caminho:
+    if not path:
         return False
     try:
-        os.makedirs(os.path.dirname(caminho) or ".", exist_ok=True)
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         # 0600: só o dono do processo lê o segredo do cliente.
-        descritor = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
-            arquivo.write(valor)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as file_path:
+            file_path.write(value)
         return True
     except OSError:
         # Sem disco gravável o SSO NÃO liga. Ligar sem segredo seria desenhar
@@ -218,10 +218,10 @@ def grava_segredo(caminho: str, valor: str) -> bool:
         return False
 
 
-def apaga_segredo(caminho: str) -> None:
+def delete_secret(path: str) -> None:
     try:
-        if caminho and os.path.exists(caminho):
-            os.remove(caminho)
+        if path and os.path.exists(path):
+            os.remove(path)
     except OSError:
         pass
 
@@ -230,7 +230,7 @@ def apaga_segredo(caminho: str) -> None:
 # Configuração
 # ---------------------------------------------------------------------------
 
-def lista_de(valor: str) -> Tuple[str, ...]:
+def split_list(value: str) -> Tuple[str, ...]:
     """Divide uma lista separada por vírgula, em minúsculas e sem vazios.
 
     O `@` da frente cai: quem cadastra um domínio costuma escrever
@@ -238,78 +238,78 @@ def lista_de(valor: str) -> Tuple[str, ...]:
     o SSO com uma lista que não autoriza ninguém e não diz por quê.
     """
     return tuple(
-        parte.strip().lower().lstrip("@") for parte in (valor or "").split(",")
-        if parte.strip()
+        part.strip().lower().lstrip("@") for part in (value or "").split(",")
+        if part.strip()
     )
 
 
 @dataclass
-class ConfiguracaoSSO:
+class SSOConfig:
     """O que o painel sabe sobre o provedor. Nenhum segredo mora aqui."""
 
-    provedor: str = ""
-    oidc_habilitado: bool = False
-    saml_habilitado: bool = False
-    senha_habilitada: bool = True
+    provider: str = ""
+    oidc_enabled: bool = False
+    saml_enabled: bool = False
+    password_enabled: bool = True
     base_url: str = ""
     issuer: str = ""
     client_id: str = ""
-    escopos: str = ESCOPOS_PADRAO
+    scopes: str = DEFAULT_SCOPES
     idp_entity_id: str = ""
     idp_sso_url: str = ""
     idp_cert: str = ""
-    dominios: Tuple[str, ...] = ()
+    domains: Tuple[str, ...] = ()
     emails: Tuple[str, ...] = ()
-    atualizado_em: str = ""
-    tem_segredo: bool = False
-    segredo_vem_do_ambiente: bool = False
-    desligado_no_ambiente: bool = False
+    updated_at: str = ""
+    has_secret: bool = False
+    secret_is_from_env: bool = False
+    disabled_in_env: bool = False
 
     # -- estado -------------------------------------------------------------
 
-    def tem_allowlist(self) -> bool:
+    def has_allowlist(self) -> bool:
         """Allowlist vazia significa que toda conta do provedor entraria."""
-        return bool(self.dominios or self.emails)
+        return bool(self.domains or self.emails)
 
-    def oidc_esta_ligado(self) -> bool:
-        if self.desligado_no_ambiente:
+    def oidc_is_on(self) -> bool:
+        if self.disabled_in_env:
             return False
-        if not self.provedor or self.provedor in ("0", "none", "off", "false", "disabled"):
+        if not self.provider or self.provider in ("0", "none", "off", "false", "disabled"):
             return False
-        if not self.oidc_habilitado and self.provedor not in ("oidc", "both", "all"):
+        if not self.oidc_enabled and self.provider not in ("oidc", "both", "all"):
             return False
-        if not self.base_url or not self.tem_allowlist():
+        if not self.base_url or not self.has_allowlist():
             return False
-        return bool(self.issuer and self.client_id and self.tem_segredo)
+        return bool(self.issuer and self.client_id and self.has_secret)
 
-    def saml_esta_ligado(self) -> bool:
-        if self.desligado_no_ambiente:
+    def saml_is_on(self) -> bool:
+        if self.disabled_in_env:
             return False
-        if not self.provedor or self.provedor in ("0", "none", "off", "false", "disabled"):
+        if not self.provider or self.provider in ("0", "none", "off", "false", "disabled"):
             return False
-        if not self.saml_habilitado and self.provedor not in ("saml", "both", "all"):
+        if not self.saml_enabled and self.provider not in ("saml", "both", "all"):
             return False
-        if not self.base_url or not self.tem_allowlist():
+        if not self.base_url or not self.has_allowlist():
             return False
         return bool(
             self.idp_entity_id
             and self.idp_sso_url
             and self.idp_cert
-            and saml_disponivel()
+            and saml_available()
         )
 
-    def esta_ligado(self) -> bool:
+    def is_on(self) -> bool:
         """Só liga com configuração COMPLETA. Meia configuração fica desligada."""
-        return self.oidc_esta_ligado() or self.saml_esta_ligado()
+        return self.oidc_is_on() or self.saml_is_on()
 
-    def senha_esta_ligada(self) -> bool:
+    def password_is_on(self) -> bool:
         """A senha local sempre pode ser usada se o SSO estiver desligado no ambiente
         ou se nenhum provedor federado estiver ativo (salvaguarda contra lockout)."""
-        if self.desligado_no_ambiente:
+        if self.disabled_in_env:
             return True
-        if not self.esta_ligado():
+        if not self.is_on():
             return True
-        return self.senha_habilitada
+        return self.password_enabled
 
     # -- endereços ----------------------------------------------------------
     #
@@ -317,91 +317,91 @@ class ConfiguracaoSSO:
     # pelo cliente, e derivar dali a URL de retorno é a definição de
     # redirect_uri aberto: o atacante decide para onde o `code` é entregue.
 
-    def url_de_retorno(self) -> str:
-        return self.base_url.rstrip("/") + ROTA_OIDC_CALLBACK
+    def callback_url(self) -> str:
+        return self.base_url.rstrip("/") + ROUTE_OIDC_CALLBACK
 
-    def url_do_acs(self) -> str:
-        return self.base_url.rstrip("/") + ROTA_SAML_ACS
+    def acs_url(self) -> str:
+        return self.base_url.rstrip("/") + ROUTE_SAML_ACS
 
     def entity_id(self) -> str:
-        return self.base_url.rstrip("/") + ROTA_SAML_METADATA
+        return self.base_url.rstrip("/") + ROUTE_SAML_METADATA
 
-    def rota_de_entrada(self) -> str:
-        if self.oidc_esta_ligado():
-            return ROTA_OIDC_INICIAR
-        return ROTA_SAML_INICIAR if self.saml_esta_ligado() else ROTA_OIDC_INICIAR
+    def entry_route(self) -> str:
+        if self.oidc_is_on():
+            return ROUTE_OIDC_START
+        return ROUTE_SAML_START if self.saml_is_on() else ROUTE_OIDC_START
 
-    def nome_do_oidc(self) -> str:
+    def oidc_name(self) -> str:
         if not self.issuer:
             return "OIDC"
-        alvo = urllib.parse.urlsplit(self.issuer)
-        return alvo.hostname or self.issuer
+        target = urllib.parse.urlsplit(self.issuer)
+        return target.hostname or self.issuer
 
-    def nome_do_saml(self) -> str:
-        origem = self.idp_sso_url or self.idp_entity_id
-        if not origem:
+    def saml_name(self) -> str:
+        origin = self.idp_sso_url or self.idp_entity_id
+        if not origin:
             return "SAML 2.0"
-        alvo = urllib.parse.urlsplit(origem)
-        return alvo.hostname or origem
+        target = urllib.parse.urlsplit(origin)
+        return target.hostname or origin
 
-    def nome_do_provedor(self) -> str:
+    def provider_name(self) -> str:
         """Como o botão da tela de login chama o provedor."""
-        if self.oidc_esta_ligado():
-            return self.nome_do_oidc()
-        if self.saml_esta_ligado():
-            return self.nome_do_saml()
-        origem = self.issuer or self.idp_sso_url or self.idp_entity_id
-        alvo = urllib.parse.urlsplit(origem or "")
-        return alvo.hostname or (origem or "")
+        if self.oidc_is_on():
+            return self.oidc_name()
+        if self.saml_is_on():
+            return self.saml_name()
+        origin = self.issuer or self.idp_sso_url or self.idp_entity_id
+        target = urllib.parse.urlsplit(origin or "")
+        return target.hostname or (origin or "")
 
 
-def carregar(prefs_path: str, caminho_do_segredo: str) -> ConfiguracaoSSO:
+def load(prefs_path: str, secret_path: str) -> SSOConfig:
     """Lê a configuração do banco de preferências e o estado do segredo."""
     from .prefs import get_preference
 
-    def ler(chave: str, padrao: str = "") -> str:
-        return (get_preference(prefs_path, chave, padrao) or "").strip()
+    def read(key: str, default: str = "") -> str:
+        return (get_preference(prefs_path, key, default) or "").strip()
 
-    segredo, do_ambiente = _le_segredo(caminho_do_segredo)
-    prov = ler(CHAVE_PROVEDOR).lower()
+    secret, secret_from_env = _read_secret_value(secret_path)
+    prov = read(KEY_PROVIDER).lower()
     if prov in ("", "0", "none", "off", "false", "disabled"):
-        oidc_hab = False
-        saml_hab = False
+        oidc_on = False
+        saml_on = False
     else:
-        oidc_hab = ler(CHAVE_OIDC_HABILITADO, "1" if prov in ("oidc", "both", "all") else "0") == "1"
-        saml_hab = ler(CHAVE_SAML_HABILITADO, "1" if prov in ("saml", "both", "all") else "0") == "1"
-    senha_hab = ler(CHAVE_SENHA_HABILITADA, "1") != "0"
+        oidc_on = read(KEY_OIDC_ENABLED, "1" if prov in ("oidc", "both", "all") else "0") == "1"
+        saml_on = read(KEY_SAML_ENABLED, "1" if prov in ("saml", "both", "all") else "0") == "1"
+    password_on = read(KEY_PASSWORD_ENABLED, "1") != "0"
 
-    return ConfiguracaoSSO(
-        provedor=prov,
-        oidc_habilitado=oidc_hab,
-        saml_habilitado=saml_hab,
-        senha_habilitada=senha_hab,
-        base_url=ler(CHAVE_BASE_URL),
-        issuer=ler(CHAVE_OIDC_ISSUER).rstrip("/"),
-        client_id=ler(CHAVE_OIDC_CLIENT_ID),
-        escopos=ler(CHAVE_OIDC_SCOPES) or ESCOPOS_PADRAO,
-        idp_entity_id=ler(CHAVE_SAML_IDP_ENTITY_ID),
-        idp_sso_url=ler(CHAVE_SAML_IDP_SSO_URL),
-        idp_cert=ler(CHAVE_SAML_IDP_CERT),
-        dominios=lista_de(ler(CHAVE_DOMINIOS)),
-        emails=lista_de(ler(CHAVE_EMAILS)),
-        atualizado_em=ler(CHAVE_ATUALIZADO_EM),
-        tem_segredo=bool(segredo),
-        segredo_vem_do_ambiente=do_ambiente,
-        desligado_no_ambiente=desligado_por_ambiente(),
+    return SSOConfig(
+        provider=prov,
+        oidc_enabled=oidc_on,
+        saml_enabled=saml_on,
+        password_enabled=password_on,
+        base_url=read(KEY_BASE_URL),
+        issuer=read(KEY_OIDC_ISSUER).rstrip("/"),
+        client_id=read(KEY_OIDC_CLIENT_ID),
+        scopes=read(KEY_OIDC_SCOPES) or DEFAULT_SCOPES,
+        idp_entity_id=read(KEY_SAML_IDP_ENTITY_ID),
+        idp_sso_url=read(KEY_SAML_IDP_SSO_URL),
+        idp_cert=read(KEY_SAML_IDP_CERT),
+        domains=split_list(read(KEY_ALLOWED_DOMAINS)),
+        emails=split_list(read(KEY_ALLOWED_EMAILS)),
+        updated_at=read(KEY_UPDATED_AT),
+        has_secret=bool(secret),
+        secret_is_from_env=secret_from_env,
+        disabled_in_env=disabled_by_environment(),
     )
 
 
-def gravar(prefs_path: str, campos: Dict[str, str]) -> bool:
+def save(prefs_path: str, fields: Dict[str, str]) -> bool:
     """Grava as chaves `sso.*` informadas, juntas. Devolve False se o disco recusar."""
     from .prefs import set_preferences
 
-    momento = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return set_preferences(prefs_path, {**campos, CHAVE_ATUALIZADO_EM: momento})
+    moment = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return set_preferences(prefs_path, {**fields, KEY_UPDATED_AT: moment})
 
 
-def email_autorizado(email: str, config: Any) -> bool:
+def email_allowed(email: str, config: Any) -> bool:
     """Allowlist OBRIGATÓRIA: e-mail exato, ou domínio inteiro.
 
     Sem ela, "entrar com Google" significa que toda conta Google do planeta
@@ -409,20 +409,20 @@ def email_autorizado(email: str, config: Any) -> bool:
     recusando ligar o SSO.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    alvo = (email or "").strip().lower()
-    if not alvo or "@" not in alvo or not config.tem_allowlist():
+        config = _config_from(config)
+    target = (email or "").strip().lower()
+    if not target or "@" not in target or not config.has_allowlist():
         return False
-    if alvo in config.emails:
+    if target in config.emails:
         return True
-    return alvo.rsplit("@", 1)[1] in config.dominios
+    return target.rsplit("@", 1)[1] in config.domains
 
 
 # Como o nome de quem entrou pelo provedor fica gravado no cookie de sessão.
-PREFIXO_DA_SESSAO_FEDERADA = "sso:"
+FEDERATED_SESSION_PREFIX = "sso:"
 
 
-def sessao_federada_ainda_vale(usuario: str, config: Any) -> bool:
+def federated_session_still_valid(user: str, config: Any) -> bool:
     """Quem entrou pelo provedor só segue dentro enquanto ainda entraria.
 
     O cookie é assinado e vale por horas. Sem esta conferência a cada pedido,
@@ -432,24 +432,24 @@ def sessao_federada_ainda_vale(usuario: str, config: Any) -> bool:
     Sessão local (sem o prefixo, ou com algo depois dele que não é um e-mail)
     não é assunto daqui: devolve True.
     """
-    nome = str(usuario or "")
-    if not nome.startswith(PREFIXO_DA_SESSAO_FEDERADA):
+    name = str(user or "")
+    if not name.startswith(FEDERATED_SESSION_PREFIX):
         return True
-    email = nome[len(PREFIXO_DA_SESSAO_FEDERADA):]
+    email = name[len(FEDERATED_SESSION_PREFIX):]
     if "@" not in email:
         return True
     if config is None:
         return False
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    return bool(config.esta_ligado()) and email_autorizado(email, config)
+        config = _config_from(config)
+    return bool(config.is_on()) and email_allowed(email, config)
 
 
 # ---------------------------------------------------------------------------
 # Transporte
 # ---------------------------------------------------------------------------
 
-def _transporte_seguro(url: str) -> bool:
+def _secure_transport(url: str) -> bool:
     """HTTPS sempre, com a única exceção do loopback.
 
     O contexto TLS é o padrão da biblioteca, que VERIFICA o certificado. A
@@ -457,17 +457,17 @@ def _transporte_seguro(url: str) -> bool:
     põe um byte na rede — e é assim que a suíte exercita o fluxo inteiro sem
     depender da internet.
     """
-    partes = urllib.parse.urlsplit(url or "")
-    if partes.scheme == "https":
+    parts = urllib.parse.urlsplit(url or "")
+    if parts.scheme == "https":
         return True
-    return partes.scheme == "http" and partes.hostname in HOSTS_DE_LOOPBACK
+    return parts.scheme == "http" and parts.hostname in LOOPBACK_HOSTS
 
 
-def _e_loopback(url: str) -> bool:
-    return urllib.parse.urlsplit(url or "").hostname in HOSTS_DE_LOOPBACK
+def _is_loopback(url: str) -> bool:
+    return urllib.parse.urlsplit(url or "").hostname in LOOPBACK_HOSTS
 
 
-class _RedirecionamentoContido(urllib.request.HTTPRedirectHandler):
+class _ContainedRedirect(urllib.request.HTTPRedirectHandler):
     """Segue um 3xx só quando isso não entrega nada a ninguém.
 
     O `urllib` reenvia os cabeçalhos ao destino de um redirecionamento, o
@@ -481,64 +481,64 @@ class _RedirecionamentoContido(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if req.data is not None or req.has_header("Authorization"):
             return None
-        if not _transporte_seguro(newurl):
+        if not _secure_transport(newurl):
             return None
-        if _e_loopback(newurl) and not _e_loopback(req.full_url):
+        if _is_loopback(newurl) and not _is_loopback(req.full_url):
             return None
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 # O envio de `_pedir`: o mesmo do `urlopen`, com o redirecionamento contido.
-_ABRIR = urllib.request.build_opener(_RedirecionamentoContido).open
+_OPENER = urllib.request.build_opener(_ContainedRedirect).open
 
 
-def _pedir(url: str, dados: Optional[bytes] = None,
-           cabecalhos: Optional[Dict[str, str]] = None,
+def _http_request(url: str, data: Optional[bytes] = None,
+           headers: Optional[Dict[str, str]] = None,
            timeout: float = TIMEOUT_TOKEN) -> dict:
     """Uma chamada HTTP que devolve JSON, ou levanta FalhaDeSSO."""
-    if not _transporte_seguro(url):
-        raise FalhaDeSSO(f"endereco sem TLS fora do loopback: {url}")
-    pedido = urllib.request.Request(url, data=dados, headers=cabecalhos or {})
+    if not _secure_transport(url):
+        raise SSOFailure(f"endereco sem TLS fora do loopback: {url}")
+    request = urllib.request.Request(url, data=data, headers=headers or {})
     try:
-        with _ABRIR(pedido, timeout=timeout) as resposta:
-            corpo = resposta.read()
-    except urllib.error.HTTPError as erro:
+        with _OPENER(request, timeout=timeout) as response:
+            body = response.read()
+    except urllib.error.HTTPError as error:
         try:
-            erro.close()
+            error.close()
         except Exception:
             pass
-        if 300 <= erro.code < 400:
-            raise FalhaDeSSO(
-                f"o provedor redirecionou (HTTP {erro.code}) e o redirecionamento não foi seguido"
-            ) from erro
-        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
-    except (urllib.error.URLError, OSError) as erro:
-        raise FalhaDeSSO(f"falha ao falar com o provedor: {erro}") from erro
-    except http.client.HTTPException as erro:
+        if 300 <= error.code < 400:
+            raise SSOFailure(
+                f"o provedor redirecionou (HTTP {error.code}) e o redirecionamento não foi seguido"
+            ) from error
+        raise SSOFailure(f"falha ao falar com o provedor: {error}") from error
+    except (urllib.error.URLError, OSError) as error:
+        raise SSOFailure(f"falha ao falar com o provedor: {error}") from error
+    except http.client.HTTPException as error:
         # Linha de status que não é HTTP, ou corpo cortado antes do fim: sem
         # isto a volta do provedor morria num traceback, e a pessoa via a
         # conexão cair em vez da página de falha. Só o tipo: o texto é o que o
         # outro lado mandou.
-        raise FalhaDeSSO(
-            f"o provedor respondeu algo que não é HTTP ({type(erro).__name__})"
-        ) from erro
-    except ValueError as erro:
+        raise SSOFailure(
+            f"o provedor respondeu algo que não é HTTP ({type(error).__name__})"
+        ) from error
+    except ValueError as error:
         # Só o tipo. Este erro nasce antes da rede, ao montar o pedido, e o
         # texto dele cita o cabeçalho recusado: o `Authorization` inteiro, com o
         # access_token, ia parar na linha `[SSO]` do log.
-        raise FalhaDeSSO(
-            f"falha ao falar com o provedor: pedido não montado ({type(erro).__name__})"
-        ) from erro
+        raise SSOFailure(
+            f"falha ao falar com o provedor: pedido não montado ({type(error).__name__})"
+        ) from error
     try:
-        documento = json.loads(corpo.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError) as erro:
-        raise FalhaDeSSO("o provedor respondeu algo que não é JSON") from erro
-    if not isinstance(documento, dict):
-        raise FalhaDeSSO("o provedor respondeu JSON que não é um objeto")
-    return documento
+        document = json.loads(body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError) as error:
+        raise SSOFailure("o provedor respondeu algo que não é JSON") from error
+    if not isinstance(document, dict):
+        raise SSOFailure("o provedor respondeu JSON que não é um objeto")
+    return document
 
 
-def descobrir(issuer: str, agora: Optional[float] = None) -> dict:
+def discover(issuer: str, now: Optional[float] = None) -> dict:
     """Documento de descoberta do issuer, com cache de uma hora por processo.
 
     Levanta FalhaDeSSO por qualquer motivo -- inclusive por um que acabou de
@@ -547,68 +547,68 @@ def descobrir(issuer: str, agora: Optional[float] = None) -> dict:
     """
     issuer = (issuer or "").rstrip("/")
     if not issuer:
-        raise FalhaDeSSO("issuer não configurado")
-    if not _transporte_seguro(issuer):
-        raise FalhaDeSSO("issuer sem TLS fora do loopback")
-    agora = agora if agora is not None else time.time()
-    with _trava:
-        guardado = _descobertas.get(issuer)
-        if guardado and guardado[0] > agora:
-            if guardado[1] is None:
-                raise FalhaDeSSO("a descoberta falhou há pouco e ainda está memorizada")
-            return guardado[1]
+        raise SSOFailure("issuer não configurado")
+    if not _secure_transport(issuer):
+        raise SSOFailure("issuer sem TLS fora do loopback")
+    now = now if now is not None else time.time()
+    with _lock:
+        stored = _discoveries.get(issuer)
+        if stored and stored[0] > now:
+            if stored[1] is None:
+                raise SSOFailure("a descoberta falhou há pouco e ainda está memorizada")
+            return stored[1]
 
     try:
-        documento = _pedir(
-            issuer + "/.well-known/openid-configuration", timeout=TIMEOUT_DESCOBERTA
+        document = _http_request(
+            issuer + "/.well-known/openid-configuration", timeout=DISCOVERY_TIMEOUT
         )
 
         # Defesa contra mix-up: o documento tem de se declarar do MESMO issuer
         # que está configurado aqui. Sem esta conferência, um provedor hostil
         # que responda pelo endereço configurado pode se apresentar como outro.
-        if str(documento.get("issuer", "")).rstrip("/") != issuer:
-            raise FalhaDeSSO("o documento de descoberta declara outro issuer")
-        for campo in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
-            alvo = str(documento.get(campo) or "")
-            if not alvo:
-                raise FalhaDeSSO(f"o documento de descoberta não traz {campo}")
+        if str(document.get("issuer", "")).rstrip("/") != issuer:
+            raise SSOFailure("o documento de descoberta declara outro issuer")
+        for field_name in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
+            target = str(document.get(field_name) or "")
+            if not target:
+                raise SSOFailure(f"o documento de descoberta não traz {field_name}")
             # O endereço é recusado AQUI, e não só na hora de usá-lo: um
             # documento que aponta o token_endpoint para `http://` não vale nada
             # inteiro, e guardá-lo seria repetir a recusa a cada passo.
-            if not _transporte_seguro(alvo):
-                raise FalhaDeSSO(f"{campo} do documento de descoberta está sem TLS")
-    except Exception as erro:
-        _log.warning("SSO: a descoberta do emissor falhou (%s)", erro)
-        with _trava:
-            _descobertas[issuer] = (agora + VALIDADE_DA_FALHA_DE_DESCOBERTA, None)
-        if isinstance(erro, FalhaDeSSO):
+            if not _secure_transport(target):
+                raise SSOFailure(f"{field_name} do documento de descoberta está sem TLS")
+    except Exception as error:
+        _log.warning("SSO: a descoberta do emissor falhou (%s)", error)
+        with _lock:
+            _discoveries[issuer] = (now + DISCOVERY_FAILURE_TTL, None)
+        if isinstance(error, SSOFailure):
             raise
-        raise FalhaDeSSO(f"descoberta falhou: {type(erro).__name__}") from erro
+        raise SSOFailure(f"descoberta falhou: {type(error).__name__}") from error
 
-    with _trava:
-        _descobertas[issuer] = (agora + VALIDADE_DA_DESCOBERTA, documento)
-    return documento
+    with _lock:
+        _discoveries[issuer] = (now + DISCOVERY_TTL, document)
+    return document
 
 
-def esquece_descobertas() -> None:
+def forget_discoveries() -> None:
     """Zera o cache. Existe para a suíte, e para um reload futuro."""
-    with _trava:
-        _descobertas.clear()
+    with _lock:
+        _discoveries.clear()
 
 
 # ---------------------------------------------------------------------------
 # OIDC
 # ---------------------------------------------------------------------------
 
-def novo_segredo_de_fluxo() -> str:
+def new_flow_secret() -> str:
     return secrets.token_urlsafe(32)
 
 
-def novo_verificador() -> str:
+def new_verifier() -> str:
     return secrets.token_urlsafe(64)
 
 
-def desafio_de(verificador: str) -> str:
+def challenge_for(verifier: str) -> str:
     """PKCE S256, base64url sem preenchimento.
 
     **Sempre** S256, nunca "plain": o painel roda em HTTP no loopback, o `code`
@@ -616,12 +616,12 @@ def desafio_de(verificador: str) -> str:
     não protegem contra um code interceptado, e a decisão não muda com o
     ambiente -- atrás de um túnel HTTPS o risco cai, mas o custo de S256 é zero.
     """
-    resumo = hashlib.sha256((verificador or "").encode("ascii")).digest()
-    return base64.urlsafe_b64encode(resumo).decode("ascii").rstrip("=")
+    digest = hashlib.sha256((verifier or "").encode("ascii")).digest()
+    return base64.urlsafe_b64encode(digest).decode("ascii").rstrip("=")
 
 
-def parametros_de_autorizacao(config: ConfiguracaoSSO, state: str, nonce: str,
-                              desafio: str) -> Dict[str, str]:
+def authorization_params(config: SSOConfig, state: str, nonce: str,
+                              challenge: str) -> Dict[str, str]:
     """Os campos da ida, separados de como eles viram endereço.
 
     Quem já calculou o desafio PKCE monta a URL com estes campos sem refazer a
@@ -630,11 +630,11 @@ def parametros_de_autorizacao(config: ConfiguracaoSSO, state: str, nonce: str,
     return {
         "response_type": "code",
         "client_id": config.client_id,
-        "redirect_uri": config.url_de_retorno(),
-        "scope": config.escopos or ESCOPOS_PADRAO,
+        "redirect_uri": config.callback_url(),
+        "scope": config.scopes or DEFAULT_SCOPES,
         "state": state,
         "nonce": nonce,
-        "code_challenge": desafio,
+        "code_challenge": challenge,
         "code_challenge_method": "S256",
         # Escolher a conta explicitamente: sem isto, quem já está logado no
         # provedor com OUTRA conta entra com ela sem ver qual é.
@@ -642,58 +642,58 @@ def parametros_de_autorizacao(config: ConfiguracaoSSO, state: str, nonce: str,
     }
 
 
-def url_de_autorizacao(documento: dict, config: ConfiguracaoSSO,
-                       state: str, nonce: str, verificador: str) -> str:
+def authorization_url(document: dict, config: SSOConfig,
+                       state: str, nonce: str, verifier: str) -> str:
     """Endereço para onde o navegador é enviado, já com PKCE."""
-    destino = str(documento.get("authorization_endpoint") or "")
-    juncao = "&" if "?" in destino else "?"
-    return destino + juncao + urllib.parse.urlencode(
-        parametros_de_autorizacao(config, state, nonce, desafio_de(verificador))
+    target = str(document.get("authorization_endpoint") or "")
+    separator = "&" if "?" in target else "?"
+    return target + separator + urllib.parse.urlencode(
+        authorization_params(config, state, nonce, challenge_for(verifier))
     )
 
 
-def troca_o_code(documento: dict, config: ConfiguracaoSSO, segredo: str,
-                 code: str, verificador: str) -> dict:
+def exchange_code(document: dict, config: SSOConfig, secret: str,
+                 code: str, verifier: str) -> dict:
     """Troca o `code` pelos tokens, autenticando o cliente por client_secret_basic."""
-    corpo = urllib.parse.urlencode({
+    body = urllib.parse.urlencode({
         "grant_type": "authorization_code",
         "code": code,
         # O MESMO endereço enviado na ida, e sempre o da configuração.
-        "redirect_uri": config.url_de_retorno(),
-        "code_verifier": verificador,
+        "redirect_uri": config.callback_url(),
+        "code_verifier": verifier,
     }).encode("utf-8")
-    credencial = "{}:{}".format(
+    credential = "{}:{}".format(
         urllib.parse.quote(config.client_id, safe=""),
-        urllib.parse.quote(segredo, safe=""),
+        urllib.parse.quote(secret, safe=""),
     )
-    cabecalhos = {
+    headers = {
         "Content-Type": "application/x-www-form-urlencoded",
         "Accept": "application/json",
-        "Authorization": "Basic " + base64.b64encode(credencial.encode("utf-8")).decode("ascii"),
+        "Authorization": "Basic " + base64.b64encode(credential.encode("utf-8")).decode("ascii"),
     }
-    resposta = _pedir(str(documento.get("token_endpoint") or ""), corpo, cabecalhos)
-    if resposta.get("error"):
-        raise FalhaDeSSO("o provedor recusou a troca do code")
-    if not resposta.get("id_token") or not resposta.get("access_token"):
-        raise FalhaDeSSO("a troca do code não devolveu os dois tokens")
-    return resposta
+    response = _http_request(str(document.get("token_endpoint") or ""), body, headers)
+    if response.get("error"):
+        raise SSOFailure("o provedor recusou a troca do code")
+    if not response.get("id_token") or not response.get("access_token"):
+        raise SSOFailure("a troca do code não devolveu os dois tokens")
+    return response
 
 
-def decodifica_payload(id_token: str) -> dict:
+def decode_payload(id_token: str) -> dict:
     """Lê o corpo do `id_token` sem verificar a assinatura -- ver o topo do módulo."""
-    partes = (id_token or "").split(".")
-    if len(partes) != 3:
-        raise FalhaDeSSO("id_token malformado")
-    corpo = partes[1]
+    parts = (id_token or "").split(".")
+    if len(parts) != 3:
+        raise SSOFailure("id_token malformado")
+    body = parts[1]
     # base64url do JWT vem sem preenchimento; sem isto a decodificação levanta.
-    corpo += "=" * (-len(corpo) % 4)
+    body += "=" * (-len(body) % 4)
     try:
-        return json.loads(base64.urlsafe_b64decode(corpo.encode("ascii")).decode("utf-8"))
-    except (ValueError, UnicodeDecodeError, TypeError) as erro:
-        raise FalhaDeSSO("id_token com corpo ilegível") from erro
+        return json.loads(base64.urlsafe_b64decode(body.encode("ascii")).decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, TypeError) as error:
+        raise SSOFailure("id_token com corpo ilegível") from error
 
 
-def mesmo_texto(a: str, b: str) -> bool:
+def same_text(a: str, b: str) -> bool:
     """Comparação em tempo constante que aceita qualquer texto.
 
     `hmac.compare_digest` levanta TypeError com `str` fora de ASCII, e o `state`
@@ -703,96 +703,96 @@ def mesmo_texto(a: str, b: str) -> bool:
     return hmac.compare_digest(str(a or "").encode("utf-8"), str(b or "").encode("utf-8"))
 
 
-def confere_id_token(payload: dict, config: ConfiguracaoSSO, nonce: str,
-                     agora: Optional[float] = None) -> None:
+def verify_id_token(payload: dict, config: SSOConfig, nonce: str,
+                     now: Optional[float] = None) -> None:
     """Lista fechada de conferências. Levanta FalhaDeSSO na primeira que falhar."""
-    agora = agora if agora is not None else time.time()
+    now = now if now is not None else time.time()
 
     if str(payload.get("iss", "")).rstrip("/") != config.issuer:
-        raise FalhaDeSSO("iss do id_token difere do issuer configurado")
+        raise SSOFailure("iss do id_token difere do issuer configurado")
 
-    audiencia = payload.get("aud")
-    audiencias = audiencia if isinstance(audiencia, list) else [audiencia]
-    if config.client_id not in [str(item) for item in audiencias if item is not None]:
-        raise FalhaDeSSO("aud do id_token não contém o client_id")
-    if len(audiencias) > 1 and str(payload.get("azp", "")) != config.client_id:
-        raise FalhaDeSSO("id_token com várias audiências e azp que não é nosso")
+    audience = payload.get("aud")
+    audiences = audience if isinstance(audience, list) else [audience]
+    if config.client_id not in [str(item) for item in audiences if item is not None]:
+        raise SSOFailure("aud do id_token não contém o client_id")
+    if len(audiences) > 1 and str(payload.get("azp", "")) != config.client_id:
+        raise SSOFailure("id_token com várias audiências e azp que não é nosso")
 
     try:
-        expira = float(payload.get("exp"))
-        emitido = float(payload.get("iat"))
-    except (TypeError, ValueError) as erro:
-        raise FalhaDeSSO("id_token sem exp/iat utilizáveis") from erro
-    if expira <= agora:
-        raise FalhaDeSSO("id_token expirado")
-    if abs(agora - emitido) > TOLERANCIA_DE_RELOGIO:
-        raise FalhaDeSSO("iat fora da tolerância: confira o relógio do container")
+        expires = float(payload.get("exp"))
+        issued_at = float(payload.get("iat"))
+    except (TypeError, ValueError) as error:
+        raise SSOFailure("id_token sem exp/iat utilizáveis") from error
+    if expires <= now:
+        raise SSOFailure("id_token expirado")
+    if abs(now - issued_at) > CLOCK_SKEW:
+        raise SSOFailure("iat fora da tolerância: confira o relógio do container")
 
-    if not mesmo_texto(str(payload.get("nonce", "")), nonce):
-        raise FalhaDeSSO("nonce do id_token difere do que saiu daqui")
-
-
-_estados_consumidos: Dict[str, float] = {}
+    if not same_text(str(payload.get("nonce", "")), nonce):
+        raise SSOFailure("nonce do id_token difere do que saiu daqui")
 
 
-def estado_ja_usado(state: str, agora: Optional[float] = None) -> bool:
+_consumed_states: Dict[str, float] = {}
+
+
+def state_already_used(state: str, now: Optional[float] = None) -> bool:
     """Uso único do estado da ida. Devolve True se ele JÁ tinha sido gasto.
 
     Apagar o cookie na volta não basta: quem guardou o valor pode reapresentá-lo.
     O `code` também morre na primeira troca -- mas isso depende do provedor, e o
     controle de quem entra neste painel tem de ser nosso.
     """
-    agora = agora if agora is not None else time.time()
-    with _trava:
-        _limpa_o_que_envelheceu(agora)
-        if state in _estados_consumidos:
+    now = now if now is not None else time.time()
+    with _lock:
+        _purge_expired(now)
+        if state in _consumed_states:
             return True
-        _estados_consumidos[state] = agora
+        _consumed_states[state] = now
         return False
 
 
-def busca_userinfo(documento: dict, access_token: str) -> dict:
+def fetch_userinfo(document: dict, access_token: str) -> dict:
     """Ancora o `sub`: o userinfo só responde a quem tem o access_token."""
-    return _pedir(
-        str(documento.get("userinfo_endpoint") or ""),
-        cabecalhos={"Authorization": "Bearer " + str(access_token or ""),
+    return _http_request(
+        str(document.get("userinfo_endpoint") or ""),
+        headers={"Authorization": "Bearer " + str(access_token or ""),
                     "Accept": "application/json"},
     )
 
 
-def _sub_identifica(valor: object) -> bool:
+def _sub_identifies(value: object) -> bool:
     """Um `sub` que aponta alguém: texto com algo dentro, ou número.
 
     `false`, uma lista vazia ou só espaços passavam por "presente" e conferiam
     com o mesmo valor do outro lado, tanto quanto o vazio que já era recusado.
     """
-    if isinstance(valor, bool):
+    if isinstance(value, bool):
         return False
-    if isinstance(valor, (int, float)):
+    if isinstance(value, (int, float)):
         return True
-    return isinstance(valor, str) and bool(valor.strip())
+    return isinstance(value, str) and bool(value.strip())
 
 
-def email_do_userinfo(userinfo: dict, payload: dict) -> str:
+def email_from_userinfo(userinfo: dict, payload: dict) -> str:
     """Confere o vínculo e devolve o e-mail verificado, ou levanta."""
     # OIDC Core 5.3.2: o `sub` do userinfo TEM de ser o mesmo do id_token.
     # Ausente nos dois, "igual" não amarra nada: vazio conferia com vazio.
-    sub_do_token = payload.get("sub")
-    sub_do_userinfo = userinfo.get("sub")
-    if not _sub_identifica(sub_do_token) or not _sub_identifica(sub_do_userinfo):
-        raise FalhaDeSSO("o provedor não devolveu sub no id_token e no userinfo")
-    if not mesmo_texto(str(sub_do_userinfo), str(sub_do_token)):
-        raise FalhaDeSSO("sub do userinfo difere do sub do id_token")
-    verificado = userinfo.get("email_verified")
-    if verificado is None:
-        verificado = payload.get("email_verified")
+    token_sub = payload.get("sub")
+    userinfo_sub = userinfo.get("sub")
+    if not _sub_identifies(token_sub) or not _sub_identifies(userinfo_sub):
+        raise SSOFailure("o provedor não devolveu sub no id_token e no userinfo")
+    if not same_text(str(userinfo_sub), str(token_sub)):
+        raise SSOFailure("sub do userinfo difere do sub do id_token")
+    verified = userinfo.get("email_verified")
+    if verified is None:
+        verified = payload.get("email_verified")
     # Sem esta conferência, qualquer conta com e-mail não confirmado no provedor
     # passaria pela allowlist de domínio.
-    if verificado is not True and str(verificado).lower() != "true":
-        raise FalhaDeSSO("o provedor não afirma que o e-mail foi verificado")
+    if verified is not True and str(verified).lower() != "true":
+        raise SSOFailure("o provedor não afirma que o e-mail foi verificado")
     email = str(userinfo.get("email") or payload.get("email") or "").strip().lower()
     if not email:
-        raise FalhaDeSSO("o provedor não devolveu e-mail")
+        raise SSOFailure("o provedor não devolveu e-mail")
     return email
 
 
@@ -805,79 +805,79 @@ def email_do_userinfo(userinfo: dict, payload: dict) -> str:
 # requisições pendentes (que é o que dá sentido ao `InResponseTo`) e o cache de
 # repetição do ID da asserção -- a biblioteca NÃO guarda IDs já consumidos.
 
-_saml_disponivel: Optional[bool] = None
+_saml_available: Optional[bool] = None
 
 
-def saml_disponivel() -> bool:
+def saml_available() -> bool:
     """A biblioteca de SAML está instalada nesta imagem?
 
     Import preguiçoso e resultado guardado: quem só quer OIDC não carrega nada,
     e a aba SAML da tela aparece desabilitada com a mensagem traduzida em vez de
     o painel quebrar.
     """
-    global _saml_disponivel
-    if _saml_disponivel is None:
+    global _saml_available
+    if _saml_available is None:
         try:
             import onelogin.saml2.auth  # noqa: F401
-            _saml_disponivel = True
+            _saml_available = True
         except Exception:
-            _saml_disponivel = False
-    return _saml_disponivel
+            _saml_available = False
+    return _saml_available
 
 
-def _limpa_o_que_envelheceu(agora: float) -> None:
+def _purge_expired(now: float) -> None:
     """Descarta o que saiu da janela, para a memória não crescer sem limite."""
-    for guardado in (_pendentes, _assercoes_consumidas, _estados_consumidos):
-        for identificador in list(guardado):
-            if agora - guardado[identificador] > VALIDADE_DO_PENDENTE:
-                guardado.pop(identificador, None)
+    for stored in (_pending, _consumed_assertions, _consumed_states):
+        for identifier in list(stored):
+            if now - stored[identifier] > PENDING_TTL:
+                stored.pop(identifier, None)
 
 
-def novo_id_de_requisicao() -> str:
+def new_request_id() -> str:
     """ID de AuthnRequest. Começa com "_" porque xs:ID não aceita dígito inicial."""
     return "_" + secrets.token_hex(16)
 
 
-def registra_pendente(identificador: str, agora: Optional[float] = None) -> None:
+def register_pending(identifier: str, now: Optional[float] = None) -> None:
     """Anota uma AuthnRequest à espera de resposta, com teto duro de memória."""
-    agora = agora if agora is not None else time.time()
-    with _trava:
-        _limpa_o_que_envelheceu(agora)
-        if len(_pendentes) >= LIMITE_DE_PENDENTES:
+    now = now if now is not None else time.time()
+    with _lock:
+        _purge_expired(now)
+        if len(_pending) >= PENDING_LIMIT:
             # Descarta o mais antigo: a rota é pública, e sem teto ela vira
             # consumo de memória ilimitado.
-            mais_antigo = min(_pendentes, key=_pendentes.get)
-            _pendentes.pop(mais_antigo, None)
-        _pendentes[identificador] = agora
+            oldest = min(_pending, key=_pending.get)
+            _pending.pop(oldest, None)
+        _pending[identifier] = now
 
 
-def consome_pendente(identificador: str, agora: Optional[float] = None) -> bool:
+def consume_pending(identifier: str, now: Optional[float] = None) -> bool:
     """Uso único: a mesma resposta não vale duas vezes."""
-    agora = agora if agora is not None else time.time()
-    if not identificador:
+    now = now if now is not None else time.time()
+    if not identifier:
         return False
-    with _trava:
-        _limpa_o_que_envelheceu(agora)
-        return _pendentes.pop(identificador, None) is not None
+    with _lock:
+        _purge_expired(now)
+        return _pending.pop(identifier, None) is not None
 
 
-def assercao_ja_usada(identificador: str, agora: Optional[float] = None) -> bool:
+def assertion_already_used(identifier: str, now: Optional[float] = None) -> bool:
     """Cache de repetição: dentro da janela de validade, um ID vale uma vez só."""
-    agora = agora if agora is not None else time.time()
-    with _trava:
-        _limpa_o_que_envelheceu(agora)
-        if identificador in _assercoes_consumidas:
+    now = now if now is not None else time.time()
+    with _lock:
+        _purge_expired(now)
+        if identifier in _consumed_assertions:
             return True
-        _assercoes_consumidas[identificador] = agora
+        _consumed_assertions[identifier] = now
         return False
 
 
-def esquece_estado_de_fluxo() -> None:
+def forget_flow_state() -> None:
     """Zera pendentes, repetições e estados gastos. Existe para a suíte."""
-    with _trava:
-        _pendentes.clear()
-        _assercoes_consumidas.clear()
-        _estados_consumidos.clear()
+    with _lock:
+        _pending.clear()
+        _consumed_assertions.clear()
+        _consumed_states.clear()
 
 
 # InResponseTo do elemento raiz. Serve APENAS para achar qual AuthnRequest nossa
@@ -894,19 +894,19 @@ def in_response_to(saml_response: str) -> str:
     vítima uma asserção legítima da conta DELE.
     """
     try:
-        cru = base64.b64decode(saml_response or "", validate=False)
-    except Exception as erro:
-        raise FalhaDeSSO("SAMLResponse não é base64") from erro
-    achado = _RX_IN_RESPONSE_TO.search(cru.decode("utf-8", "replace"))
-    if not achado:
-        raise FalhaDeSSO("resposta sem InResponseTo (iniciada pelo IdP) é recusada")
-    return achado.group(1)
+        raw_bytes = base64.b64decode(saml_response or "", validate=False)
+    except Exception as error:
+        raise SSOFailure("SAMLResponse não é base64") from error
+    match = _RX_IN_RESPONSE_TO.search(raw_bytes.decode("utf-8", "replace"))
+    if not match:
+        raise SSOFailure("resposta sem InResponseTo (iniciada pelo IdP) é recusada")
+    return match.group(1)
 
 
-def _atributo(valor: str) -> str:
+def _attribute(value: str) -> str:
     """Escapa um valor para caber num atributo XML."""
     return (
-        str(valor or "")
+        str(value or "")
         .replace("&", "&amp;")
         .replace("<", "&lt;")
         .replace(">", "&gt;")
@@ -914,8 +914,8 @@ def _atributo(valor: str) -> str:
     )
 
 
-def monta_authn_request(config: Any, identificador: str,
-                        agora: Optional[float] = None) -> str:
+def build_authn_request(config: Any, identifier: str,
+                        now: Optional[float] = None) -> str:
     """AuthnRequest mínima, NÃO assinada.
 
     Assinar exigiria uma chave privada do SP -- mais um segredo, mais um arquivo
@@ -923,23 +923,23 @@ def monta_authn_request(config: Any, identificador: str,
     versão, com a chave seguindo a mesma regra do segredo OIDC.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    agora = agora if agora is not None else time.time()
-    instante = datetime.fromtimestamp(agora, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        config = _config_from(config)
+    now = now if now is not None else time.time()
+    instant = datetime.fromtimestamp(now, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return (
         '<samlp:AuthnRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"'
         ' xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"'
-        f' ID="{_atributo(identificador)}" Version="2.0"'
-        f' IssueInstant="{instante}"'
-        f' Destination="{_atributo(config.idp_sso_url)}"'
-        f' AssertionConsumerServiceURL="{_atributo(config.url_do_acs())}"'
+        f' ID="{_attribute(identifier)}" Version="2.0"'
+        f' IssueInstant="{instant}"'
+        f' Destination="{_attribute(config.idp_sso_url)}"'
+        f' AssertionConsumerServiceURL="{_attribute(config.acs_url())}"'
         ' ProtocolBinding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST">'
-        f'<saml:Issuer>{_atributo(config.entity_id())}</saml:Issuer>'
+        f'<saml:Issuer>{_attribute(config.entity_id())}</saml:Issuer>'
         '</samlp:AuthnRequest>'
     )
 
 
-def url_de_ida_saml(config: Any, xml: str) -> str:
+def saml_redirect_url(config: Any, xml: str) -> str:
     """HTTP-Redirect binding: deflate cru, base64 e querystring.
 
     Não é HTTP-POST binding porque um `<form action="https://idp/...">` bateria
@@ -947,15 +947,15 @@ def url_de_ida_saml(config: Any, xml: str) -> str:
     submissão e nada na tela explica por quê.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
+        config = _config_from(config)
     compressor = zlib.compressobj(9, zlib.DEFLATED, -zlib.MAX_WBITS)
-    cru = compressor.compress(xml.encode("utf-8")) + compressor.flush()
-    parametro = base64.b64encode(cru).decode("ascii")
-    juncao = "&" if "?" in config.idp_sso_url else "?"
-    return config.idp_sso_url + juncao + urllib.parse.urlencode({"SAMLRequest": parametro})
+    raw_bytes = compressor.compress(xml.encode("utf-8")) + compressor.flush()
+    param = base64.b64encode(raw_bytes).decode("ascii")
+    separator = "&" if "?" in config.idp_sso_url else "?"
+    return config.idp_sso_url + separator + urllib.parse.urlencode({"SAMLRequest": param})
 
 
-def configuracao_da_biblioteca(config: Any) -> dict:
+def library_settings(config: Any) -> dict:
     """Settings do `python3-saml`, com os defaults perigosos sobrescritos.
 
     Por padrão a biblioteca monta a URL do ACS a partir de `http_host`/`https`
@@ -963,14 +963,14 @@ def configuracao_da_biblioteca(config: Any) -> dict:
     fechamos no OIDC. Aqui tudo sai de `sso.base_url`.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
+        config = _config_from(config)
     return {
         "strict": True,
         "debug": False,
         "sp": {
             "entityId": config.entity_id(),
             "assertionConsumerService": {
-                "url": config.url_do_acs(),
+                "url": config.acs_url(),
                 "binding": "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
             },
             "NameIDFormat": "urn:oasis:names:tc:SAML:2.0:nameid-format:emailAddress",
@@ -1000,15 +1000,15 @@ def configuracao_da_biblioteca(config: Any) -> dict:
     }
 
 
-def dados_da_requisicao(config: Any, post: Dict[str, str]) -> dict:
+def request_data(config: Any, post: Dict[str, str]) -> dict:
     """O dicionário que a biblioteca lê no lugar da requisição.
 
     Montado por NÓS a partir de `sso.base_url`: nenhum cabeçalho da requisição
     entra aqui, que é o que impede o cliente de escolher o `Destination` aceito.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    partes = urllib.parse.urlsplit(config.base_url)
+        config = _config_from(config)
+    parts = urllib.parse.urlsplit(config.base_url)
     # A porta viaja DENTRO do `http_host`, e não num campo próprio. O campo
     # separado está obsoleto na biblioteca, e preenchê-lo com vazio -- o que
     # acontece quando a `base_url` não declara porta -- fazia a biblioteca
@@ -1016,16 +1016,16 @@ def dados_da_requisicao(config: Any, post: Dict[str, str]) -> dict:
     # número, e recusar a própria asserção correta dizendo que o destino não
     # batia. Encontrado na bancada, com asserção assinada de verdade.
     return {
-        "https": "on" if partes.scheme == "https" else "off",
-        "http_host": partes.netloc,
-        "script_name": urllib.parse.urlsplit(config.url_do_acs()).path,
+        "https": "on" if parts.scheme == "https" else "off",
+        "http_host": parts.netloc,
+        "script_name": urllib.parse.urlsplit(config.acs_url()).path,
         "get_data": {},
         "post_data": dict(post or {}),
     }
 
 
-def processa_resposta_saml(config: Any, saml_response: str,
-                           id_pendente: str, agora: Optional[float] = None) -> str:
+def process_saml_response(config: Any, saml_response: str,
+                           pending_id: str, now: Optional[float] = None) -> str:
     """Valida a resposta do IdP e devolve o e-mail. Levanta FalhaDeSSO se algo falhar.
 
     A assinatura, o `Audience`, as janelas de tempo, o `Destination` e o
@@ -1035,90 +1035,90 @@ def processa_resposta_saml(config: Any, saml_response: str,
     que não se faz com regex nem com `xml.etree`.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    if not saml_disponivel():
-        raise FalhaDeSSO("SAML2 não está disponível nesta imagem")
+        config = _config_from(config)
+    if not saml_available():
+        raise SSOFailure("SAML2 não está disponível nesta imagem")
     from onelogin.saml2.auth import OneLogin_Saml2_Auth  # import preguiçoso
 
-    autenticacao = OneLogin_Saml2_Auth(
-        dados_da_requisicao(config, {"SAMLResponse": saml_response}),
-        configuracao_da_biblioteca(config),
+    saml_auth = OneLogin_Saml2_Auth(
+        request_data(config, {"SAMLResponse": saml_response}),
+        library_settings(config),
     )
     # `request_id` é o que liga o NOSSO conjunto de pendentes à validação da
     # biblioteca: sem ele, `InResponseTo` não é conferido contra nada.
-    autenticacao.process_response(request_id=id_pendente)
-    erros = autenticacao.get_errors()
-    if erros or not autenticacao.is_authenticated():
+    saml_auth.process_response(request_id=pending_id)
+    errors = saml_auth.get_errors()
+    if errors or not saml_auth.is_authenticated():
         # O motivo detalhado da biblioteca vai junto: ele nomeia QUAL condição
         # falhou (prazo, audiência, destino, assinatura) e é o que torna o log
         # interno útil. Não carrega credencial -- a asserção em si nunca entra.
-        raise FalhaDeSSO(
+        raise SSOFailure(
             "a biblioteca recusou a asserção: "
-            + ", ".join(erros)
-            + " (" + str(autenticacao.get_last_error_reason() or "sem detalhe") + ")"
+            + ", ".join(errors)
+            + " (" + str(saml_auth.get_last_error_reason() or "sem detalhe") + ")"
         )
 
     # Repetição dentro da janela de validade: a biblioteca NÃO guarda IDs já
     # consumidos, então este controle é nosso.
-    identificador = autenticacao.get_last_assertion_id()
-    if identificador and assercao_ja_usada(identificador, agora):
-        raise FalhaDeSSO("asserção repetida dentro da janela de validade")
+    identifier = saml_auth.get_last_assertion_id()
+    if identifier and assertion_already_used(identifier, now):
+        raise SSOFailure("asserção repetida dentro da janela de validade")
 
-    email = str(autenticacao.get_nameid() or "").strip().lower()
+    email = str(saml_auth.get_nameid() or "").strip().lower()
     if "@" not in email:
-        atributos = autenticacao.get_attributes() or {}
-        for nome in ("email", "mail", "urn:oid:0.9.2342.19200300.100.1.3",
+        attributes = saml_auth.get_attributes() or {}
+        for name in ("email", "mail", "urn:oid:0.9.2342.19200300.100.1.3",
                      "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"):
-            valores = atributos.get(nome) or []
-            if valores:
-                email = str(valores[0]).strip().lower()
+            values = attributes.get(name) or []
+            if values:
+                email = str(values[0]).strip().lower()
                 break
     if "@" not in email:
-        raise FalhaDeSSO("a asserção não traz e-mail")
+        raise SSOFailure("a asserção não traz e-mail")
     return email
 
 
-def metadata_do_sp(config: Any) -> str:
+def sp_metadata(config: Any) -> str:
     """XML de metadados que o operador entrega ao IdP.
 
     Servido apenas COM sessão: não há pressa nenhuma em publicá-lo sem login, e
     cada rota pública a mais é superfície a mais.
     """
     if isinstance(config, dict):
-        config = _configuracao_de(config)
-    if not saml_disponivel():
-        raise FalhaDeSSO("SAML2 não está disponível nesta imagem")
+        config = _config_from(config)
+    if not saml_available():
+        raise SSOFailure("SAML2 não está disponível nesta imagem")
     from onelogin.saml2.settings import OneLogin_Saml2_Settings  # import preguiçoso
 
-    ajustes = OneLogin_Saml2_Settings(configuracao_da_biblioteca(config), sp_validation_only=True)
-    metadados = ajustes.get_sp_metadata()
+    saml_settings = OneLogin_Saml2_Settings(library_settings(config), sp_validation_only=True)
+    metadata = saml_settings.get_sp_metadata()
     # A biblioteca devolve `bytes` quando o SP tem certificado e `str` quando
     # não tem -- e o nosso não tem, porque a AuthnRequest não é assinada nesta
     # versão. Tratar os dois casos evita um AttributeError subindo até o
     # handler, onde nada o capturaria.
-    if isinstance(metadados, bytes):
-        return metadados.decode("utf-8")
-    return str(metadados)
+    if isinstance(metadata, bytes):
+        return metadata.decode("utf-8")
+    return str(metadata)
 
 
 # ---------------------------------------------------------------------------
 # Testes de Conexão (OIDC e SAML2)
 # ---------------------------------------------------------------------------
 
-def testar_conexao_oidc(issuer: str, client_id: str = "", client_secret: str = "",
+def check_oidc_connection(issuer: str, client_id: str = "", client_secret: str = "",
                         base_url: str = "") -> Tuple[bool, str]:
     """Testa a conexão com o provedor OIDC consultando o documento de descoberta."""
     issuer = (issuer or "").strip().rstrip("/")
     if not issuer:
         return False, "O emissor (issuer) não foi informado."
-    partes = urllib.parse.urlsplit(issuer)
-    if partes.query or partes.fragment or not partes.netloc:
+    parts = urllib.parse.urlsplit(issuer)
+    if parts.query or parts.fragment or not parts.netloc:
         return False, "O emissor deve ser uma URL válida sem consulta ou fragmento."
-    if not _transporte_seguro(issuer):
+    if not _secure_transport(issuer):
         return False, "O emissor deve utilizar HTTPS (exceto no loopback)."
-    limpa_cache_descoberta()
+    clear_discovery_cache()
     try:
-        doc = descobrir(issuer)
+        doc = discover(issuer)
     except Exception as e:
         return False, f"Falha ao obter documento de descoberta: {e}"
 
@@ -1129,15 +1129,13 @@ def testar_conexao_oidc(issuer: str, client_id: str = "", client_secret: str = "
         val = str(doc.get(endpoint) or "")
         if not val:
             return False, f"Documento de descoberta não contém '{endpoint}'."
-        if not _transporte_seguro(val):
+        if not _secure_transport(val):
             return False, f"Endpoint '{endpoint}' não utiliza HTTPS."
 
     return True, "Conexão OIDC validada com sucesso! Endpoints encontrados."
 
-testa_conexao_oidc = testar_conexao_oidc
 
-
-def testar_conexao_saml(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
+def check_saml_connection(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
                         base_url: str = "") -> Tuple[bool, str]:
     """Testa a configuração do IdP SAML2 e a geração de metadados do SP."""
     idp_entity_id = (idp_entity_id or "").strip()
@@ -1148,36 +1146,36 @@ def testar_conexao_saml(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
         return False, "O Entity ID do IdP é obrigatório."
     if not idp_sso_url:
         return False, "A URL de SSO do IdP é obrigatória."
-    if not _transporte_seguro(idp_sso_url):
+    if not _secure_transport(idp_sso_url):
         return False, "A URL do IdP SSO deve utilizar HTTPS (exceto no loopback)."
     if not idp_cert:
         return False, "O certificado X.509 do IdP é obrigatório."
 
-    cert_limpo = idp_cert.replace("-----BEGIN CERTIFICATE-----", "").replace("-----END CERTIFICATE-----", "").strip()
-    cert_limpo = "".join(cert_limpo.split())
-    if len(cert_limpo) < 64:
+    clean_cert = idp_cert.replace("-----BEGIN CERTIFICATE-----", "").replace("-----END CERTIFICATE-----", "").strip()
+    clean_cert = "".join(clean_cert.split())
+    if len(clean_cert) < 64:
         return False, "Certificado X.509 parece truncado ou inválido."
 
     try:
-        base64.b64decode(cert_limpo, validate=True)
+        base64.b64decode(clean_cert, validate=True)
     except Exception:
         return False, "Certificado X.509 em formato inválido (base64 inválido)."
 
-    if not saml_disponivel():
+    if not saml_available():
         return False, "A biblioteca python3-saml não está instalada nesta imagem."
 
     try:
         base = (base_url or "https://localhost").rstrip("/")
-        cfg_teste = ConfiguracaoSSO(
-            provedor="saml",
-            saml_habilitado=True,
+        check_config = SSOConfig(
+            provider="saml",
+            saml_enabled=True,
             base_url=base,
             idp_entity_id=idp_entity_id,
             idp_sso_url=idp_sso_url,
-            idp_cert=cert_limpo,
-            dominios=("exemplo.com",),
+            idp_cert=clean_cert,
+            domains=("exemplo.com",),
         )
-        xml_sp = metadata_do_sp(cfg_teste)
+        xml_sp = sp_metadata(check_config)
         if not xml_sp or ("<md:EntityDescriptor" not in xml_sp and "<EntityDescriptor" not in xml_sp):
             return False, "Falha ao gerar metadados do Service Provider (SP)."
     except Exception as e:
@@ -1185,116 +1183,114 @@ def testar_conexao_saml(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
 
     return True, "Parâmetros e certificado do SAML 2.0 validados com sucesso!"
 
-testa_conexao_saml = testar_conexao_saml
-
 
 # ---------------------------------------------------------------------------
 # Ligação com as rotas deste painel
 # ---------------------------------------------------------------------------
 
-_grava_segredo_no_arquivo = grava_segredo
+_write_secret_file = write_secret
 
-PROVEDORES = ("", "oidc", "saml", "both", "all")
-ROTA_CALLBACK = ROTA_OIDC_CALLBACK
+PROVIDERS = ("", "oidc", "saml", "both", "all")
+ROUTE_CALLBACK = ROUTE_OIDC_CALLBACK
 
 
-def caminho_do_segredo(base_dir: str) -> str:
+def secret_path(base_dir: str) -> str:
     """O arquivo do segredo, ao lado da credencial de recuperação."""
-    return os.path.join(base_dir or ".", ARQUIVO_DO_SEGREDO)
+    return os.path.join(base_dir or ".", SECRET_FILE)
 
 
-def segredo_vem_do_ambiente() -> bool:
+def secret_is_from_env() -> bool:
     """A tela trava o campo quando o ambiente manda, como já faz com a senha."""
-    return bool(segredo_do_ambiente())
+    return bool(secret_from_environment())
 
 
-def ler_segredo(caminho_ou_dir: str):
+def read_secret(path_or_dir: str):
     """O segredo em vigor, ou vazio. Aceita arquivo ou diretório."""
-    if not caminho_ou_dir:
-        return ("", False) if caminho_ou_dir is not None else ""
-    if os.path.isdir(caminho_ou_dir) or not os.path.basename(caminho_ou_dir).endswith(ARQUIVO_DO_SEGREDO):
-        caminho = caminho_do_segredo(caminho_ou_dir) if os.path.isdir(caminho_ou_dir) else caminho_ou_dir
-        return _le_segredo(caminho)[0]
-    return _le_segredo(caminho_ou_dir)
+    if not path_or_dir:
+        return ("", False) if path_or_dir is not None else ""
+    if os.path.isdir(path_or_dir) or not os.path.basename(path_or_dir).endswith(SECRET_FILE):
+        path = secret_path(path_or_dir) if os.path.isdir(path_or_dir) else path_or_dir
+        return _read_secret_value(path)[0]
+    return _read_secret_value(path_or_dir)
 
 
-def grava_segredo(caminho_ou_dir: str, valor: str) -> bool:
+def write_secret(path_or_dir: str, value: str) -> bool:
     """Grava o segredo 0600 no diretório ou arquivo dado. False quando o disco recusa."""
-    if not caminho_ou_dir:
+    if not path_or_dir:
         return False
-    if os.path.isdir(caminho_ou_dir) or not os.path.basename(caminho_ou_dir).endswith(ARQUIVO_DO_SEGREDO):
-        caminho = caminho_do_segredo(caminho_ou_dir)
+    if os.path.isdir(path_or_dir) or not os.path.basename(path_or_dir).endswith(SECRET_FILE):
+        path = secret_path(path_or_dir)
     else:
-        caminho = caminho_ou_dir
-    return _grava_segredo_no_arquivo(caminho, str(valor or "").strip())
+        path = path_or_dir
+    return _write_secret_file(path, str(value or "").strip())
 
 
-def normaliza_base_url(url: str) -> str:
+def normalize_base_url(url: str) -> str:
     return str(url or "").strip().rstrip("/")
 
 
-def url_segura(url: str) -> bool:
+def safe_url(url: str) -> bool:
     """Aceita `https` em qualquer lugar e `http` apenas no loopback."""
-    return _transporte_seguro(url)
+    return _secure_transport(url)
 
 
-def base_url_valida(url: str) -> bool:
+def valid_base_url(url: str) -> bool:
     """Origem pública EXATA: esquema e host, sem caminho, sem consulta."""
     if not url:
         return False
-    partes = urllib.parse.urlsplit(str(url).strip())
-    if partes.scheme not in ("http", "https"):
+    parts = urllib.parse.urlsplit(str(url).strip())
+    if parts.scheme not in ("http", "https"):
         return False
-    if not partes.netloc:
+    if not parts.netloc:
         return False
-    if partes.path not in ("", "/") or partes.query or partes.fragment:
+    if parts.path not in ("", "/") or parts.query or parts.fragment:
         return False
-    return url_segura(url)
+    return safe_url(url)
 
 
 def redirect_uri(config: Dict[str, object]) -> str:
     """SEMPRE da configuração, JAMAIS do cabeçalho `Host`."""
-    return str(config.get("base_url") or "").rstrip("/") + ROTA_OIDC_CALLBACK
+    return str(config.get("base_url") or "").rstrip("/") + ROUTE_OIDC_CALLBACK
 
 
-def nome_do_provedor(config: Optional[Dict[str, object]]) -> str:
+def provider_name(config: Optional[Dict[str, object]]) -> str:
     """Como o botão da tela de login chama o provedor."""
     if not config:
         return ""
     if config.get("oidc_issuer") or config.get("issuer"):
-        origem = str(config.get("issuer") or config.get("oidc_issuer") or "")
-        return urllib.parse.urlsplit(origem).hostname or origem
+        origin = str(config.get("issuer") or config.get("oidc_issuer") or "")
+        return urllib.parse.urlsplit(origin).hostname or origin
     if config.get("idp_sso_url") or config.get("idp_entity_id"):
-        origem = str(config.get("idp_sso_url") or config.get("idp_entity_id") or "")
-        return urllib.parse.urlsplit(origem).hostname or origem
+        origin = str(config.get("idp_sso_url") or config.get("idp_entity_id") or "")
+        return urllib.parse.urlsplit(origin).hostname or origin
     return ""
 
 
-def ler_configuracao(prefs_path: str) -> Dict[str, str]:
+def read_config(prefs_path: str) -> Dict[str, str]:
     """Tudo o que a tela precisa mostrar. NUNCA inclui o segredo do cliente."""
     from .prefs import get_preference
 
-    def ler(chave: str, padrao: str = "") -> str:
-        return (get_preference(prefs_path, chave, padrao) or "").strip()
+    def read(key: str, default: str = "") -> str:
+        return (get_preference(prefs_path, key, default) or "").strip()
 
-    prov = ler(CHAVE_PROVEDOR).lower()
-    senha_hab = "1" if ler(CHAVE_SENHA_HABILITADA, "1") != "0" else "0"
-    oidc_hab = "1" if ler(CHAVE_OIDC_HABILITADO, "1" if prov in ("oidc", "both", "all") else "0") == "1" else "0"
-    saml_hab = "1" if ler(CHAVE_SAML_HABILITADO, "1" if prov in ("saml", "both", "all") else "0") == "1" else "0"
+    prov = read(KEY_PROVIDER).lower()
+    password_on = "1" if read(KEY_PASSWORD_ENABLED, "1") != "0" else "0"
+    oidc_on = "1" if read(KEY_OIDC_ENABLED, "1" if prov in ("oidc", "both", "all") else "0") == "1" else "0"
+    saml_on = "1" if read(KEY_SAML_ENABLED, "1" if prov in ("saml", "both", "all") else "0") == "1" else "0"
 
-    base_url = ler(CHAVE_BASE_URL).rstrip("/")
-    issuer = ler(CHAVE_OIDC_ISSUER).rstrip("/")
-    client_id = ler(CHAVE_OIDC_CLIENT_ID)
-    scopes = ler(CHAVE_OIDC_SCOPES) or ESCOPOS_PADRAO
-    idp_entity = ler(CHAVE_SAML_IDP_ENTITY_ID)
-    idp_sso = ler(CHAVE_SAML_IDP_SSO_URL)
-    idp_cert = ler(CHAVE_SAML_IDP_CERT)
+    base_url = read(KEY_BASE_URL).rstrip("/")
+    issuer = read(KEY_OIDC_ISSUER).rstrip("/")
+    client_id = read(KEY_OIDC_CLIENT_ID)
+    scopes = read(KEY_OIDC_SCOPES) or DEFAULT_SCOPES
+    idp_entity = read(KEY_SAML_IDP_ENTITY_ID)
+    idp_sso = read(KEY_SAML_IDP_SSO_URL)
+    idp_cert = read(KEY_SAML_IDP_CERT)
 
     return {
         "enabled": prov,
-        "password_enabled": senha_hab,
-        "oidc_enabled": oidc_hab,
-        "saml_enabled": saml_hab,
+        "password_enabled": password_on,
+        "oidc_enabled": oidc_on,
+        "saml_enabled": saml_on,
         "base_url": base_url,
         "issuer": issuer,
         "oidc_issuer": issuer,
@@ -1308,148 +1304,142 @@ def ler_configuracao(prefs_path: str) -> Dict[str, str]:
         "saml_idp_sso_url": idp_sso,
         "idp_cert": idp_cert,
         "saml_idp_cert": idp_cert,
-        "allowed_domains": ler(CHAVE_DOMINIOS),
-        "allowed_emails": ler(CHAVE_EMAILS),
-        "updated_at": ler(CHAVE_ATUALIZADO_EM),
+        "allowed_domains": read(KEY_ALLOWED_DOMAINS),
+        "allowed_emails": read(KEY_ALLOWED_EMAILS),
+        "updated_at": read(KEY_UPDATED_AT),
     }
 
 
-ler_config = ler_configuracao
-
-
-def grava_configuracao(prefs_path: str, campos: Dict[str, str]) -> bool:
+def save_config(prefs_path: str, fields: Dict[str, str]) -> bool:
     """Grava a configuração não sensível. O segredo tem caminho próprio."""
-    senha_hab = "1" if str(campos.get("password_enabled", "1")).strip() in ("1", "true", "on", "yes") else "0"
+    password_on = "1" if str(fields.get("password_enabled", "1")).strip() in ("1", "true", "on", "yes") else "0"
 
-    prov_in = str(campos.get("enabled", "")).strip().lower()
-    if "oidc_enabled" in campos:
-        oidc_hab = "1" if str(campos.get("oidc_enabled", "")).strip() in ("1", "true", "on", "yes") else "0"
+    prov_in = str(fields.get("enabled", "")).strip().lower()
+    if "oidc_enabled" in fields:
+        oidc_on = "1" if str(fields.get("oidc_enabled", "")).strip() in ("1", "true", "on", "yes") else "0"
     else:
-        oidc_hab = "1" if prov_in in ("oidc", "both", "all") else "0"
+        oidc_on = "1" if prov_in in ("oidc", "both", "all") else "0"
 
-    if "saml_enabled" in campos:
-        saml_hab = "1" if str(campos.get("saml_enabled", "")).strip() in ("1", "true", "on", "yes") else "0"
+    if "saml_enabled" in fields:
+        saml_on = "1" if str(fields.get("saml_enabled", "")).strip() in ("1", "true", "on", "yes") else "0"
     else:
-        saml_hab = "1" if prov_in in ("saml", "both", "all") else "0"
+        saml_on = "1" if prov_in in ("saml", "both", "all") else "0"
 
     if prov_in == "":
-        if "oidc_enabled" not in campos and "saml_enabled" not in campos:
-            oidc_hab = "0"
-            saml_hab = "0"
+        if "oidc_enabled" not in fields and "saml_enabled" not in fields:
+            oidc_on = "0"
+            saml_on = "0"
 
-    if oidc_hab == "1" and saml_hab == "1":
+    if oidc_on == "1" and saml_on == "1":
         prov = "both"
-    elif oidc_hab == "1":
+    elif oidc_on == "1":
         prov = "oidc"
-    elif saml_hab == "1":
+    elif saml_on == "1":
         prov = "saml"
     else:
         prov = ""
 
-    idp_entity = (campos.get("idp_entity_id") or campos.get("saml_idp_entity_id") or "").strip()
-    idp_sso = (campos.get("idp_sso_url") or campos.get("saml_idp_sso_url") or "").strip()
-    idp_cert = (campos.get("idp_cert") or campos.get("saml_idp_cert") or "").strip()
+    idp_entity = (fields.get("idp_entity_id") or fields.get("saml_idp_entity_id") or "").strip()
+    idp_sso = (fields.get("idp_sso_url") or fields.get("saml_idp_sso_url") or "").strip()
+    idp_cert = (fields.get("idp_cert") or fields.get("saml_idp_cert") or "").strip()
 
-    return gravar(prefs_path, {
-        CHAVE_PROVEDOR: prov,
-        CHAVE_SENHA_HABILITADA: senha_hab,
-        CHAVE_OIDC_HABILITADO: oidc_hab,
-        CHAVE_SAML_HABILITADO: saml_hab,
-        CHAVE_BASE_URL: normaliza_base_url(campos.get("base_url", "")),
-        CHAVE_OIDC_ISSUER: normaliza_base_url(campos.get("issuer", "") or campos.get("oidc_issuer", "")),
-        CHAVE_OIDC_CLIENT_ID: (campos.get("client_id") or campos.get("oidc_client_id") or "").strip(),
-        CHAVE_OIDC_SCOPES: (campos.get("scopes") or campos.get("oidc_scopes") or "").strip() or ESCOPOS_PADRAO,
-        CHAVE_SAML_IDP_ENTITY_ID: idp_entity,
-        CHAVE_SAML_IDP_SSO_URL: idp_sso,
-        CHAVE_SAML_IDP_CERT: idp_cert,
-        CHAVE_DOMINIOS: campos.get("allowed_domains", ""),
-        CHAVE_EMAILS: campos.get("allowed_emails", ""),
+    return save(prefs_path, {
+        KEY_PROVIDER: prov,
+        KEY_PASSWORD_ENABLED: password_on,
+        KEY_OIDC_ENABLED: oidc_on,
+        KEY_SAML_ENABLED: saml_on,
+        KEY_BASE_URL: normalize_base_url(fields.get("base_url", "")),
+        KEY_OIDC_ISSUER: normalize_base_url(fields.get("issuer", "") or fields.get("oidc_issuer", "")),
+        KEY_OIDC_CLIENT_ID: (fields.get("client_id") or fields.get("oidc_client_id") or "").strip(),
+        KEY_OIDC_SCOPES: (fields.get("scopes") or fields.get("oidc_scopes") or "").strip() or DEFAULT_SCOPES,
+        KEY_SAML_IDP_ENTITY_ID: idp_entity,
+        KEY_SAML_IDP_SSO_URL: idp_sso,
+        KEY_SAML_IDP_CERT: idp_cert,
+        KEY_ALLOWED_DOMAINS: fields.get("allowed_domains", ""),
+        KEY_ALLOWED_EMAILS: fields.get("allowed_emails", ""),
     })
 
 
-grava_config = grava_configuracao
-
-
-def problemas_da_configuracao(campos: Dict[str, str], tem_segredo: bool) -> Tuple[str, ...]:
+def config_problems(fields: Dict[str, str], has_secret: bool) -> Tuple[str, ...]:
     """Chaves de tradução do que impede LIGAR o SSO OIDC."""
-    problemas = []
-    if not base_url_valida(campos.get("base_url", "")):
-        problemas.append("sso.need_base_url")
-    if not str(campos.get("issuer", "")).strip() or not url_segura(campos.get("issuer", "")):
-        problemas.append("sso.need_issuer")
-    if not str(campos.get("client_id", "")).strip():
-        problemas.append("sso.need_client_id")
-    if not tem_segredo:
-        problemas.append("sso.need_secret")
-    if not lista_de(campos.get("allowed_domains", "")) and not lista_de(
-        campos.get("allowed_emails", "")
+    problems = []
+    if not valid_base_url(fields.get("base_url", "")):
+        problems.append("sso.need_base_url")
+    if not str(fields.get("issuer", "")).strip() or not safe_url(fields.get("issuer", "")):
+        problems.append("sso.need_issuer")
+    if not str(fields.get("client_id", "")).strip():
+        problems.append("sso.need_client_id")
+    if not has_secret:
+        problems.append("sso.need_secret")
+    if not split_list(fields.get("allowed_domains", "")) and not split_list(
+        fields.get("allowed_emails", "")
     ):
-        problemas.append("sso.need_allowlist")
-    return tuple(problemas)
+        problems.append("sso.need_allowlist")
+    return tuple(problems)
 
 
-def problemas_do_saml(campos: Dict[str, str]) -> Tuple[str, ...]:
+def saml_problems(fields: Dict[str, str]) -> Tuple[str, ...]:
     """Chaves de tradução do que impede LIGAR o SSO SAML2."""
-    problemas = []
-    if not base_url_valida(campos.get("base_url", "")):
-        problemas.append("sso.need_base_url")
-    if not str(campos.get("idp_entity_id", "")).strip():
-        problemas.append("sso.save_refused_fields")
-    if not str(campos.get("idp_sso_url", "")).strip() or not url_segura(campos.get("idp_sso_url", "")):
-        problemas.append("sso.save_refused_fields")
-    if not str(campos.get("idp_cert", "")).strip():
-        problemas.append("sso.save_refused_fields")
-    if not saml_disponivel():
-        problemas.append("sso.save_refused_saml")
-    if not lista_de(campos.get("allowed_domains", "")) and not lista_de(
-        campos.get("allowed_emails", "")
+    problems = []
+    if not valid_base_url(fields.get("base_url", "")):
+        problems.append("sso.need_base_url")
+    if not str(fields.get("idp_entity_id", "")).strip():
+        problems.append("sso.save_refused_fields")
+    if not str(fields.get("idp_sso_url", "")).strip() or not safe_url(fields.get("idp_sso_url", "")):
+        problems.append("sso.save_refused_fields")
+    if not str(fields.get("idp_cert", "")).strip():
+        problems.append("sso.save_refused_fields")
+    if not saml_available():
+        problems.append("sso.save_refused_saml")
+    if not split_list(fields.get("allowed_domains", "")) and not split_list(
+        fields.get("allowed_emails", "")
     ):
-        problemas.append("sso.need_allowlist")
-    return tuple(problemas)
+        problems.append("sso.need_allowlist")
+    return tuple(problems)
 
 
-def configuracao_efetiva(prefs_path: str, base_dir: str) -> Optional[Dict[str, object]]:
+def effective_config(prefs_path: str, base_dir: str) -> Optional[Dict[str, object]]:
     """A configuração que o fluxo usa, ou None quando o SSO não deve funcionar."""
-    if desligado_por_ambiente():
+    if disabled_by_environment():
         return None
 
-    campos = ler_configuracao(prefs_path)
-    prov = campos.get("enabled", "")
-    oidc_ativo = campos.get("oidc_enabled") == "1" or prov in ("oidc", "both", "all")
-    saml_ativo = campos.get("saml_enabled") == "1" or prov in ("saml", "both", "all")
+    fields = read_config(prefs_path)
+    prov = fields.get("enabled", "")
+    oidc_active = fields.get("oidc_enabled") == "1" or prov in ("oidc", "both", "all")
+    saml_active = fields.get("saml_enabled") == "1" or prov in ("saml", "both", "all")
 
-    if not oidc_ativo and not saml_ativo:
+    if not oidc_active and not saml_active:
         return None
 
-    segredo = ler_segredo(base_dir) if base_dir else ""
-    oidc_valido = bool(oidc_ativo and not problemas_da_configuracao(campos, bool(segredo)))
-    saml_valido = bool(saml_ativo and not problemas_do_saml(campos))
+    secret = read_secret(base_dir) if base_dir else ""
+    oidc_valid = bool(oidc_active and not config_problems(fields, bool(secret)))
+    saml_valid = bool(saml_active and not saml_problems(fields))
 
-    if not oidc_valido and not saml_valido:
+    if not oidc_valid and not saml_valid:
         return None
 
     return {
         "enabled": prov,
-        "password_enabled": campos.get("password_enabled") != "0",
-        "oidc_enabled": oidc_valido,
-        "saml_enabled": saml_valido,
-        "base_url": normaliza_base_url(campos.get("base_url", "")),
-        "issuer": normaliza_base_url(campos.get("issuer", "")),
-        "oidc_issuer": normaliza_base_url(campos.get("issuer", "")),
-        "client_id": campos.get("client_id", ""),
-        "client_secret": segredo,
-        "scopes": campos.get("scopes", "") or ESCOPOS_PADRAO,
-        "idp_entity_id": campos.get("idp_entity_id", ""),
-        "idp_sso_url": campos.get("idp_sso_url", ""),
-        "idp_cert": campos.get("idp_cert", ""),
-        "allowed_domains": campos.get("allowed_domains", ""),
-        "allowed_emails": campos.get("allowed_emails", ""),
+        "password_enabled": fields.get("password_enabled") != "0",
+        "oidc_enabled": oidc_valid,
+        "saml_enabled": saml_valid,
+        "base_url": normalize_base_url(fields.get("base_url", "")),
+        "issuer": normalize_base_url(fields.get("issuer", "")),
+        "oidc_issuer": normalize_base_url(fields.get("issuer", "")),
+        "client_id": fields.get("client_id", ""),
+        "client_secret": secret,
+        "scopes": fields.get("scopes", "") or DEFAULT_SCOPES,
+        "idp_entity_id": fields.get("idp_entity_id", ""),
+        "idp_sso_url": fields.get("idp_sso_url", ""),
+        "idp_cert": fields.get("idp_cert", ""),
+        "allowed_domains": fields.get("allowed_domains", ""),
+        "allowed_emails": fields.get("allowed_emails", ""),
     }
 
 
-def _para_bool(val: Any, padrao: bool = False) -> bool:
+def _to_bool(val: Any, default: bool = False) -> bool:
     if val is None:
-        return padrao
+        return default
     if isinstance(val, bool):
         return val
     s = str(val).strip().lower()
@@ -1457,216 +1447,212 @@ def _para_bool(val: Any, padrao: bool = False) -> bool:
         return True
     if s in ("0", "false", "off", "no", ""):
         return False
-    return padrao
+    return default
 
 
-def _configuracao_de(config: Dict[str, object]) -> ConfiguracaoSSO:
+def _config_from(config: Dict[str, object]) -> SSOConfig:
     """O dicionário que as rotas carregam, no formato do núcleo."""
-    def campo(*nomes: str) -> str:
-        for nome in nomes:
-            valor = str(config.get(nome) or "").strip()
-            if valor:
-                return valor
+    def field_name(*names: str) -> str:
+        for name in names:
+            value = str(config.get(name) or "").strip()
+            if value:
+                return value
         return ""
 
     prov = str(config.get("enabled", "")).strip().lower()
 
     if "oidc_enabled" in config:
-        oidc_hab = _para_bool(config.get("oidc_enabled"))
+        oidc_on = _to_bool(config.get("oidc_enabled"))
     else:
-        oidc_hab = prov in ("oidc", "both", "all")
+        oidc_on = prov in ("oidc", "both", "all")
 
     if "saml_enabled" in config:
-        saml_hab = _para_bool(config.get("saml_enabled"))
+        saml_on = _to_bool(config.get("saml_enabled"))
     else:
-        saml_hab = prov in ("saml", "both", "all")
+        saml_on = prov in ("saml", "both", "all")
 
     if "password_enabled" in config:
-        senha_hab = _para_bool(config.get("password_enabled"), padrao=True)
+        password_on = _to_bool(config.get("password_enabled"), default=True)
     else:
-        senha_hab = True
+        password_on = True
 
     if prov == "" and "oidc_enabled" not in config and "saml_enabled" not in config:
-        oidc_hab = False
-        saml_hab = False
+        oidc_on = False
+        saml_on = False
 
-    return ConfiguracaoSSO(
-        provedor=prov,
-        oidc_habilitado=oidc_hab,
-        saml_habilitado=saml_hab,
-        senha_habilitada=senha_hab,
-        base_url=campo("base_url").rstrip("/"),
-        issuer=campo("issuer", "oidc_issuer").rstrip("/"),
-        client_id=campo("client_id", "oidc_client_id"),
-        escopos=campo("scopes", "oidc_scopes") or ESCOPOS_PADRAO,
-        idp_entity_id=campo("idp_entity_id", "saml_idp_entity_id"),
-        idp_sso_url=campo("idp_sso_url", "saml_idp_sso_url"),
-        idp_cert=campo("idp_cert", "saml_idp_cert"),
-        dominios=lista_de(campo("allowed_domains")),
-        emails=lista_de(campo("allowed_emails")),
-        tem_segredo=bool(config.get("client_secret")),
+    return SSOConfig(
+        provider=prov,
+        oidc_enabled=oidc_on,
+        saml_enabled=saml_on,
+        password_enabled=password_on,
+        base_url=field_name("base_url").rstrip("/"),
+        issuer=field_name("issuer", "oidc_issuer").rstrip("/"),
+        client_id=field_name("client_id", "oidc_client_id"),
+        scopes=field_name("scopes", "oidc_scopes") or DEFAULT_SCOPES,
+        idp_entity_id=field_name("idp_entity_id", "saml_idp_entity_id"),
+        idp_sso_url=field_name("idp_sso_url", "saml_idp_sso_url"),
+        idp_cert=field_name("idp_cert", "saml_idp_cert"),
+        domains=split_list(field_name("allowed_domains")),
+        emails=split_list(field_name("allowed_emails")),
+        has_secret=bool(config.get("client_secret")),
     )
 
 
-def limpa_cache_descoberta() -> None:
+def clear_discovery_cache() -> None:
     """Zera o documento memorizado. O emissor pode ter mudado na tela."""
-    esquece_descobertas()
+    forget_discoveries()
 
 
-esquece_descoberta = limpa_cache_descoberta
-
-
-def descobre(issuer: str, agora: Optional[float] = None) -> Optional[Dict[str, object]]:
+def try_discover(issuer: str, now: Optional[float] = None) -> Optional[Dict[str, object]]:
     """O documento do emissor, ou None quando ele não responde. Levanta ErroDeSSO se o emissor for inseguro."""
-    if not _transporte_seguro(issuer):
-        raise FalhaDeSSO("o emissor precisa de HTTPS fora do loopback")
+    if not _secure_transport(issuer):
+        raise SSOFailure("o emissor precisa de HTTPS fora do loopback")
     try:
-        return descobrir(issuer, agora=agora)
-    except FalhaDeSSO:
+        return discover(issuer, now=now)
+    except SSOFailure:
         return None
 
 
-def url_de_autorizacao(
+def authorization_url(
     arg1: Any,
     arg2: Any,
     state: str,
     nonce: str,
-    desafio_ou_verificador: str,
+    challenge_or_verifier: str,
 ) -> str:
     """Para onde mandamos o navegador. O `redirect_uri` sai da configuração."""
     if isinstance(arg1, dict) and "authorization_endpoint" in arg1:
         doc = arg1
-        cfg = _configuracao_de(arg2) if isinstance(arg2, dict) else arg2
-        desafio = desafio_de(desafio_ou_verificador)
+        cfg = _config_from(arg2) if isinstance(arg2, dict) else arg2
+        challenge = challenge_for(challenge_or_verifier)
     elif isinstance(arg2, dict) and "authorization_endpoint" in arg2:
         doc = arg2
-        cfg = _configuracao_de(arg1) if isinstance(arg1, dict) else arg1
-        desafio = desafio_ou_verificador
-    elif isinstance(arg1, ConfiguracaoSSO):
+        cfg = _config_from(arg1) if isinstance(arg1, dict) else arg1
+        challenge = challenge_or_verifier
+    elif isinstance(arg1, SSOConfig):
         cfg = arg1
         doc = arg2
-        desafio = desafio_ou_verificador
+        challenge = challenge_or_verifier
     else:
-        cfg = _configuracao_de(arg2) if isinstance(arg2, dict) else arg2
+        cfg = _config_from(arg2) if isinstance(arg2, dict) else arg2
         doc = arg1
-        desafio = desafio_ou_verificador
+        challenge = challenge_or_verifier
 
-    destino = str(doc.get("authorization_endpoint") if isinstance(doc, dict) else getattr(doc, "authorization_endpoint", "") or "")
-    juncao = "&" if "?" in destino else "?"
-    return destino + juncao + urllib.parse.urlencode(
-        parametros_de_autorizacao(cfg, state, nonce, desafio)
+    target = str(doc.get("authorization_endpoint") if isinstance(doc, dict) else getattr(doc, "authorization_endpoint", "") or "")
+    separator = "&" if "?" in target else "?"
+    return target + separator + urllib.parse.urlencode(
+        authorization_params(cfg, state, nonce, challenge)
     )
 
 
-def conclui_login(*, config: Dict[str, object], estado: Optional[Dict[str, str]],
-                  parametros: Dict[str, str],
-                  agora: Optional[float] = None) -> Tuple[str, str]:
+def finish_login(*, config: Dict[str, object], state: Optional[Dict[str, str]],
+                  params: Dict[str, str],
+                  now: Optional[float] = None) -> Tuple[str, str]:
     """Valida a volta do provedor. Devolve (email, motivo_da_recusa)."""
-    alvo = _configuracao_de(config)
+    target = _config_from(config)
     try:
-        if not estado or not estado.get("state"):
-            raise FalhaDeSSO("cookie de estado ausente ou corrompido")
-        if not mesmo_texto(str(parametros.get("state") or ""), str(estado["state"])):
-            raise FalhaDeSSO("state diferente do gravado no cookie")
-        if estado_ja_usado(str(estado["state"]), agora):
-            raise FalhaDeSSO("state já gasto: volta repetida")
-        if parametros.get("error"):
-            raise FalhaDeSSO("o provedor devolveu erro na autorização")
-        codigo = str(parametros.get("code") or "").strip()
-        if not codigo:
-            raise FalhaDeSSO("code ausente na volta do provedor")
+        if not state or not state.get("state"):
+            raise SSOFailure("cookie de estado ausente ou corrompido")
+        if not same_text(str(params.get("state") or ""), str(state["state"])):
+            raise SSOFailure("state diferente do gravado no cookie")
+        if state_already_used(str(state["state"]), now):
+            raise SSOFailure("state já gasto: volta repetida")
+        if params.get("error"):
+            raise SSOFailure("o provedor devolveu erro na autorização")
+        code = str(params.get("code") or "").strip()
+        if not code:
+            raise SSOFailure("code ausente na volta do provedor")
 
-        documento = descobrir(alvo.issuer, agora=agora)
-        tokens = troca_o_code(
-            documento, alvo, str(config.get("client_secret") or ""), codigo,
-            str(estado.get("verificador") or ""),
+        document = discover(target.issuer, now=now)
+        tokens = exchange_code(
+            document, target, str(config.get("client_secret") or ""), code,
+            str(state.get("verifier") or ""),
         )
-        payload = decodifica_payload(tokens["id_token"])
-        confere_id_token(payload, alvo, str(estado.get("nonce") or ""), agora=agora)
-        email = email_do_userinfo(busca_userinfo(documento, tokens["access_token"]), payload)
-        if not email_autorizado(email, alvo):
-            raise FalhaDeSSO("e-mail fora da lista de permissão")
-    except FalhaDeSSO as erro:
-        return "", erro.detalhe
+        payload = decode_payload(tokens["id_token"])
+        verify_id_token(payload, target, str(state.get("nonce") or ""), now=now)
+        email = email_from_userinfo(fetch_userinfo(document, tokens["access_token"]), payload)
+        if not email_allowed(email, target):
+            raise SSOFailure("e-mail fora da lista de permissão")
+    except SSOFailure as error:
+        return "", error.detail
     return email, ""
 
 
 # Aliases para convergência de chamadas entre os painéis
-def resolve_client_secret(caminho_ou_dir: str) -> str:
+def resolve_client_secret(path_or_dir: str) -> str:
     """Retorna apenas o segredo como string, lido do arquivo ou diretório."""
-    if not caminho_ou_dir:
+    if not path_or_dir:
         return ""
-    if os.path.isdir(caminho_ou_dir):
-        caminho = caminho_do_segredo(caminho_ou_dir)
+    if os.path.isdir(path_or_dir):
+        path = secret_path(path_or_dir)
     else:
-        caminho = caminho_ou_dir
-    return _le_segredo(caminho)[0]
+        path = path_or_dir
+    return _read_secret_value(path)[0]
 
 
-def tem_client_secret(base_dir: str) -> bool:
+def has_client_secret(base_dir: str) -> bool:
     return bool(resolve_client_secret(base_dir))
 
 
-grava_client_secret = grava_segredo
+save_client_secret = write_secret
 
 
-def allowlist_esta_vazia(config: Dict[str, object]) -> bool:
-    return not lista_de(str(config.get("allowed_domains") or "")) and not lista_de(
+def allowlist_is_empty(config: Dict[str, object]) -> bool:
+    return not split_list(str(config.get("allowed_domains") or "")) and not split_list(
         str(config.get("allowed_emails") or "")
     )
 
 
-def oidc_esta_completo(config: Dict[str, object], arquivo_do_segredo: str) -> bool:
-    c = _configuracao_de(config)
-    c.tem_segredo = bool(resolve_client_secret(arquivo_do_segredo))
-    return c.oidc_esta_ligado()
+def oidc_is_complete(config: Dict[str, object], secret_file_path: str) -> bool:
+    c = _config_from(config)
+    c.has_secret = bool(resolve_client_secret(secret_file_path))
+    return c.oidc_is_on()
 
 
-def provedor_ativo(config: Dict[str, object], arquivo_do_segredo: str) -> str:
-    if desligado_por_ambiente():
+def active_provider(config: Dict[str, object], secret_file_path: str) -> str:
+    if disabled_by_environment():
         return ""
     if not config:
         return ""
-    c = _configuracao_de(config)
-    c.tem_segredo = bool(resolve_client_secret(arquivo_do_segredo))
-    if c.oidc_esta_ligado() and c.saml_esta_ligado():
+    c = _config_from(config)
+    c.has_secret = bool(resolve_client_secret(secret_file_path))
+    if c.oidc_is_on() and c.saml_is_on():
         return "both"
-    if c.oidc_esta_ligado():
+    if c.oidc_is_on():
         return "oidc"
-    if c.saml_esta_ligado():
+    if c.saml_is_on():
         return "saml"
     return ""
 
 
-def novo_desafio_pkce() -> Tuple[str, str]:
-    verificador = novo_verificador()
-    return verificador, desafio_de(verificador)
+def new_pkce_challenge() -> Tuple[str, str]:
+    verifier = new_verifier()
+    return verifier, challenge_for(verifier)
 
 
-def consome_estado(state: str, agora: Optional[float] = None) -> bool:
-    return not estado_ja_usado(state, agora)
+def consume_state(state: str, now: Optional[float] = None) -> bool:
+    return not state_already_used(state, now)
 
 
-def conclui_callback(
+def finish_callback(
     config: Dict[str, object],
-    arquivo_do_segredo: str,
-    state_da_query: str,
-    codigo: str,
-    erro_da_query: str,
-    cookie_de_estado: str,
-    agora: Optional[float] = None,
+    secret_file_path: str,
+    query_state: str,
+    code: str,
+    query_error: str,
+    state_cookie: str,
+    now: Optional[float] = None,
 ) -> str:
-    from . import sessao
-    estado = sessao.ler_estado_sso(cookie_de_estado, agora=agora) if cookie_de_estado else None
-    params = {"state": state_da_query, "code": codigo}
-    if erro_da_query:
-        params["error"] = erro_da_query
-    email, motivo = conclui_login(config=config, estado=estado, parametros=params, agora=agora)
+    from . import session
+    state = session.read_sso_state(state_cookie, now=now) if state_cookie else None
+    params = {"state": query_state, "code": code}
+    if query_error:
+        params["error"] = query_error
+    email, reason = finish_login(config=config, state=state, params=params, now=now)
     if not email:
-        raise FalhaDeSSO(motivo)
+        raise SSOFailure(reason)
     return email
 
 
-desligado_pelo_ambiente = desligado_por_ambiente
-ErroDeSSO = FalhaDeSSO
+SSOError = SSOFailure
 

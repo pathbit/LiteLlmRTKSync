@@ -1,0 +1,204 @@
+"""Uma credencial só vai ao endereço configurado, nunca ao destino de um 3xx.
+
+O `urllib` reenvia os cabeçalhos da requisição ao destino de um
+redirecionamento, o `Authorization` inclusive. A conferência de credencial
+(chave do provedor) e o single sign-on (segredo do cliente, access_token)
+mandavam a credencial num cabeçalho comum: bastava o endereço responder 302
+para ela chegar a um host que ninguém configurou.
+
+Agora a chave do provedor vai num cabeçalho que o `urllib` não repassa, e a
+resposta que veio de outro endereço não prova nada sobre ela; o single sign-on
+não segue redirecionamento quando leva credencial, nem para endereço sem TLS.
+
+Os dois servidores daqui são de verdade, em loopback: o primeiro redireciona,
+o segundo anota o que recebeu. Nada é simulado no caminho da requisição.
+"""
+
+import json
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from litellm_rtksync import credential_check, sso
+
+FAKE_KEY = "sk-FAKE-provedor-0000000000"
+FAKE_SECRET = "Basic RkFLRS1jbGllbnRlOkZBS0Utc2VncmVkbw=="
+
+
+class _Server:
+    """Servidor HTTP em loopback que anota cada requisição e responde o combinado."""
+
+    def __init__(self, status=200, target="", body=b"{}"):
+        self.received = []
+        owner = self
+
+        class RecordingHandler(BaseHTTPRequestHandler):
+            def _reply_once(self):
+                size = int(self.headers.get("Content-Length") or 0)
+                if size:
+                    self.rfile.read(size)
+                owner.received.append({
+                    "method": self.command,
+                    "path": self.path,
+                    "authorization": self.headers.get("Authorization"),
+                    "headers": " ".join(f"{name}: {value}" for name, value in self.headers.items()),
+                })
+                # Um status que é função responde conforme o pedido que chegou.
+                self.send_response(owner.status(self) if callable(owner.status) else owner.status)
+                if owner.target:
+                    self.send_header("Location", owner.target)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(owner.body)))
+                self.end_headers()
+                self.wfile.write(owner.body)
+
+            do_GET = do_POST = _reply_once
+
+            def log_message(self, *args):
+                pass
+
+        self.status, self.target, self.body = status, target, body
+        self.http = ThreadingHTTPServer(("127.0.0.1", 0), RecordingHandler)
+        self.base = f"http://127.0.0.1:{self.http.server_address[1]}"
+        threading.Thread(target=self.http.serve_forever, daemon=True).start()
+
+    def close_server(self):
+        self.http.shutdown()
+        self.http.server_close()
+
+
+class _WithTwoServers(unittest.TestCase):
+    def setUp(self):
+        self.other = _Server(body=json.dumps({"quem": "outro host"}).encode())
+        self.configured = _Server(status=302, target=self.other.base + "/captura")
+        self.addCleanup(self.other.close_server)
+        self.addCleanup(self.configured.close_server)
+
+
+class TestCredentialCheck(_WithTwoServers):
+    def check_call(self, provider="provedor-da-casa"):
+        return credential_check.check_api_key(
+            provider, FAKE_KEY, base_url=self.configured.base + "/v1", timeout=5
+        )
+
+    def test_the_key_goes_to_the_configured_address_and_to_nobody_else(self):
+        # "anthropic" manda a chave em x-api-key, "gemini" em x-goog-api-key e
+        # os demais em Authorization: nenhum dos três pode acompanhar o 3xx.
+        for provider in ("provedor-da-casa", "anthropic", "gemini"):
+            with self.subTest(provider=provider):
+                self.configured.received.clear()
+                self.other.received.clear()
+                result = self.check_call(provider)
+
+                self.assertEqual(len(self.configured.received), 1)
+                self.assertIn(FAKE_KEY, self.configured.received[0]["headers"])
+                for request in self.other.received:
+                    self.assertNotIn(FAKE_KEY, request["headers"], "a chave seguiu o redirecionamento")
+                self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
+                self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
+
+    def test_what_another_address_answers_never_judges_the_key(self):
+        for other_status in (200, 401, 429):
+            for status in (301, 302, 303, 307, 308):
+                with self.subTest(status=status, other=other_status):
+                    self.configured.status, self.other.status = status, other_status
+                    self.assertEqual(self.check_call().state, credential_check.STATE_UNREACHABLE)
+
+    def test_a_redirect_that_comes_back_to_the_configured_address_does_not_judge_the_key(self):
+        """Ida e volta: o segundo pedido ao endereço configurado já chega sem a chave."""
+        self.other.status, self.other.target = 302, self.configured.base + "/v1/models"
+        for without_key_header in (200, 401):
+            with self.subTest(without_key_header=without_key_header):
+                self.configured.received.clear()
+                self.configured.status = (
+                    lambda request, without_key_header=without_key_header: 302 if request.headers.get("Authorization") else without_key_header
+                )
+                result = self.check_call()
+
+                self.assertEqual(len(self.configured.received), 2, "a volta chegou ao endereço configurado")
+                self.assertIsNone(self.configured.received[1]["authorization"])
+                self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
+                self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
+
+    def test_an_answer_an_injected_sender_brings_from_another_address_does_not_judge_the_key(self):
+        """O `opener` injetado não é o `urllib`: ali só o endereço da resposta diz que ela veio de outro lugar."""
+        class ResponseFromAnotherAddress:
+            status = 200
+
+            def geturl(self):
+                return "http://outro.invalid/v1/models"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        result = credential_check.check_api_key(
+            "provedor-da-casa", FAKE_KEY, base_url="http://configurado.invalid/v1",
+            opener=lambda request, timeout=None: ResponseFromAnotherAddress(),
+        )
+        self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
+        self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
+
+    def test_a_redirect_that_is_not_followed_does_not_prove_the_key_either(self):
+        """Um POST não acompanha 307/308: o `urllib` devolve o próprio 3xx."""
+        self.configured.status = 307
+        result = credential_check._execute(
+            credential_check.urllib.request.Request(
+                self.configured.base + "/v1/chat/completions", data=b"{}", method="POST"
+            ),
+            timeout=5,
+        )
+        self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
+        self.assertEqual(result.detail, "HTTP 307")
+        self.assertEqual(self.other.received, [])
+
+    def test_an_answer_without_redirect_is_still_judged(self):
+        self.configured.target = ""
+        for status, state in ((200, credential_check.STATE_VALID), (401, credential_check.STATE_INVALID),
+                               (429, credential_check.STATE_RATE_LIMITED)):
+            with self.subTest(status=status):
+                self.configured.status = status
+                self.assertEqual(self.check_call().state, state)
+
+
+class TestSingleSignOn(_WithTwoServers):
+    def test_the_client_secret_does_not_follow_a_redirect(self):
+        with self.assertRaises(sso.SSOFailure) as failure:
+            sso._http_request(
+                self.configured.base + "/token",
+                b"grant_type=authorization_code&code=FAKE",
+                {"Authorization": FAKE_SECRET, "Content-Type": "application/x-www-form-urlencoded"},
+                timeout=5,
+            )
+
+        self.assertIn("redirecionou (HTTP 302)", str(failure.exception))
+        self.assertNotIn(FAKE_SECRET, str(failure.exception))
+        self.assertEqual(len(self.configured.received), 1)
+        self.assertEqual(self.other.received, [], "o segredo do cliente seguiu o redirecionamento")
+
+    def test_the_access_token_does_not_follow_a_redirect(self):
+        with self.assertRaises(sso.SSOFailure):
+            sso._http_request(
+                self.configured.base + "/userinfo",
+                headers={"Authorization": "Bearer FAKE-access-token"},
+                timeout=5,
+            )
+        self.assertEqual(self.other.received, [], "o access_token seguiu o redirecionamento")
+
+    def test_a_redirect_to_an_address_without_tls_is_not_followed(self):
+        self.configured.target = "http://provedor.invalid/.well-known/openid-configuration"
+        with self.assertRaises(sso.SSOFailure) as failure:
+            sso._http_request(self.configured.base + "/.well-known/openid-configuration", timeout=5)
+        self.assertIn("redirecionou (HTTP 302)", str(failure.exception))
+
+    def test_a_document_behind_a_safe_redirect_is_still_read(self):
+        """Sem credencial e com destino seguro, o redirecionamento continua valendo."""
+        document = sso._http_request(self.configured.base + "/.well-known/openid-configuration", timeout=5)
+        self.assertEqual(document, {"quem": "outro host"})
+        self.assertIsNone(self.other.received[0]["authorization"])
+
+
+if __name__ == "__main__":
+    unittest.main()

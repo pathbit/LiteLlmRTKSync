@@ -22,14 +22,14 @@ import time
 from logging.handlers import TimedRotatingFileHandler
 from typing import Optional
 
-from .identidade import NOME_DO_PRODUTO
+from .identity import PRODUCT_NAME
 
 # Apelido do produto em minúsculas: é o nome do arquivo, do logger e do
 # diretório de fallback. Vem da identidade para que os irmãos, rodando na
 # mesma máquina, nunca escrevam no mesmo arquivo.
-APELIDO = NOME_DO_PRODUTO.lower()
+SLUG = PRODUCT_NAME.lower()
 
-LOG_FILE_NAME = f"{APELIDO}.log"
+LOG_FILE_NAME = f"{SLUG}.log"
 DEFAULT_RETENTION_DAYS = 30
 
 _logger: Optional[logging.Logger] = None
@@ -56,7 +56,7 @@ def resolve_log_dir(db_path: str = "") -> str:
         if parent and os.path.isdir(parent) and os.access(parent, os.W_OK):
             return candidate
 
-    return os.path.join(os.path.expanduser("~"), f".{APELIDO}", "logs")
+    return os.path.join(os.path.expanduser("~"), f".{SLUG}", "logs")
 
 
 def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> int:
@@ -87,17 +87,17 @@ def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> in
 # leitor trata como fim de linha (VT, FF, FS, GS, RS, NEL, U+2028, U+2029); e os
 # de controle, com que um terminal sobe o cursor e reescreve a linha anterior
 # (ESC, CSI). A tabulação fica.
-_FORA_DA_LINHA = re.compile("[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028\u2029]")
-_POR_EXTENSO = {"\r": "\\r", "\n": "\\n"}
+_LINE_BREAKERS = re.compile("[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028\u2029]")
+_ESCAPES = {"\r": "\\r", "\n": "\\n"}
 
 
-def _por_extenso(achado: "re.Match[str]") -> str:
-    caractere = achado.group(0)
-    codigo = ord(caractere)
-    return _POR_EXTENSO.get(caractere) or ("\\x%02x" % codigo if codigo < 0x100 else "\\u%04x" % codigo)
+def _escape_match(match: "re.Match[str]") -> str:
+    char = match.group(0)
+    code = ord(char)
+    return _ESCAPES.get(char) or ("\\x%02x" % code if code < 0x100 else "\\u%04x" % code)
 
 
-class UmRegistroPorLinha(logging.Formatter):
+class SingleLineFormatter(logging.Formatter):
     """Um registro ocupa uma linha, mesmo quando o texto traz quebra de linha.
 
     Nome de conexão, nome de modelo e mensagem de erro de provedor vêm de fora.
@@ -106,27 +106,27 @@ class UmRegistroPorLinha(logging.Formatter):
     """
 
     def formatMessage(self, record: logging.LogRecord) -> str:
-        record.message = _FORA_DA_LINHA.sub(_por_extenso, record.message)
+        record.message = _LINE_BREAKERS.sub(_escape_match, record.message)
         return super().formatMessage(record)
 
 
-def _abre_so_para_o_dono(caminho: str, sinalizadores: int) -> int:
-    descritor = os.open(caminho, sinalizadores, 0o600)
+def _open_owner_only(path: str, flags: int) -> int:
+    descriptor = os.open(path, flags, 0o600)
     # O arquivo que uma versão anterior deixou já existe, com o modo de antes.
-    if hasattr(os, "fchmod") and not os.path.islink(caminho):
+    if hasattr(os, "fchmod") and not os.path.islink(path):
         try:
-            os.fchmod(descritor, 0o600)
+            os.fchmod(descriptor, 0o600)
         except OSError:
             pass
-    return descritor
+    return descriptor
 
 
-class _ArquivoSoDoDono(TimedRotatingFileHandler):
+class _OwnerOnlyFile(TimedRotatingFileHandler):
     """O log conta quem tentou entrar e de onde: nasce legível só pelo dono."""
 
     def _open(self):
         return open(self.baseFilename, self.mode, encoding=self.encoding,
-                    errors=self.errors, opener=_abre_so_para_o_dono)
+                    errors=self.errors, opener=_open_owner_only)
 
 
 def setup_logging(db_path: str = "") -> logging.Logger:
@@ -136,12 +136,12 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         if _logger is not None:
             return _logger
 
-        logger = logging.getLogger(APELIDO)
+        logger = logging.getLogger(SLUG)
         logger.setLevel(getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO))
         logger.propagate = False
         logger.handlers.clear()
 
-        formatter = UmRegistroPorLinha(
+        formatter = SingleLineFormatter(
             "[%(asctime)s] [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
         )
 
@@ -149,7 +149,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         try:
             os.makedirs(log_dir, exist_ok=True)
             # backupCount em rotação diária equivale à retenção em dias.
-            file_handler = _ArquivoSoDoDono(
+            file_handler = _OwnerOnlyFile(
                 os.path.join(log_dir, LOG_FILE_NAME),
                 when="midnight",
                 interval=1,
