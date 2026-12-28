@@ -125,8 +125,8 @@ is honoured rather than silently replaced by the 900s default.
 Every other object is skipped while its alias exists, so a second run still writes nothing:
 
 ```
-= time 'bench-team-strict' já existe
-= chave 'bench-key-active' já existe
+= team 'bench-team-strict' already exists
+= key 'bench-key-active' already exists
 ```
 
 Without this, idempotency by alias would skip the expired key forever and the screen would lose the

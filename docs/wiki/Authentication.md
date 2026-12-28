@@ -43,7 +43,7 @@ credential** and writes it to `.dashboard_recovery` inside the data directory, w
 The log records **the file, never the value**:
 
 ```
-[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
+[AUTH] Recovery credential generated for user 'admin'. Read it with: docker exec <container> cat /app/data/.dashboard_recovery  (or set your own with DASHBOARD_RECOVERY_HASH)
 ```
 
 That distinction is the whole point. Log lines get shipped to aggregators, pasted into tickets

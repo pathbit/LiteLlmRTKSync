@@ -196,10 +196,10 @@ na mesma janela, nos DOIS 9Routers. Medido em 14/09/2026, janela abrindo em
 
 ```
 $ python3 tools/register_gateways.py --probe
-[9router] chamando 'gateway-9router-gemini' …
-  ✓ credencial aceita pelo gateway (/v1/models)
-  ✓ HTTP 200 · conteúdo: 'PROVA-9ROUTER'
-    confira no gateway:  docker logs litellmrtk-9router --since 2m | tail -20
+[9router] calling 'gateway-9router-gemini' …
+  ✓ credential accepted by the gateway (/v1/models)
+  ✓ HTTP 200 · content: 'PROOF-9ROUTER'
+    check on the gateway:  docker logs litellmrtk-9router --since 2m | tail -20
 
 $ docker logs -t litellmrtk-9router --since 3m | grep -iE "gemini|DONE"
 2026-09-14T01:04:01.927Z [01:04:01] 🟢 ▶ POST gemini/gemini-3.8-flash → gemini/gemini-3.8-flash

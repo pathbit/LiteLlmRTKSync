@@ -44,7 +44,7 @@ dialect and one credential, and the choice of gateway becomes a **model name**:
 
 ```
 $ python3 tools/register_gateways.py --check
-modelos de gateway registrados neste proxy:
+gateway models registered on this proxy:
   gateway-omniroute-granite
     model      = openai/openrouter/ibm-granite/granite-4.2-8b
     api_base   = http://omnirtk-router:20128/v1
@@ -322,15 +322,15 @@ On a clean install, where neither the credential nor the model exists yet:
 ```
 [9router] → http://litellmrtk-9router:20128/v1
   chave NINEROUTER_API_KEY = sk-0fe*** (len=35)
-  + credencial 'gateway-cred-9router' criada a partir de NINEROUTER_API_KEY
-  + modelo 'gateway-9router-gemini' criado → openai/gemini/gemini-3.8-flash
+  + credential 'gateway-cred-9router' created from NINEROUTER_API_KEY
+  + model 'gateway-9router-gemini' created → openai/gemini/gemini-3.8-flash
 
 [omniroute] → http://omnirtk-router:20128/v1
   chave OMNIROUTE_API_KEY = sk-cf2*** (len=35)
-  + credencial 'gateway-cred-omniroute' criada a partir de OMNIROUTE_API_KEY
-  + modelo 'gateway-omniroute-granite' criado → openai/openrouter/ibm-granite/granite-4.2-8b
+  + credential 'gateway-cred-omniroute' created from OMNIROUTE_API_KEY
+  + model 'gateway-omniroute-granite' created → openai/openrouter/ibm-granite/granite-4.2-8b
 
-2 modelo(s) criado(s) nesta execução.
+2 model(s) created in this run.
 ```
 
 It reads both keys from the environment, never from `argv` — a command-line argument shows up in
@@ -367,10 +367,10 @@ the *same* window in both 9Routers. Measured 2026-09-14, window opening at `01:0
 
 ```
 $ python3 tools/register_gateways.py --probe
-[9router] chamando 'gateway-9router-gemini' …
-  ✓ credencial aceita pelo gateway (/v1/models)
-  ✓ HTTP 200 · conteúdo: 'PROVA-9ROUTER'
-    confira no gateway:  docker logs litellmrtk-9router --since 2m | tail -20
+[9router] calling 'gateway-9router-gemini' …
+  ✓ credential accepted by the gateway (/v1/models)
+  ✓ HTTP 200 · content: 'PROOF-9ROUTER'
+    check on the gateway:  docker logs litellmrtk-9router --since 2m | tail -20
 
 $ docker logs -t litellmrtk-9router --since 3m | grep -iE "gemini|DONE"
 2026-09-14T01:04:01.927Z [01:04:01] 🟢 ▶ POST gemini/gemini-3.8-flash → gemini/gemini-3.8-flash

@@ -57,7 +57,7 @@ but were not measured live.
 So a zero is reported as a finding of severity `incoherent`:
 
 ```
-[limit] max_budget: a chave 'chave-zerada' declara 0 — limite zero, o gateway recusa toda requisição desta chave
+[limit] max_budget: key 'chave-zerada' declares 0 — a limit of zero: the gateway refuses every request of this key
 ```
 
 An absent or null field stays *not declared*. A zero in `PLATFORM_RPM_LIMIT`,
@@ -88,8 +88,8 @@ breaks this policy and is still the one in force.
 Each finding names the field, both values and the consequence — never just "incoherent":
 
 ```
-[limit] rpm_limit: a chave 'chave-acima-do-teto' declara 600, acima do teto de 60
-do time 'time-restrito' — na prática vale o teto, não o que está na chave
+[limit] rpm_limit: key 'chave-acima-do-teto' declares 600, above the cap of 60
+of team 'time-restrito' — in practice the cap applies, not what the key says
 ```
 
 A key with no alias is identified by its token, **masked** to the last six characters. A key is a

@@ -29,7 +29,7 @@ of every cycle, so it never outlives what the cycle has just read. It has two ca
 **The proxy answered, but the most recent read of `/key/list` or `/team/list` failed**: master key
 refused (401 or 403), no administrative API at that address (404 or 501), a redirect, or a 200
 without the administrative format. The body says `LITELLM_UNREACHABLE` in these cases too; the
-cause is in the log (`master key recusada` for the first), and the three entries below cover the
+cause is in the log (`master key refused` for the first), and the three entries below cover the
 other messages. `/healthz` returns to 200 when that route is read correctly again.
 
 **The proxy is not answering `/health/liveliness` with 2xx.** In order of likelihood:
@@ -50,7 +50,7 @@ docker exec litellmrtk-sync /opt/venv/bin/python3 -c \
 
 ---
 
-## `... responde (HTTP 404), mas não expõe a API administrativa do LiteLLM`
+## `... answers (HTTP 404) but does not expose the LiteLLM management API`
 
 `LITELLM_URL` reaches a server that answers, but has no `/key/list` or `/team/list` (`HTTP 501`
 when it is a `litellm-gateway` binary running alone). In a deployment split into gateway and
@@ -59,7 +59,7 @@ such API and is not supported. See [Gateway Variants](Gateway-Variants.md).
 
 ---
 
-## `... responde (HTTP 200), mas com uma resposta sem o formato da API administrativa do LiteLLM`
+## `... answers (HTTP 200), but not in the shape of the LiteLLM management API`
 
 The address answered 200 with an empty body or with JSON that is not a list of keys or teams, so
 the cycle fails instead of reporting zero keys. Check that `LITELLM_URL` is the address of the
@@ -67,7 +67,7 @@ LiteLLM proxy itself.
 
 ---
 
-## `LITELLM_URL redirecionou para <Location> (HTTP <status>)`
+## `LITELLM_URL redirected to <Location> (HTTP <status>)`
 
 The administrative client does not follow redirects, because the master key would travel to the
 redirect target. Set `LITELLM_URL` to the final address of the proxy.
@@ -80,7 +80,7 @@ redirect target. Set `LITELLM_URL` to the final address of the proxy.
 **`return_full_object=true`**. Without the full object there are no `rpm_limit`, `tpm_limit` or
 team association to compare, so nothing can be checked. The client always sends the parameter.
 Against a proxy version that ignores it, the read fails with
-`/key/list: o proxy devolveu <n> chave(s) só como identificador, ...` instead of reporting zero
+`/key/list: the proxy returned <n> key(s) as identifiers only, ...` instead of reporting zero
 keys, and `/healthz` answers 503. Report it — the version matters.
 
 ---
@@ -114,13 +114,13 @@ report without the gate, ignore the exit code: `litellmrtksync --status || true`
 
 ---
 
-## `[ERROR] Configuração inválida: SYNC_INTERVAL='<valor>' ...`
+## `[ERROR] Invalid configuration: SYNC_INTERVAL='<valor>' ...`
 
 `SYNC_INTERVAL` is zero, negative or not an integer. The process stops at start with exit `2`, in
 any mode. Set it to a whole number of seconds greater than zero; `--interval` follows the same
 rule.
 
-The same line with `LITELLM_MASTER_KEY contém quebra de linha ...` means the master key arrived
+The same line with `LITELLM_MASTER_KEY contains a line break ...` means the master key arrived
 with a line break, common when a secret is mounted from a file. Remove it from the value.
 
 ---

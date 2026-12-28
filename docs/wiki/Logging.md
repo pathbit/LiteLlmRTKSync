@@ -48,7 +48,7 @@ Lines carry a tag: `CRON`, `FAILURE`, `limit`, `AUTH`, `LOGIN`, `SSO`, `LOG`, `D
   *file* that holds it, never its contents:
 
 ```
-[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: docker exec <container> cat /app/data/.dashboard_recovery  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)
+[AUTH] Recovery credential generated for user 'admin'. Read it with: docker exec <container> cat /app/data/.dashboard_recovery  (or set your own with DASHBOARD_RECOVERY_HASH)
 ```
 
 Log lines get shipped to aggregators, pasted into tickets and read by people who should not hold

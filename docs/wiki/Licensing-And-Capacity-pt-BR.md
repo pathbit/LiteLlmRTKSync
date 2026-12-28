@@ -87,26 +87,26 @@ Esta é a saída completa do script naquele instante — todas as linhas que ele
 imprime, nenhuma editada:
 
 ```
-== historico inteiro (sem filtro de sessao) ==
-linhas type=assistant com usage             : 36200
-message.id distintos                        : 16698
-fator de inflacao por contar linha          : 2.17x
+== full history (no session filter) ==
+type=assistant lines with usage             : 36200
+distinct message.id                         : 16698
+inflation factor from counting lines        : 2.17x
 
-== amostra (sessoes com >= 10 turnos e >= 300s ativos) ==
-sessoes analisadas                          : 134
-turnos unicos (dedup por message.id)        : 7441
-T_in  entrada que conta p/ ITPM  mediana    : 3745
-T_in  entrada que conta p/ ITPM  p90        : 7668
-T_out saida                      mediana    : 732
-T_out saida                      p90        : 1351
-T_cache leitura de cache         mediana    : 83413
-T_tot entrada total (conta+cache) mediana   : 88353
-T_tot entrada total (conta+cache) p90       : 205437
-R_h   requisicoes por hora ativa mediana    : 213
-R_h   requisicoes por hora ativa p90        : 342
-fracao de leitura de cache no total         : 98.2%
-razao entrada total / entrada que conta     : 23.6x
-pico de sessoes simultaneas                 : 13
+== sample (sessions with >= 10 turns and >= 300s active) ==
+sessions analyzed                           : 134
+unique turns (dedup by message.id)          : 7441
+T_in  input counted for ITPM     median     : 3745
+T_in  input counted for ITPM     p90        : 7668
+T_out output                     median     : 732
+T_out output                     p90        : 1351
+T_cache cache read               median     : 83413
+T_tot total input (counted+cache) median    : 88353
+T_tot total input (counted+cache) p90       : 205437
+R_h   requests per active hour   median     : 213
+R_h   requests per active hour   p90        : 342
+cache read share of total                   : 98.2%
+total input / counted input ratio           : 23.6x
+peak concurrent sessions                    : 13
 ```
 
 **Os dois cabeçalhos são dois universos diferentes, e misturá-los é o erro mais
@@ -289,7 +289,7 @@ explica *Zero is a limit of zero* em
 
 **`SEVERITY_UNCAPPED` diz que *aquela chave* não tem nada acima dela — leia com
 precisão.** O nível de teto de uma chave é o time dela quando ela tem um, e o
-padrão da plataforma só quando ela não tem
+platform default só quando ela não tem
 `[FONTE: src/litellm_rtksync/gateway.py, evaluate]`; o achado dispara quando esse
 nível não declara nada para o campo
 `[FONTE: src/litellm_rtksync/gateway.py, evaluate]`. Uma chave dentro de um time com
