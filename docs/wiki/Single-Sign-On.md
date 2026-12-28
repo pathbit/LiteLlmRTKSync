@@ -2,6 +2,8 @@
 
 *(Versão em português ao final.)*
 
+**Private OIDC providers.** By default, the dashboard connects directly to public HTTPS addresses. For an internal provider, set `OIDC_PRIVATE_ORIGINS` in the service environment to its exact origins, separated by commas (for example, `https://idp.internal:8443`). Include the scheme and any explicit port. Omit the path. Restart the service before testing. HTTP is limited to explicitly listed loopback origins.
+
 The panel has always had one door: a user, a password and a break-glass recovery credential.
 Single sign-on adds a **second** door next to it. It replaces the first one only if you turn
 **Local login** off: with it on, the local form stays on the screen and works when the identity

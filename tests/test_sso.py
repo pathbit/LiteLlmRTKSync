@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from litellm_rtksync import protecao, sessao, sso
 from litellm_rtksync.config import Settings
@@ -634,6 +635,9 @@ class FluxoOIDC(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
+        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": self.issuer_url})
+        origins.start()
+        self.addCleanup(origins.stop)
         ProvedorFalso.rearma(self.issuer_url, self.base_url)
         sso.esquece_descobertas()
         sso.esquece_estado_de_fluxo()

@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 import unittest
-import urllib.request
+from html.parser import HTMLParser
 from unittest import mock
 from urllib.parse import urlencode
 
@@ -438,6 +438,48 @@ class TestConexoesEPrazo(_Painel):
             self.assertEqual(self.pede("GET", "/robots.txt")[0], 200)
 
 
+class _PageScripts(HTMLParser):
+    def __init__(self, page):
+        super().__init__()
+        self.scripts = []
+        self.cdn_links = []
+        self.handlers = []
+        self.current = None
+        self.feed(page)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.handlers.extend(name for name, _ in attrs if re.fullmatch(r"on[a-z]+", name))
+        # The first occurrence of an HTML attribute wins.
+        attributes = dict(reversed(attrs))
+        if tag == "script":
+            self.current = attributes
+            self.body = []
+        elif tag == "link" and "cdn.jsdelivr.net" in (attributes.get("href") or "").lower():
+            self.cdn_links.append(attributes)
+
+    def handle_data(self, data):
+        if self.current is not None:
+            self.body.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.current is not None:
+            self.scripts.append((self.current, "".join(self.body)))
+            self.current = None
+
+
+class TestPageScripts(unittest.TestCase):
+    def test_mixed_case_tags_and_attributes_keep_the_exact_inline_text(self):
+        page = _PageScripts(
+            '<ScRiPt>if (a < b && c > d) f("&amp;");</SCRIPT>'
+            "<SCRIPT SRC='/asset.js' onLoad = 'run()'></sCrIpT>"
+            "<button ONCLICK='go()'>Run</button>"
+        )
+        self.assertEqual(page.scripts, [({}, 'if (a < b && c > d) f("&amp;");'),
+                                        ({"src": "/asset.js", "onload": "run()"}, "")])
+        self.assertEqual(page.handlers, ["onload", "onclick"])
+
+
 class TestOQueAPaginaExecuta(_Painel):
     def paginas(self):
         cookie = self.sessao()
@@ -454,19 +496,20 @@ class TestOQueAPaginaExecuta(_Painel):
             diretiva = re.search(r"script-src ([^;]*)", cabecalhos["Content-Security-Policy"]).group(1)
             self.assertNotIn("unsafe-inline", diretiva)
             permitidos = diretiva.split()
-            for marca, codigo in re.findall(r"<script([^>]*)>(.*?)</script>", pagina, re.S):
-                origem = re.search(r'src="([^"]+)"', marca)
-                if origem:
-                    self.assertIn(origem.group(1), permitidos)
-                    self.assertRegex(marca, r'integrity="sha384-[^"]+" crossorigin="anonymous"')
+            assets = _PageScripts(pagina)
+            self.assertIsNone(assets.current, "Unclosed script")
+            self.assertEqual(assets.handlers, [])
+            external = list(assets.cdn_links)
+            for attrs, code in assets.scripts:
+                if "src" in attrs:
+                    self.assertIn(attrs["src"], permitidos)
+                    external.append(attrs)
                 else:
-                    impressao = base64.b64encode(hashlib.sha256(codigo.encode()).digest()).decode()
-                    self.assertIn(f"'sha256-{impressao}'", permitidos, codigo[:80])
-            for folha in re.findall(r"<link[^>]+cdn\.jsdelivr\.net[^>]*>", pagina):
-                self.assertRegex(folha, r'integrity="sha384-[^"]+" crossorigin="anonymous"')
-            # Atributo `on...=` é script inline que a política não deixa rodar.
-            marcacao = re.sub(r"<script[^>]*>.*?</script>", "", pagina, flags=re.S)
-            self.assertIsNone(re.search(r"<[^<>]+\son[a-z]+=", marcacao))
+                    fingerprint = base64.b64encode(hashlib.sha256(code.encode()).digest()).decode()
+                    self.assertIn(f"'sha256-{fingerprint}'", permitidos, code[:80])
+            for attrs in external:
+                self.assertRegex(attrs.get("integrity") or "", r"^sha384-[A-Za-z0-9+/]{64}\Z")
+                self.assertEqual(attrs.get("crossorigin"), "anonymous")
 
 
 class TestLinhasNoLog(_Painel):
@@ -528,10 +571,7 @@ class TestArquivosSoDoDono(unittest.TestCase):
 
 class TestDescobertaNaoVoltaParaDentro(unittest.TestCase):
     def test_um_provedor_de_fora_nao_manda_para_o_loopback(self):
-        guarda = sso._RedirecionamentoContido()
-
-        def segue(de: str, para: str):
-            return guarda.redirect_request(urllib.request.Request(de), None, 302, "Found", {}, para)
+        from litellm_rtksync.oidc_transport import redirect_target as segue
 
         for para in ("http://127.0.0.1:9/x", "http://localhost/x", "https://127.0.0.1/x"):
             with self.subTest(para=para):

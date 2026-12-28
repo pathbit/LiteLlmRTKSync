@@ -313,7 +313,7 @@ class TestRedirecionamento(unittest.TestCase):
                 def do_GET(self):
                     recebidas_na_origem.append(self.path)
                     self.send_response(self.codigo)
-                    self.send_header("Location", alvo + self.path)
+                    self.send_header("Location", alvo + "/team/list")
                     self.send_header("Content-Length", "0")
                     self.end_headers()
 

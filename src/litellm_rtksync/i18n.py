@@ -75,7 +75,7 @@ def normalize_language(code: str) -> str:
     if not code:
         return DEFAULT_LANGUAGE
     base = str(code).strip().lower().replace("_", "-").split("-")[0]
-    return base if base in LANGUAGES else DEFAULT_LANGUAGE
+    return next((key for key in LANGUAGES if key == base), DEFAULT_LANGUAGE)
 
 
 def translate(key: str, lang: str = DEFAULT_LANGUAGE, **params) -> str:

@@ -46,12 +46,12 @@ import threading
 import time
 import urllib.error
 import urllib.parse
-import urllib.request
 import zlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
+from .oidc_transport import read_document, open_provider as _ABRIR, secure_url as _transporte_seguro
 from .i18n import DEFAULT_LANGUAGE, translate
 
 # A descoberta é o único passo do fluxo que fala com o provedor sem ninguém
@@ -201,12 +201,7 @@ def _le_segredo(caminho: str) -> Tuple[str, bool]:
     return "", False
 
 
-def ler_segredo(caminho: str) -> Tuple[str, bool]:
-    """O mesmo que `_le_segredo`. É este o nome que as rotas chamam."""
-    return _le_segredo(caminho)
-
-
-def grava_segredo(caminho: str, valor: str) -> bool:
+def _grava_segredo_no_arquivo(caminho: str, valor: str) -> bool:
     """Grava o segredo com modo 0600, como a credencial de recuperação."""
     if not caminho:
         return False
@@ -454,59 +449,16 @@ def sessao_federada_ainda_vale(usuario: str, config: Any) -> bool:
 # Transporte
 # ---------------------------------------------------------------------------
 
-def _transporte_seguro(url: str) -> bool:
-    """HTTPS sempre, com a única exceção do loopback.
-
-    O contexto TLS é o padrão da biblioteca, que VERIFICA o certificado. A
-    exceção do loopback existe porque um provedor de teste em `127.0.0.1` nunca
-    põe um byte na rede — e é assim que a suíte exercita o fluxo inteiro sem
-    depender da internet.
-    """
-    partes = urllib.parse.urlsplit(url or "")
-    if partes.scheme == "https":
-        return True
-    return partes.scheme == "http" and partes.hostname in HOSTS_DE_LOOPBACK
-
-
-def _e_loopback(url: str) -> bool:
-    return urllib.parse.urlsplit(url or "").hostname in HOSTS_DE_LOOPBACK
-
-
-class _RedirecionamentoContido(urllib.request.HTTPRedirectHandler):
-    """Segue um 3xx só quando isso não entrega nada a ninguém.
-
-    O `urllib` reenvia os cabeçalhos ao destino de um redirecionamento, o
-    `Authorization` inclusive: seguir com o segredo do cliente ou com o
-    access_token entregaria a credencial ao host que a resposta apontou. E um
-    destino sem TLS tiraria da conversa a garantia que `_transporte_seguro`
-    conferiu só no primeiro endereço. E um provedor de fora não manda o painel
-    para o que escuta no loopback dele. Em todos esses casos o 3xx volta como erro.
-    """
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if req.data is not None or req.has_header("Authorization"):
-            return None
-        if not _transporte_seguro(newurl):
-            return None
-        if _e_loopback(newurl) and not _e_loopback(req.full_url):
-            return None
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-# O envio de `_pedir`: o mesmo do `urlopen`, com o redirecionamento contido.
-_ABRIR = urllib.request.build_opener(_RedirecionamentoContido).open
-
-
 def _pedir(url: str, dados: Optional[bytes] = None,
            cabecalhos: Optional[Dict[str, str]] = None,
            timeout: float = TIMEOUT_TOKEN) -> dict:
     """Uma chamada HTTP que devolve JSON, ou levanta FalhaDeSSO."""
     if not _transporte_seguro(url):
         raise FalhaDeSSO(f"endereco sem TLS fora do loopback: {url}")
-    pedido = urllib.request.Request(url, data=dados, headers=cabecalhos or {})
+    pedido = (url, dados, cabecalhos or {})
     try:
         with _ABRIR(pedido, timeout=timeout) as resposta:
-            corpo = resposta.read()
+            corpo = read_document(resposta)
     except urllib.error.HTTPError as erro:
         try:
             erro.close()
@@ -656,16 +608,6 @@ def parametros_de_autorizacao(config: ConfiguracaoSSO, state: str, nonce: str,
         # provedor com OUTRA conta entra com ela sem ver qual é.
         "prompt": "select_account",
     }
-
-
-def url_de_autorizacao(documento: dict, config: ConfiguracaoSSO,
-                       state: str, nonce: str, verificador: str) -> str:
-    """Endereço para onde o navegador é enviado, já com PKCE."""
-    destino = str(documento.get("authorization_endpoint") or "")
-    juncao = "&" if "?" in destino else "?"
-    return destino + juncao + urllib.parse.urlencode(
-        parametros_de_autorizacao(config, state, nonce, desafio_de(verificador))
-    )
 
 
 def troca_o_code(documento: dict, config: ConfiguracaoSSO, segredo: str,
@@ -1134,7 +1076,10 @@ def testar_conexao_oidc(issuer: str, client_id: str = "", client_secret: str = "
     issuer = (issuer or "").strip().rstrip("/")
     if not issuer:
         return False, translate("sso.test_issuer_missing", lang)
-    partes = urllib.parse.urlsplit(issuer)
+    try:
+        partes = urllib.parse.urlsplit(issuer)
+    except ValueError:
+        return False, translate("sso.test_issuer_invalid", lang)
     if partes.query or partes.fragment or not partes.netloc:
         return False, translate("sso.test_issuer_invalid", lang)
     if not _transporte_seguro(issuer):
@@ -1217,8 +1162,6 @@ testa_conexao_saml = testar_conexao_saml
 # ---------------------------------------------------------------------------
 # Ligação com as rotas deste painel
 # ---------------------------------------------------------------------------
-
-_grava_segredo_no_arquivo = grava_segredo
 
 PROVEDORES = ("", "oidc", "saml", "both", "all")
 ROTA_CALLBACK = ROTA_OIDC_CALLBACK

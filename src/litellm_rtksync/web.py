@@ -32,6 +32,7 @@ from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable, Dict, List, Optional
 from urllib.parse import parse_qs, urlencode, urlparse
 
+from .auth import RECOVERY_USER, constant_time_equals
 from .config import Settings
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, normalize_language, translate
 from .identidade import NOME_DO_PRODUTO
@@ -546,11 +547,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if "lang" in query and query["lang"]:
             lang = normalize_language(query["lang"][0])
             if lang in LANGUAGES:
-                seguro = self.eh_conexao_segura()
-                s = "; Secure" if seguro else ""
                 self.send_header(
                     "Set-Cookie",
-                    f"rtksync_lang={lang}; Path=/; Max-Age=31536000; SameSite=Lax{s}",
+                    sessao.language_cookie_header(lang, secure=self.eh_conexao_segura()),
                 )
                 if self.settings and getattr(self, "authenticated_user", None):
                     try:
@@ -795,10 +794,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         # Um login iniciado com a senha anterior não pode emitir um
         # cookie assinado com o segredo posterior à troca.
         with sessao.BLOQUEIO_CREDENCIAIS:
-            credencial_valida = self.settings and self.settings.verify_credentials(usuario, senha)
-            cookie = sessao.emitir(
-                usuario, recuperacao=self.settings.is_recovery_credential(usuario, senha)
-            ) if credencial_valida else None
+            cookie = None
+            if self.settings and self.settings.verify_credentials(usuario, senha):
+                recuperacao = self.settings.is_recovery_credential(usuario, senha)
+                principal = RECOVERY_USER if recuperacao else self.settings.get_local_user()
+                # Bind the session to the account on the server. Refuse a changed account.
+                if constant_time_equals(principal, usuario):
+                    cookie = sessao.emitir(principal, recuperacao=recuperacao)
         if cookie is None:
             # Mensagem única para usuário errado e senha errada: distinguir os
             # dois conta a quem tenta qual metade já acertou.
@@ -1420,11 +1422,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         self.send_response(HTTPStatus.SEE_OTHER)
         self.send_header("Location", destino)
-        seguro = self.eh_conexao_segura()
-        s = "; Secure" if seguro else ""
         self.send_header(
             "Set-Cookie",
-            f"rtksync_lang={escolhido}; Path=/; Max-Age=31536000; SameSite=Lax{s}",
+            sessao.language_cookie_header(escolhido, secure=self.eh_conexao_segura()),
         )
         self.send_header("Content-Length", "0")
         self.end_headers()

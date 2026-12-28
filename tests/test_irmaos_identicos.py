@@ -54,6 +54,7 @@ IDENTICOS = (
     "protecao.py",
     "recursos.py",
     "sessao.py",
+    "oidc_transport.py",
     "sso.py",
 )
 

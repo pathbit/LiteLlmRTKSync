@@ -191,6 +191,7 @@ services:
       # Acesso federado. O resto da configuracao e pela tela; aqui so o segredo
       # (que o ambiente sobrepoe ao arquivo 0600) e o interruptor de emergencia,
       # que precisa funcionar exatamente quando o painel nao abre.
+      - OIDC_PRIVATE_ORIGINS=${OIDC_PRIVATE_ORIGINS:-}
       - OIDC_CLIENT_SECRET=${OIDC_CLIENT_SECRET:-}
       - SSO_DISABLED=${SSO_DISABLED:-0}
       # Atras de proxy reverso ou com nome proprio: ver .env.example.

@@ -248,6 +248,9 @@ class ConnectionTestLanguage(_Panel):
         self.assertEqual(len(set(answers)), len(LANGUAGES), answers)
 
     def test_oidc_refusals_and_success(self):
+        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": self.issuers})
+        origins.start()
+        self.addCleanup(origins.stop)
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             closed = f"http://127.0.0.1:{probe.getsockname()[1]}"

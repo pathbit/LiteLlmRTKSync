@@ -15,9 +15,11 @@ o segundo anota o que recebeu. Nada é simulado no caminho da requisição.
 """
 
 import json
+import os
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from litellm_rtksync import credential_check, sso
 
@@ -164,6 +166,12 @@ class TestConferenciaDeCredencial(_ComDoisServidores):
 
 
 class TestSingleSignOn(_ComDoisServidores):
+    def setUp(self):
+        super().setUp()
+        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": f"{self.configurado.base},{self.outro.base}"})
+        origins.start()
+        self.addCleanup(origins.stop)
+
     def test_the_client_secret_does_not_follow_a_redirect(self):
         with self.assertRaises(sso.FalhaDeSSO) as falha:
             sso._pedir(

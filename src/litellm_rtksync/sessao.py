@@ -18,11 +18,14 @@ container recriado.
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 import threading
 import time
+from http.cookies import Morsel
 from typing import NamedTuple, Optional
 
+from .i18n import LANGUAGES
 from .identidade import NOME_DO_COOKIE, NOME_DO_COOKIE_DE_ESTADO
 
 # Oito horas: um turno de trabalho. Depois disso o operador entra de novo.
@@ -160,16 +163,43 @@ def encerrar(valor: str, agora: Optional[float] = None) -> None:
     invalidar_sessoes()
 
 
+def _cookie_header(
+    name: str, value: str, *, max_age: int, secure: bool,
+    path: str = "/", same_site: str = "Lax", http_only: bool = True,
+) -> str:
+    # Keep base64 padding unquoted for existing readers. Morsel.set expects
+    # an already encoded value, so accept only our token and language alphabet.
+    if not re.fullmatch(r"[A-Za-z0-9_.=-]+", value):
+        raise ValueError("Invalid cookie value")
+    cookie = Morsel()
+    cookie.set(name, value, value)
+    cookie["path"] = path
+    cookie["max-age"] = max_age
+    cookie["samesite"] = same_site
+    if http_only:
+        cookie["httponly"] = True
+    if secure:
+        cookie["secure"] = True
+    return cookie.OutputString()
+
+
+def language_cookie_header(language: str, secure: bool = False) -> str:
+    if language not in LANGUAGES:
+        raise ValueError("Unsupported language")
+    return _cookie_header(
+        "rtksync_lang", language, max_age=31536000, secure=secure, http_only=False
+    )
+
+
 def cabecalho_para_gravar(valor: str, seguro: bool = False) -> str:
     """Cookie de sessão: inacessível ao script da página e presa a este site.
 
     Sem `Secure` por padrão para desenvolvimento em loopback HTTP; com
     `seguro=True`, adiciona `; Secure` quando servido em HTTPS ou atrás de proxy.
     """
-    s = "; Secure" if seguro else ""
-    return (
-        f"{NOME_DO_COOKIE}={valor}; Path=/; HttpOnly; SameSite=Strict; "
-        f"Max-Age={VALIDADE_EM_SEGUNDOS}{s}"
+    return _cookie_header(
+        NOME_DO_COOKIE, valor, max_age=VALIDADE_EM_SEGUNDOS,
+        secure=seguro, same_site="Strict",
     )
 
 
@@ -251,10 +281,9 @@ def cabecalho_para_gravar_estado(valor: str, seguro: bool = False) -> str:
     enviado nela — a falha apareceria como "login que não funciona", sem erro
     nenhum na tela. Sem `Secure` no loopback, mas com `; Secure` quando em HTTPS.
     """
-    s = "; Secure" if seguro else ""
-    return (
-        f"{NOME_DO_COOKIE_DE_ESTADO}={valor}; Path=/sso/; HttpOnly; SameSite=Lax; "
-        f"Max-Age={VALIDADE_DO_ESTADO_EM_SEGUNDOS}{s}"
+    return _cookie_header(
+        NOME_DO_COOKIE_DE_ESTADO, valor, max_age=VALIDADE_DO_ESTADO_EM_SEGUNDOS,
+        secure=seguro, path="/sso/",
     )
 
 

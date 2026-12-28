@@ -15,7 +15,6 @@ Variáveis de ambiente:
 
 import logging
 import os
-import re
 import sys
 import threading
 import time
@@ -87,14 +86,12 @@ def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> in
 # leitor trata como fim de linha (VT, FF, FS, GS, RS, NEL, U+2028, U+2029); e os
 # de controle, com que um terminal sobe o cursor e reescreve a linha anterior
 # (ESC, CSI). A tabulação fica.
-_FORA_DA_LINHA = re.compile("[\x00-\x08\x0a-\x1f\x7f-\x9f\u2028\u2029]")
-_POR_EXTENSO = {"\r": "\\r", "\n": "\\n"}
-
-
-def _por_extenso(achado: "re.Match[str]") -> str:
-    caractere = achado.group(0)
-    codigo = ord(caractere)
-    return _POR_EXTENSO.get(caractere) or ("\\x%02x" % codigo if codigo < 0x100 else "\\u%04x" % codigo)
+_POR_EXTENSO = {
+    codigo: rf"\x{codigo:02x}"
+    for codigo in (*range(0x20), *range(0x7F, 0xA0))
+    if codigo != ord("\t")
+}
+_POR_EXTENSO.update({ord("\r"): "\\r", ord("\n"): "\\n", 0x2028: "\\u2028", 0x2029: "\\u2029"})
 
 
 class UmRegistroPorLinha(logging.Formatter):
@@ -106,7 +103,7 @@ class UmRegistroPorLinha(logging.Formatter):
     """
 
     def formatMessage(self, record: logging.LogRecord) -> str:
-        record.message = _FORA_DA_LINHA.sub(_por_extenso, record.message)
+        record.message = record.message.translate(_POR_EXTENSO)
         return super().formatMessage(record)
 
 
