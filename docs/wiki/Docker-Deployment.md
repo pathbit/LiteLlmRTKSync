@@ -59,9 +59,8 @@ parameters, tool flags and the compose profile `tunel` still work. What may need
   `[LOGIN] credencial recusada no formulário, de …`), so filters such as fail2ban keep matching.
   A filter that matches any `[LOGIN]` line counts each failure twice.
 - **Language.** New installations start in English. An existing installation where nobody chose a
-  language stays in Portuguese. An upgraded one is recognised by what 1.1.0 left,
-  which may be only its log: a container that kept neither its data folder nor its logs counts as
-  new.
+  language stays in Portuguese. An upgrade is recognised by the files 1.1.0
+  left, which may be only its log: keep the data and log folders, or it can start in English.
 
 ---
 

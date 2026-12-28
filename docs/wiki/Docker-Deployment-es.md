@@ -61,9 +61,9 @@ campos de formulario, los parámetros de consulta y las opciones de herramientas
   `[LOGIN] credencial recusada no formulário, de …`), para que filtros como fail2ban sigan coincidiendo. Un
   filtro que coincida con cualquier línea `[LOGIN]` cuenta cada fallo dos veces.
 - **Idioma.** Las instalaciones nuevas empiezan en inglés. Una instalación existente en la que nadie eligió
-  idioma se queda en portugués. La actualizada se reconoce por lo que dejó la
-  1.1.0, que puede ser solo su log: un contenedor que no conservó ni la carpeta de datos ni los
-  logs cuenta como nuevo.
+  idioma se queda en portugués. La actualización se reconoce por los archivos
+  que dejó la 1.1.0, que pueden ser solo su log: conserve las carpetas de datos y de logs, o
+  puede empezar en inglés.
 
 ---
 

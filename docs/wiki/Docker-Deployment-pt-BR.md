@@ -61,9 +61,9 @@ compose continuam funcionando. O que pode pedir uma ação sua:
   `[LOGIN] credencial recusada no formulário, de …`), para que filtros como o fail2ban continuem
   casando. Um filtro que casa com qualquer linha `[LOGIN]` conta cada falha duas vezes.
 - **Idioma.** Instalações novas começam em inglês. Uma instalação existente em que ninguém escolheu
-  idioma continua em português. A atualizada é reconhecida pelo que a 1.1.0
-  deixou, que pode ser só o log: um contêiner que não guardou nem a pasta de dados nem os logs
-  conta como novo.
+  idioma continua em português. A atualização é reconhecida pelos arquivos que
+  a 1.1.0 deixou, que podem ser só o log: mantenha as pastas de dados e de logs, ou ela pode
+  começar em inglês.
 
 ---
 
