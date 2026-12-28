@@ -116,7 +116,7 @@
   "engine.no_verdict": "chave não exposta pelo cadastro e sem veredito do gateway",
   "engine.not_a_list": "{path}: resposta fora do formato esperado (um objeto JSON com a lista `{list}`)",
   "engine.not_http": "{path}: proxy inacessível (resposta que não é HTTP: {error})",
-  "engine.not_json": "{path}: resposta não é JSON ({error})",
+  "engine.not_json": "{path}: resposta não é JSON ({error}). O LITELLM_URL provavelmente está errado: confira se ele aponta para o proxy {NOME_DO_GATEWAY}.",
   "engine.over_budget": "orçamento esgotado",
   "engine.probe_accepted": "chave aceita pelo provedor ({detail})",
   "engine.probe_rate_limited": "provedor limitou a validação ({detail})",

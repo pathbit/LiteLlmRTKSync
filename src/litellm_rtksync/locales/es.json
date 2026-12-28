@@ -116,7 +116,7 @@
   "engine.no_verdict": "el registro no expone la clave y no hay veredicto del gateway",
   "engine.not_a_list": "{path}: respuesta fuera del formato esperado (un objeto JSON con la lista `{list}`)",
   "engine.not_http": "{path}: proxy inaccesible (la respuesta no es HTTP: {error})",
-  "engine.not_json": "{path}: la respuesta no es JSON ({error})",
+  "engine.not_json": "{path}: la respuesta no es JSON ({error}). Es probable que LITELLM_URL esté mal: compruebe que apunta al proxy {NOME_DO_GATEWAY}.",
   "engine.over_budget": "presupuesto agotado",
   "engine.probe_accepted": "clave aceptada por el proveedor ({detail})",
   "engine.probe_rate_limited": "el proveedor limitó la validación ({detail})",
