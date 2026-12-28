@@ -1,6 +1,6 @@
 # Security
 
-English | [Português (Brasil)](SECURITY.pt-BR.md)
+English | [Português (Brasil)](SECURITY.pt-BR.md) | [Español](SECURITY.es.md)
 
 Report a vulnerability privately, never in a public issue: e-mail eliel@pathbit.co, or use
 **Report a vulnerability** in the Security tab of this repository when that button is there.

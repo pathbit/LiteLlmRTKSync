@@ -1,5 +1,7 @@
 # Authentication
 
+English | [Português (Brasil)](Authentication-pt-BR.md) | [Español](Authentication-es.md)
+
 Browsers sign in at `/login` and get a session cookie valid for 8 hours, or until sign-out, which
 ends it on the server; a client that does not ask for HTML (`curl`, monitoring) uses HTTP Basic
 Auth with the same credentials. `/healthz`, `/robots.txt`, the sign-in page itself and the single

@@ -1,6 +1,6 @@
 # Testing where the traffic actually leaves from
 
-English | [Português (Brasil)](Egress-Testing-pt-BR.md)
+English | [Português (Brasil)](Egress-Testing-pt-BR.md) | [Español](Egress-Testing-es.md)
 
 Binding an account to a proxy is easy to configure and hard to verify. The
 dashboard shows the binding, the pool test says OK, and none of that answers the

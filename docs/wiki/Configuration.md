@@ -1,5 +1,7 @@
 # Configuration
 
+English | [Português (Brasil)](Configuration-pt-BR.md) | [Español](Configuration-es.md)
+
 Everything is configured by environment variable. There is no configuration file to mount and no
 interactive setup step — the container is fully headless, and the dashboard is a view over that
 configuration, never a second source of truth for it.

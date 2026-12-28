@@ -1,5 +1,7 @@
 # Rate Limit Coherence
 
+English | [Português (Brasil)](Rate-Limit-Coherence-pt-BR.md) | [Español](Rate-Limit-Coherence-es.md)
+
 This is the rule the project exists for.
 
 LiteLLM enforces limits at three levels — the **key**, the **team** it belongs to, and whatever

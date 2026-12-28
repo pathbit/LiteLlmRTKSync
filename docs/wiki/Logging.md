@@ -1,5 +1,7 @@
 # Logging
 
+English | [Português (Brasil)](Logging-pt-BR.md) | [Español](Logging-es.md)
+
 Container stdout is volatile: it disappears on `docker rm`, gets truncated by the log driver and
 does not survive a restart. Events that matter — cycles that failed, keys found expired,
 incoherent limits, dashboard access — are therefore also written to a file, with daily rotation and

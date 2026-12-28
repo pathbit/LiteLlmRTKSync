@@ -21,13 +21,45 @@
 
 ### Português (Brasil)
 
+- [Início](Home-pt-BR.md)
+- [Instalação](Installation-pt-BR.md)
 - [Implantação com Docker](Docker-Deployment-pt-BR.md)
+- [Configuração](Configuration-pt-BR.md)
 - [Variantes de gateway](Gateway-Variants-pt-BR.md)
+- [Painel](Dashboard-pt-BR.md)
+- [Autenticação](Authentication-pt-BR.md)
 - [Entrada federada (SSO)](Single-Sign-On-pt-BR.md)
-- [Licenciamento e capacidade](Licensing-And-Capacity-pt-BR.md)
+- [Logs](Logging-pt-BR.md)
+- [Arquitetura](Architecture-pt-BR.md)
 - [Acesso remoto](Remote-Access-pt-BR.md)
 - [Testar a saída de rede](Egress-Testing-pt-BR.md)
 - [Encadear gateways](Chaining-Gateways-pt-BR.md)
+- [Coerência dos limites](Rate-Limit-Coherence-pt-BR.md)
+- [Bancada de testes](Test-Bench-pt-BR.md)
+- [Licenciamento e capacidade](Licensing-And-Capacity-pt-BR.md)
+- [Solução de problemas](Troubleshooting-pt-BR.md)
+- [Correções no upstream](Upstream-Fixes-pt-BR.md)
+
+### Español
+
+- [Inicio](Home-es.md)
+- [Instalación](Installation-es.md)
+- [Despliegue con Docker](Docker-Deployment-es.md)
+- [Configuración](Configuration-es.md)
+- [Variantes de gateway](Gateway-Variants-es.md)
+- [Panel](Dashboard-es.md)
+- [Autenticación](Authentication-es.md)
+- [Inicio de sesión federado (SSO)](Single-Sign-On-es.md)
+- [Logs](Logging-es.md)
+- [Arquitectura](Architecture-es.md)
+- [Acceso remoto](Remote-Access-es.md)
+- [Probar la salida de red](Egress-Testing-es.md)
+- [Encadenar gateways](Chaining-Gateways-es.md)
+- [Coherencia de los límites](Rate-Limit-Coherence-es.md)
+- [Banco de pruebas](Test-Bench-es.md)
+- [Licenciamiento y capacidad](Licensing-And-Capacity-es.md)
+- [Solución de problemas](Troubleshooting-es.md)
+- [Correcciones upstream](Upstream-Fixes-es.md)
 
 ---
 

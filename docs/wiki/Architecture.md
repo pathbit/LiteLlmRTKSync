@@ -1,5 +1,7 @@
 # Architecture
 
+English | [Português (Brasil)](Architecture-pt-BR.md) | [Español](Architecture-es.md)
+
 One process. A cycle that reads the proxy's administrative API, a set of checks over what came
 back, and a server-rendered page showing the result. No copy of the proxy's data, no queue, no
 agent on the proxy.

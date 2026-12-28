@@ -1,6 +1,6 @@
 # Chaining gateways: LiteLLM in front of 9Router and OmniRoute
 
-English | [Português (Brasil)](Chaining-Gateways-pt-BR.md)
+English | [Português (Brasil)](Chaining-Gateways-pt-BR.md) | [Español](Chaining-Gateways-es.md)
 
 9Router and OmniRoute are already routers. Each one picks an account and a final
 provider on its own. So putting a third proxy in front of them only earns its

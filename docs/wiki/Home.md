@@ -1,5 +1,7 @@
 # LiteLlmRTKSync
 
+English | [Português (Brasil)](Home-pt-BR.md) | [Español](Home-es.md)
+
 **LiteLLM Universal Token & Connection Synchronizer** — the read-only health guardian for
 [LiteLLM](https://github.com/BerriAI/litellm) proxies. It reports virtual keys about to expire,
 provider keys the catalog still trusts but the provider has revoked, and rate-limit caps

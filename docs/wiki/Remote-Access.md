@@ -1,6 +1,6 @@
 # Remote access: tunnel, Tailscale and what must come first
 
-English | [Português (Brasil)](Remote-Access-pt-BR.md)
+English | [Português (Brasil)](Remote-Access-pt-BR.md) | [Español](Remote-Access-es.md)
 
 Reaching the gateway from another machine — your laptop away from home, a
 teammate, a phone — has three usual answers. They differ in who can reach you,

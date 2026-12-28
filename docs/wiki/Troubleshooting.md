@@ -1,5 +1,7 @@
 # Troubleshooting
 
+English | [Português (Brasil)](Troubleshooting-pt-BR.md) | [Español](Troubleshooting-es.md)
+
 Concrete symptoms, and what each one actually means.
 
 ---

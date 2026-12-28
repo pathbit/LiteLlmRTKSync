@@ -1,5 +1,7 @@
 # Upstream Fixes
 
+English | [Português (Brasil)](Upstream-Fixes-pt-BR.md) | [Español](Upstream-Fixes-es.md)
+
 What was found in LiteLLM while building this synchronizer, and what was reported back.
 
 The rule we follow: describe the behaviour, show how to reproduce it, and never restate a

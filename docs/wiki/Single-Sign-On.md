@@ -1,6 +1,6 @@
 # Single sign-on: OpenID Connect and SAML 2.0
 
-English | [Português (Brasil)](Single-Sign-On-pt-BR.md)
+English | [Português (Brasil)](Single-Sign-On-pt-BR.md) | [Español](Single-Sign-On-es.md)
 
 The dashboard has always had one door: a user, a password and a break-glass recovery credential.
 Single sign-on adds a **second** door next to it. It replaces the first one only if you turn

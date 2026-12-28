@@ -1,6 +1,6 @@
 # Variantes de gateway
 
-[English](Gateway-Variants.md) | Português (Brasil)
+[English](Gateway-Variants.md) | Português (Brasil) | [Español](Gateway-Variants-es.md)
 
 O LiteLlmRTKSync lê a API HTTP administrativa do proxy LiteLLM (`/key/list`, `/team/list`,
 `/model/info`, `/router/settings`, `/health`, `/health/liveliness`) e nunca escreve no gateway.

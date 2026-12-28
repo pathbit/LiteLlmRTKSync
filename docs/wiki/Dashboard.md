@@ -1,5 +1,7 @@
 # Dashboard
 
+English | [Português (Brasil)](Dashboard-pt-BR.md) | [Español](Dashboard-es.md)
+
 A single server-rendered page. The HTML is assembled on the server with the data already
 embedded — **the browser never queries the proxy**, and no endpoint serves LiteLLM state to an
 unauthenticated request. It works with JavaScript disabled; jQuery is there for comfort, not for

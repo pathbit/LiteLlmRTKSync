@@ -1,5 +1,7 @@
 # Test Bench
 
+English | [Português (Brasil)](Test-Bench-pt-BR.md) | [Español](Test-Bench-es.md)
+
 A fresh LiteLLM proxy has nothing worth looking at. No key carries an expiry, no model carries a
 readable credential, no team sits above a cap. Open the dashboard against it and every
 interesting cell is honest and empty:

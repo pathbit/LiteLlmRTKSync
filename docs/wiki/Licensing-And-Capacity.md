@@ -1,6 +1,6 @@
 # Licensing and Capacity
 
-English | [Português (Brasil)](Licensing-And-Capacity-pt-BR.md)
+English | [Português (Brasil)](Licensing-And-Capacity-pt-BR.md) | [Español](Licensing-And-Capacity-es.md)
 
 "We are twelve developers — how many licences do I buy?" is the question everyone
 arrives with, and in this repository it is **the wrong shape of question**.

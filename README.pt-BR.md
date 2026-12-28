@@ -1,6 +1,6 @@
 # LiteLlmRTKSync · LiteLLM Universal Token & Connection Synchronizer
 
-[English](README.md) | Português (Brasil)
+[English](README.md) | Português (Brasil) | [Español](README.es.md)
 
 [![CI](https://github.com/pathbit/LiteLlmRTKSync/actions/workflows/ci.yml/badge.svg)](https://github.com/pathbit/LiteLlmRTKSync/actions/workflows/ci.yml)
 [![Release and Docker Package](https://github.com/pathbit/LiteLlmRTKSync/actions/workflows/release.yml/badge.svg)](https://github.com/pathbit/LiteLlmRTKSync/actions/workflows/release.yml)
@@ -9,9 +9,9 @@
 [![Docker Package](https://img.shields.io/badge/docker-ghcr.io%2Fpathbit%2Flitellmrtksync-blue)](https://github.com/pathbit/LiteLlmRTKSync/pkgs/container/litellmrtksync)
 
 O **LiteLlmRTKSync** verifica um proxy [LiteLLM](https://github.com/BerriAI/litellm) e relata chaves
-virtuais perto de vencer, chaves de provedor revogadas e limites que se contradizem. Ele é
-**somente leitura**: o LiteLLM guarda o estado em Postgres e não tem OAuth para renovar, então
-mudar limite, chave ou modelo continua nas telas do próprio LiteLLM.
+virtuais perto de vencer, chaves de provedor que o provedor revogou e limites de taxa que se
+contradizem. Ele é **somente leitura**: o LiteLLM guarda o estado em Postgres e não tem OAuth para
+renovar, então mudar um limite, uma chave ou um modelo continua nas telas do próprio LiteLLM.
 
 Projetos irmãos: [9RTKSync](https://github.com/pathbit/9RTKSync) para o 9Router e
 [OmniRTKSync](https://github.com/pathbit/OmniRTKSync) para o OmniRoute.
@@ -25,7 +25,7 @@ Projetos irmãos: [9RTKSync](https://github.com/pathbit/9RTKSync) para o 9Router
 - **Coerência de limites.** Em `tpm_limit`, `rpm_limit`, `max_parallel_requests` e `max_budget`:
   chave ≤ time ≤ plataforma. O LiteLLM aceita sem reclamar uma chave acima do limite do time
   ([BerriAI/litellm#40866](https://github.com/BerriAI/litellm/issues/40866)). Veja
-  [Rate Limit Coherence](docs/wiki/Rate-Limit-Coherence.md).
+  [Coerência dos limites](docs/wiki/Rate-Limit-Coherence-pt-BR.md).
 - **Só a API administrativa.** Sem acesso ao banco e sem escrita.
 - **Painel.** Renderizado no servidor, na porta `9090` do contêiner, publicado em
   `127.0.0.1:9093`.
@@ -53,7 +53,7 @@ Quais implantações do LiteLLM e gateways em Rust funcionam: [Variantes de gate
 
 Usuário `admin` (ou `DASHBOARD_USER`), senha `DASHBOARD_PASSWORD` do `.env`. Não existe senha de
 fábrica: com ela vazia, leia a credencial de recuperação e defina uma senha na tela
-([Authentication](docs/wiki/Authentication.md), em inglês):
+([Autenticação](docs/wiki/Authentication-pt-BR.md)):
 
 ```bash
 docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
@@ -69,12 +69,12 @@ docker pull ghcr.io/pathbit/litellmrtksync:latest
 Uma tag numérica fixa uma versão; `:latest` acompanha a versão estável mais nova. A
 [última release no GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest) lista a versão e o
 digest. O [`docker-compose.example.yml`](docker-compose.example.yml) é a stack para copiar. Para
-acrescentar o sincronizador a um gateway que você já roda, copie o serviço `litellmrtk-sync`: ele precisa de `LITELLM_URL` e `LITELLM_MASTER_KEY`.
+acrescentar o sincronizador a um gateway que você já roda, copie o serviço `litellmrtk-sync` dele: ele precisa de `LITELLM_URL` e `LITELLM_MASTER_KEY`.
 
 ## Documentação
 
-Comece pela [página inicial da wiki](docs/wiki/Home.md) (em inglês): instalação, todas as variáveis
-de ambiente, painel, login, log e solução de problemas. Vindo da 1.1.0: leia
+Comece pela [página inicial da wiki](docs/wiki/Home-pt-BR.md): instalação, todas as variáveis de
+ambiente, painel, login, logs e solução de problemas. Vindo da 1.1.0: leia
 [Atualizando para a 1.2.0](docs/wiki/Docker-Deployment-pt-BR.md#atualizando-para-a-120).
 
 ## Desenvolvimento
@@ -99,8 +99,7 @@ DATA_DIR=./data litellmrtksync --daemon
 O `--status` sai com `0` quando os limites são coerentes, `1` quando há um limite incoerente ou
 zero e `2` em erro de operação ou de configuração.
 
-O `docker-compose.test.yml` é uma stack viva (LiteLLM, Postgres e o sincronizador). Para conferir uma imagem construída: `pip install ".[test]"`,
-`docker build -t litellmrtksync:test .` e
+O `docker-compose.test.yml` é uma stack viva (LiteLLM, Postgres e o sincronizador). Para conferir uma imagem construída: `pip install ".[test]"`, `docker build -t litellmrtksync:test .` e depois
 `TEST_DOCKER_IMAGE=litellmrtksync:test python3 -m unittest tests/test_container.py`.
 
 Ferramentas de agente: [recursos do AgentDevKit](.pbai4devs/README.md),
@@ -108,14 +107,14 @@ Ferramentas de agente: [recursos do AgentDevKit](.pbai4devs/README.md),
 
 ## Como contribuir
 
-- `main` é o único ramo e é protegido: abra um pull request a partir de um fork e aguarde o CI.
+- `main` é o único branch e é protegido: abra um pull request a partir de um fork e aguarde o CI.
 - Os commits levam a identidade da pessoa que contribui. Agentes de código nunca assinam commits nem
   acrescentam atribuição de agente.
-- Relate bugs e peça provedores nas [Issues](https://github.com/pathbit/LiteLlmRTKSync/issues).
-- Gateway original: [LiteLLM on GitHub](https://github.com/BerriAI/litellm).
+- Relate bugs e peça provedores nas [Issues do GitHub](https://github.com/pathbit/LiteLlmRTKSync/issues).
+- Gateway original: [LiteLLM no GitHub](https://github.com/BerriAI/litellm).
 
 ## Licença
 
 MIT. Veja [LICENSE](https://github.com/pathbit/LiteLlmRTKSync/blob/main/LICENSE).
 
-Feito com ❤️ pela [Pathbit](https://www.pathbit.com.br/)
+Desenvolvido com ❤️ pela [Pathbit](https://www.pathbit.com.br/)

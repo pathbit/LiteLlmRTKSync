@@ -1,5 +1,7 @@
 # Installation
 
+English | [Português (Brasil)](Installation-pt-BR.md) | [Español](Installation-es.md)
+
 Two supported paths: Docker Compose alongside your LiteLLM proxy, or a local virtual environment
 for development. Both need the same two things — the proxy's address and its master key.
 In a LiteLLM deployment split into gateway and backend, the address is the backend's, port `4001`;
