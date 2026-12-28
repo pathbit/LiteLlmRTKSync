@@ -82,6 +82,51 @@ def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> in
     return removed
 
 
+# O que não pode chegar cru à linha: `\r` e `\n`; os outros caracteres que um
+# leitor trata como fim de linha (VT, FF, FS, GS, RS, NEL, U+2028, U+2029); e os
+# de controle, com que um terminal sobe o cursor e reescreve a linha anterior
+# (ESC, CSI). A tabulação fica.
+_POR_EXTENSO = {
+    codigo: rf"\x{codigo:02x}"
+    for codigo in (*range(0x20), *range(0x7F, 0xA0))
+    if codigo != ord("\t")
+}
+_POR_EXTENSO.update({ord("\r"): "\\r", ord("\n"): "\\n", 0x2028: "\\u2028", 0x2029: "\\u2029"})
+
+
+class UmRegistroPorLinha(logging.Formatter):
+    """Um registro ocupa uma linha, mesmo quando o texto traz quebra de linha.
+
+    Nome de conexão, nome de modelo e mensagem de erro de provedor vêm de fora.
+    Com uma quebra de linha dentro, o resto do texto virava uma linha nova do
+    arquivo, com data, nível e marcador escolhidos por quem escreveu o dado.
+    """
+
+    def formatMessage(self, record: logging.LogRecord) -> str:
+        record.message = record.message.translate(_POR_EXTENSO)
+        return super().formatMessage(record)
+
+
+def _abre_so_para_o_dono(caminho: str, sinalizadores: int) -> int:
+    descritor = os.open(caminho, sinalizadores, 0o600)
+    # O arquivo que uma versão anterior deixou já existe, com o modo de antes.
+    if hasattr(os, "fchmod") and not os.path.islink(caminho):
+        try:
+            os.fchmod(descritor, 0o600)
+        except OSError:
+            # Mantém o registro ativo se o sistema de arquivos recusar a mudança de permissões.
+            pass
+    return descritor
+
+
+class _ArquivoSoDoDono(TimedRotatingFileHandler):
+    """O log conta quem tentou entrar e de onde: nasce legível só pelo dono."""
+
+    def _open(self):
+        return open(self.baseFilename, self.mode, encoding=self.encoding,
+                    errors=self.errors, opener=_abre_so_para_o_dono)
+
+
 def setup_logging(db_path: str = "") -> logging.Logger:
     """Configura (uma única vez) o logger com arquivo rotativo e espelho opcional no stdout."""
     global _logger
@@ -94,7 +139,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         logger.propagate = False
         logger.handlers.clear()
 
-        formatter = logging.Formatter(
+        formatter = UmRegistroPorLinha(
             "[%(asctime)s] [%(levelname)s] %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
         )
 
@@ -102,7 +147,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         try:
             os.makedirs(log_dir, exist_ok=True)
             # backupCount em rotação diária equivale à retenção em dias.
-            file_handler = TimedRotatingFileHandler(
+            file_handler = _ArquivoSoDoDono(
                 os.path.join(log_dir, LOG_FILE_NAME),
                 when="midnight",
                 interval=1,

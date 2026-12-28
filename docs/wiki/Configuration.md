@@ -14,8 +14,8 @@ fails the build.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `LITELLM_URL` | `http://litellmrtk-router:4000` | Base URL of the proxy. Inside Compose this is the service name |
-| `LITELLM_MASTER_KEY` | *(empty)* | Master key used to read administrative state. **Required, and a secret** |
+| `LITELLM_URL` | `http://litellmrtk-router:4000` | Final address of the process that serves LiteLLM's administrative API: the proxy (inside Compose, its service name), or the backend on port `4001` in a deployment split into gateway and backend. A redirect is refused, not followed. See [Gateway Variants](Gateway-Variants.md) |
+| `LITELLM_MASTER_KEY` | *(empty)* | Master key used to read administrative state. **Required, and a secret**. A value with a line break stops the start with exit `2` |
 
 The master key grants full administrative read access to the proxy. Put it in `.env`, never in
 an example file, never in a compose default, never in a log line.
@@ -26,7 +26,7 @@ an example file, never in a compose default, never in a log line.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `SYNC_INTERVAL` | `300` | Seconds between cycles |
+| `SYNC_INTERVAL` | `300` | Seconds between cycles: an integer greater than zero. Zero, a negative number or text stops the start with `[ERRO] Configuração inválida: SYNC_INTERVAL='<valor>' ...` and exit `2`. A cycle stops reading after `SYNC_INTERVAL` seconds (never less than 300), and a response over 32 MiB is refused |
 | `REFRESH_MARGIN` | `900` | How far ahead a virtual key starts being reported as expiring |
 | `CRON_ENABLED` | `1` | Internal scheduler (`1`/`0`) |
 | `CRON_INTERVAL` | inherits `SYNC_INTERVAL` | Scheduler interval, when it should differ from the cycle |
@@ -58,9 +58,13 @@ a choice, not as an error. See [Rate Limit Coherence](Rate-Limit-Coherence.md).
 | `ENABLE_WEB_DASHBOARD` | `1` | Serve the dashboard (`1`/`0`) |
 | `WEB_HOST` | `0.0.0.0` | Binding interface |
 | `WEB_PORT` | `9090` | HTTP port inside the container |
-| `DASHBOARD_USER` | `admin` | Basic Auth username |
+| `ALLOWED_HOSTS` | *(empty)* | Extra names the panel answers to, comma separated (`*` accepts any). IP addresses, names without a dot and the single sign-on public address are always accepted; any other `Host` receives `421`. |
+| `TRUSTED_PROXIES` | *(empty)* | Reverse proxies whose `X-Forwarded-For` is believed, as addresses or networks (`172.18.0.0/16`), so the attempt ceiling counts the visitor and not the proxy. |
+| `DASHBOARD_USER` | `admin` | Panel user |
 | `DASHBOARD_PASSWORD` | *(empty)* | Panel password. Empty means the recovery credential is used for the first sign-in |
-| `DASHBOARD_RECOVERY_HASH` | auto | Break-glass credential hash; generated on first boot when omitted |
+| `DASHBOARD_RECOVERY_HASH` | auto | Break-glass credential (user `admin`); generated on first boot when omitted |
+| `OIDC_CLIENT_SECRET` | *(empty)* | OIDC client secret for [Single Sign-On](Single-Sign-On.md). When set, it overrides the value stored from the settings screen |
+| `SSO_DISABLED` | `0` | `1` turns single sign-on off and brings the local form back |
 
 `WEB_HOST=0.0.0.0` binds inside the container. What decides network exposure is the port
 publication — keep it on `127.0.0.1` unless you have a reason not to.
@@ -89,10 +93,15 @@ restart. Change it in the environment and recreate the container.
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `CREDENTIAL_CHECK_ENABLED` | `1` | Ask whether each model's credential is still accepted — via `GET /health` on the proxy, which holds the key |
-| `CREDENTIAL_CHECK_TIMEOUT` | `8` | Timeout in seconds per probe |
+| `CREDENTIAL_CHECK_TIMEOUT` | `8` | Timeout in seconds of every read of the administrative API. The `GET /health` call gets `max(30, timeout × models)` |
+
+**Cost.** With `CREDENTIAL_CHECK_ENABLED=1`, every cycle calls `GET /health` on
+the proxy, and the proxy then sends one real chat completion (`max_tokens` 16) per registered
+model to its provider. At the default interval of 300 s that is 288 calls per model per day,
+billed by the provider.
 
 Turning it off leaves the expiry watch and the limit coherence check running; only the live probe
-stops. Useful in an environment with no outbound access, where every probe would fail for reasons
+stops. Useful when the proxy has no outbound access, where every probe would fail for reasons
 that say nothing about the key.
 
 ---
@@ -107,21 +116,17 @@ that say nothing about the key.
 | `LOG_LEVEL` | `INFO` | Minimum level written |
 | `LOG_TO_STDOUT` | `1` | Also write to stdout (`1`/`0`) |
 
-The directory is created at startup rather than assumed. When it was assumed, a `DATA_DIR`
-pointing somewhere that did not exist made the panel's stored credential land outside the
-volume — and vanish on the next recreate.
-
 ---
 
-## 7. Test stack only
+## 7. Bundled LiteLLM (example and test stacks)
 
 | Variable | Description |
 | :--- | :--- |
 | `POSTGRES_PASSWORD` | Database password for the bundled stack |
 | `LITELLM_SALT_KEY` | Salt the proxy uses for stored credentials |
 
-Both are required and have no default on purpose: `docker-compose.test.yml` refuses to start
-without them.
+Both are required and have no default on purpose: `docker-compose.example.yml` and
+`docker-compose.test.yml` refuse to start without them.
 
 ---
 

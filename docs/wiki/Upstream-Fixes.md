@@ -78,5 +78,6 @@ than assuming the first page is the whole set.
 gateways, and the reason this project checks instead of renewing. It is documented in
 [Home](Home.md) so nobody arrives expecting `expires_at` healing that cannot exist here.
 
-**`0` meaning "no limit".** Idiomatic in LiteLLM and internally consistent. We handle it; there
-is nothing to fix upstream.
+**`0` as a limit.** The proxy enforces it as a limit of zero, which is what the record says, so
+there is nothing to fix upstream. The synchronizer reports it; see
+[Rate Limit Coherence](Rate-Limit-Coherence.md).

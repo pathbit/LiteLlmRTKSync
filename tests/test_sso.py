@@ -35,6 +35,7 @@ import urllib.parse
 import urllib.request
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from litellm_rtksync import protecao, sessao, sso
 from litellm_rtksync.config import Settings
@@ -634,6 +635,9 @@ class FluxoOIDC(unittest.TestCase):
         cls.tmp.cleanup()
 
     def setUp(self):
+        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": self.issuer_url})
+        origins.start()
+        self.addCleanup(origins.stop)
         ProvedorFalso.rearma(self.issuer_url, self.base_url)
         sso.esquece_descobertas()
         sso.esquece_estado_de_fluxo()
@@ -641,12 +645,14 @@ class FluxoOIDC(unittest.TestCase):
         # arquivo bate do mesmo 127.0.0.1: sem zerar, os últimos casos receberiam
         # 429 e o resto da suíte junto.
         protecao.limpa_apos_sucesso("127.0.0.1")
+        protecao.limpa_apos_sucesso(protecao.chave_do_sso("127.0.0.1"))
         os.environ.pop(sso.VARIAVEL_DE_DESLIGAMENTO, None)
         self.liga_sso()
 
     def tearDown(self):
         os.environ.pop(sso.VARIAVEL_DE_DESLIGAMENTO, None)
         protecao.limpa_apos_sucesso("127.0.0.1")
+        protecao.limpa_apos_sucesso(protecao.chave_do_sso("127.0.0.1"))
 
     # -- auxiliares ---------------------------------------------------------
 
@@ -726,13 +732,13 @@ class FluxoOIDC(unittest.TestCase):
     def test_o_redirect_uri_sai_da_configuracao_e_nao_do_host(self):
         """Derivar a URL de retorno do `Host` é a definição de redirect_uri aberto."""
         status, _, cabecalhos = self.pega(
-            "/sso/oidc/iniciar", {"Host": "atacante.invalid"}
+            "/sso/oidc/iniciar", {"Host": "atacante"}
         )
         self.assertEqual(status, 302)
         destino = cabecalhos.get("Location", "")
         parametros = urllib.parse.parse_qs(urllib.parse.urlsplit(destino).query)
         self.assertEqual(parametros["redirect_uri"], [f"{self.base_url}/sso/oidc/callback"])
-        self.assertNotIn("atacante.invalid", destino)
+        self.assertNotIn("atacante", destino)
 
     def test_a_ida_grava_o_cookie_de_estado_com_samesite_lax(self):
         _, _, cabecalhos = self.pega("/sso/oidc/iniciar")

@@ -146,5 +146,34 @@ class EnderecoDoCliente(unittest.TestCase):
         self.assertEqual(protecao.endereco_do_cliente(None), "desconhecido")
 
 
+class RefusedAttemptsAreNotRecorded(unittest.TestCase):
+    """A flood from one address costs nothing more and does not keep its window shut."""
+
+    ADDRESS = "10.0.0.7"
+
+    def setUp(self):
+        protecao.limpa_apos_sucesso(self.ADDRESS)
+
+    def test_the_marks_stop_at_the_ceiling(self):
+        for _ in range(protecao.TENTATIVAS_POR_JANELA * 5):
+            protecao.registra_tentativa(self.ADDRESS, agora=1000.0)
+        self.assertEqual(len(protecao._tentativas[self.ADDRESS]), protecao.TENTATIVAS_POR_JANELA)
+
+    def test_a_flood_does_not_keep_the_window_shut(self):
+        for second in range(200):
+            protecao.registra_tentativa(self.ADDRESS, agora=1000.0 + second)
+        later = 1000.0 + protecao.JANELA_EM_SEGUNDOS + 1
+        self.assertEqual(protecao.registra_tentativa(self.ADDRESS, agora=later), (True, 0))
+
+    def test_only_the_first_refusal_is_worth_a_log_line(self):
+        for _ in range(protecao.TENTATIVAS_POR_JANELA):
+            protecao.registra_tentativa(self.ADDRESS, agora=1000.0)
+        first = []
+        for _ in range(3):
+            protecao.registra_tentativa(self.ADDRESS, agora=1000.0)
+            first.append(protecao.acabou_de_passar_do_teto(self.ADDRESS))
+        self.assertEqual(first, [True, False, False])
+
+
 if __name__ == "__main__":
     unittest.main()

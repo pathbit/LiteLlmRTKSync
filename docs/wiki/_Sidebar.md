@@ -4,6 +4,7 @@
 - [Installation](Installation.md)
 - [Docker Deployment](Docker-Deployment.md)
 - [Configuration](Configuration.md)
+- [Gateway Variants](Gateway-Variants.md)
 - [Dashboard](Dashboard.md)
 - [Authentication](Authentication.md)
 - [Single Sign-On](Single-Sign-On.md)

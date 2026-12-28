@@ -59,8 +59,8 @@ The script holds none. It reads `GROQ_API_KEY`, `MISTRAL_API_KEY` and `GEMINI_AP
 environment, falling back to the repository `.env`, which is gitignored. A provider whose variable
 is empty is skipped with a notice — no model, no credential, no failure.
 
-The same variables are passed to the **proxy** container by `docker-compose.example.yml`, so a
-model may point at `os.environ/NAME` instead of storing the secret in the proxy database.
+The composes do not pass them to the **proxy** container. For a model to point at `os.environ/NAME`
+instead of storing the secret in the proxy database, add `- NAME` to the proxy service's `environment`.
 
 ## Two limitations you will meet, and what the screen says about them
 
@@ -166,7 +166,9 @@ on two more — six findings where an empty proxy produces none. See
 
 ## Verifying on the screen, not on the API
 
-An API returning `200` proves nothing about the dashboard. Read the page:
+An API returning `200` proves nothing about the dashboard. Read the page — the labels below are
+the English ones, and a new installation starts in Portuguese, so pick English in the flag
+selector first:
 
 ```bash
 curl -s -u "admin:$DASHBOARD_PASSWORD" http://127.0.0.1:9093/ > /tmp/painel.html

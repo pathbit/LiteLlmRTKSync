@@ -46,12 +46,15 @@ IRMAOS = ("9RTKSync", "OmniRTKSync", "LiteLlmRTKSync")
 IDENTICOS = (
     "auth.py",
     "credential_check.py",
+    "fronteira.py",
     "i18n.py",
     "logs.py",
     "paginacao.py",
     "prefs.py",
     "protecao.py",
+    "recursos.py",
     "sessao.py",
+    "oidc_transport.py",
     "sso.py",
 )
 
@@ -91,10 +94,12 @@ IDENTICOS = (
 # `web.py` em duas linhas; no LiteLlmRTKSync a leitura acontece no proprio
 # `web.py`, entao sao quatro. A convergencia completa desse ponto e mover a
 # leitura para `gateway.py`, e isso continua em aberto.
+# `web.py` desceu de 578 para 574 em 25/12/2026: o import de `gateway` no
+# OmniRTKSync passou a ter o formato de uma linha por instrução dos irmãos.
 TETOS_DE_DIVERGENCIA = {
     "models.py": 7,
     "render.py": 560,
-    "web.py": 578,
+    "web.py": 573,
 }
 
 # O que cada produto troca de propósito, e que não conta como divergência.

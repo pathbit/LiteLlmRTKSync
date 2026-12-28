@@ -19,10 +19,12 @@ pelo prefixo do token, que é um pedaço do segredo.
 """
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 # Margem em que uma credencial já conta como "expirando" na tela. Vale para a
 # conexão e para a chave virtual, para que o mesmo prazo pinte o mesmo amarelo
@@ -43,12 +45,35 @@ HEALTH_INVALID = "invalid"
 HEALTH_UNREACHABLE = "unreachable"
 HEALTH_NOT_CHECKED = "not_checked"
 HEALTH_UNKNOWN = "unknown"
+# Há um prazo gravado e não dá para lê-lo: não é o mesmo que "sem expiração".
+HEALTH_UNKNOWN_EXPIRY = "unknown_expiry"
+# The operator switched the connection off in the gateway.
+HEALTH_DISABLED = "disabled"
+
+# States a gateway stamps on an account it will not route to again on its own.
+# They outrank an earlier probe of ours that said the credential was fine.
+TERMINAL_STATUSES = ("expired", "banned", "deactivated")
+# Kinds of gateway test error that never judged the credential. "upstream_error"
+# is the kind of a test that could not reach the address; a refused key gets
+# "upstream_auth_error".
+NOT_A_REFUSAL = ("network_error", "upstream_unavailable", "upstream_rate_limited", "upstream_error")
+# A gateway that records no kind says it in the message of its connection test:
+# these mean that nothing answered, so nobody judged the credential.
+NO_ANSWER_ERRORS = ("fetch failed", "aborted due to timeout", "proxy test", "invalid proxy url")
 
 # Nomes de provedor que sugerem uma instância local ou compatível com a API da
 # OpenAI. O marcador sozinho não prova nada: "ollama" também é o nome do serviço
 # hospedado, que jamais pode ser sondado em /api/tags.
 LOCAL_PROVIDER_MARKERS = ("ollama", "vllm", "lmstudio", "llamacpp", "localai", "openai-compatible")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal", ".local")
+
+
+def host_of(address: str) -> str:
+    """Host name of an address written with or without a scheme; "" when there is none."""
+    try:
+        return urlsplit(address if "://" in address else f"//{address}").hostname or ""
+    except ValueError:
+        return ""
 
 
 def parse_instant(value: Any) -> Optional[datetime]:
@@ -63,7 +88,11 @@ def parse_instant(value: Any) -> Optional[datetime]:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        seconds = float(value)
+        try:
+            seconds = float(value)
+        except OverflowError:
+            # Um inteiro do JSON grande demais para virar float.
+            return None
         if seconds <= 0:
             return None
         # Heurística de segundos contra milissegundos: 1e11 segundos é o ano
@@ -99,6 +128,11 @@ def to_epoch_ms(value: Any) -> Optional[int]:
     return int(moment.timestamp() * 1000) if moment is not None else None
 
 
+def _prazo_ilegivel(value: Any) -> bool:
+    """Se há um prazo gravado que não dá para ler -- diferente de não haver prazo."""
+    return value not in (None, "") and to_epoch_ms(value) is None
+
+
 @dataclass
 class ConnectionRecord:
     """Uma conexão com o provedor, vista pela lente do painel.
@@ -116,6 +150,12 @@ class ConnectionRecord:
     updated_at: str = ""
     data_raw: str = ""
     data: Dict[str, Any] = field(default_factory=dict)
+    # "oauth" ou "api_key" quando o gateway guarda a credencial cifrada: quem lê
+    # o banco preenche, porque `data` não a entrega.
+    encrypted_credential: str = ""
+    # Columns the gateway keeps beside the payload ("isActive", "email"). Read
+    # only: what is in `data` is written back to the gateway, this is not.
+    columns: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
         # Gateway que guarda o payload como texto entrega aqui o JSON cru. JSON
@@ -133,18 +173,26 @@ class ConnectionRecord:
             id=str(row.get("id", "")),
             provider=str(row.get("provider", "")),
             name=str(row.get("name") or row.get("provider") or ""),
+            created_at=str(row.get("createdAt") or ""),
+            updated_at=str(row.get("updatedAt") or ""),
             data=dict(row),
         )
 
     @property
+    def is_disabled(self) -> bool:
+        """Whether the operator switched the connection off in the gateway."""
+        value = self.columns.get("isActive", self.data.get("isActive"))
+        return value is False or value == 0
+
+    @property
     def is_oauth(self) -> bool:
         """Se a conexão se autentica por fluxo de token OAuth."""
-        return bool(self.data.get("refreshToken") or self.data.get("accessToken"))
+        return self.encrypted_credential == "oauth" or bool(self.data.get("refreshToken") or self.data.get("accessToken"))
 
     @property
     def has_api_key(self) -> bool:
         """Se a conexão se autentica por chave de API estática."""
-        return bool(self.data.get("apiKey"))
+        return self.encrypted_credential == "api_key" or bool(self.data.get("apiKey"))
 
     @property
     def api_key(self) -> Optional[str]:
@@ -192,7 +240,22 @@ class ConnectionRecord:
         """
         base_url = str(self.base_url or "").lower()
         if base_url:
-            return any(host in base_url for host in LOCAL_HOSTS)
+            host = host_of(base_url)
+            if ":" in host:
+                # An IPv6 literal: only the loopback is this machine, however it ends.
+                return host.split("%")[0] in ("::1", "::ffff:127.0.0.1")
+            if any(name in base_url for name in LOCAL_HOSTS):
+                return True
+            # A single-word host is a service of the same container network or a
+            # LAN short name, never a public service. Only a connection with no
+            # credential is taken for one: its probe sends nothing secret there,
+            # and an account with a credential keeps being checked as one.
+            # A connection grouped from registered models comes from a gateway
+            # that never shows its keys: it is not known to have none.
+            if self.has_api_key or self.is_oauth or self.credential_name or "registeredModels" in self.data:
+                return False
+            # "0x08080808" and "134744072" are addresses to the resolver, not names.
+            return bool(host) and "." not in host and not re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host)
         # Sem endereço: "openai-compatible" só existe auto-hospedado, enquanto
         # "ollama" sem baseUrl é a conta na nuvem.
         return "openai-compatible" in self.provider.lower()
@@ -273,6 +336,10 @@ class ConnectionRecord:
         return int((expires - int(time.time() * 1000)) / 1000)
 
     @property
+    def expiry_unreadable(self) -> bool:
+        return _prazo_ilegivel(self.data.get("expiresAt"))
+
+    @property
     def is_expired(self) -> bool:
         """Se a credencial já venceu."""
         remaining = self.remaining_seconds
@@ -280,18 +347,43 @@ class ConnectionRecord:
 
     @property
     def last_refresh_at(self) -> Optional[str]:
-        """Quando a credencial foi renovada ou verificada pela última vez.
+        """Quando a credencial foi renovada pela última vez.
 
-        ``lastRefreshAt`` é gravado na renovação de OAuth; ``lastTested``, na
-        validação da credencial. Sem expor isto, o painel diz "0 renovadas" e não
-        há como saber se a última renovação foi há um minuto ou há uma semana.
+        Sem expor isto, o painel diz "0 renovadas" e não há como saber se a
+        última renovação foi há um minuto ou há uma semana.
         """
-        return (
-            self.data.get("lastRefreshAt")
-            or self.data.get("credentialCheckedAt")
-            or self.data.get("lastTested")
-            or None
-        )
+        return self.data.get("lastRefreshAt") or None
+
+    @property
+    def last_checked_at(self) -> Optional[str]:
+        """The newest record of a check: our probe or the gateway's own test. Not a renewal."""
+        stamps = [self.data.get(name) for name in ("credentialCheckedAt", "lastTested")]
+        stamps = [stamp for stamp in stamps if stamp]
+        oldest = datetime.min.replace(tzinfo=timezone.utc)
+        return max(stamps, key=lambda stamp: parse_instant(stamp) or oldest) if stamps else None
+
+    @property
+    def refused_by_gateway(self) -> bool:
+        """Whether the gateway's own mark says the credential was turned down."""
+        stamp = str(self.data.get("testStatus") or "").lower()
+        if stamp in ("invalid", "failed"):
+            return True
+        if stamp != "error":
+            return False
+        kind = self.data.get("lastErrorType")
+        if kind:
+            return kind not in NOT_A_REFUSAL
+        message = str(self.data.get("lastError") or "").lower()
+        return not any(marker in message for marker in NO_ANSWER_ERRORS)
+
+    @property
+    def accepted_by_probe(self) -> bool:
+        """Our probe accepted the credential and the gateway has recorded no error since."""
+        if self.credential_state != "valid":
+            return False
+        error = parse_instant(self.data.get("lastErrorAt"))
+        check = parse_instant(self.data.get("credentialCheckedAt"))
+        return not (error and check and error > check)
 
     @property
     def credential_state(self) -> Optional[str]:
@@ -316,6 +408,43 @@ class ConnectionRecord:
             return False
         return until > int(time.time() * 1000)
 
+    def diagnosis(self, refresh_margin: int) -> Tuple[str, Dict[str, Any]]:
+        """Why the connection was or was not renewed: a translation key and its values.
+
+        ``eta`` is in seconds; the screen words it.
+        """
+        if self.is_disabled:
+            return "reason.disabled", {}
+        if self.encrypted_credential:
+            return "reason.encrypted", {}
+        if self.health_status == HEALTH_INVALID:
+            # The words of a probe that accepted the key do not explain a refusal.
+            detail = None if self.credential_state == "valid" else self.data.get("credentialDetail")
+            return "reason.rejected", {"detail": detail or self.data.get("testStatus") or ""}
+        if self.is_local:
+            # Quem diz se a instância respondeu é a sonda, não o tamanho do
+            # catálogo: uma instalação nova, de pé e sem modelo baixado, devolve
+            # lista vazia com HTTP 200.
+            if self.credential_state == HEALTH_UNREACHABLE or self.data.get("testStatus") == "unreachable":
+                return "reason.local_unreachable", {}
+            if self.local_models:
+                return "reason.local_ok", {"count": len(self.local_models)}
+            # "Answered" only after a probe that did: a new row has not been asked yet.
+            if self.data.get("testStatus") not in ("active", "ok", "success"):
+                return "reason.local_not_checked", {}
+            return "reason.local_empty", {}
+        if not self.is_oauth:
+            return "reason.api_key", {}
+        remaining = self.remaining_seconds
+        if remaining is None:
+            return ("reason.unreadable_expiry" if self.expiry_unreadable else "reason.no_expiry"), {}
+        if remaining <= 0:
+            return "reason.expired", {}
+        margin = max(1, refresh_margin // 60)
+        if remaining <= refresh_margin:
+            return "reason.inside_margin", {"margin": margin}
+        return "reason.outside_margin", {"margin": margin, "eta": remaining - refresh_margin}
+
     @property
     def health_status(self) -> str:
         """Classificação semântica do estado da conexão.
@@ -325,9 +454,18 @@ class ConnectionRecord:
         locais são classificadas antes do ramo de chave de API porque carregam
         uma chave de fachada e nunca chegariam ao teste que é delas.
         """
+        if self.is_disabled:
+            return HEALTH_DISABLED
+        stamp = str(self.data.get("testStatus") or "").lower()
+        if stamp == "credits_exhausted":
+            return HEALTH_OVER_BUDGET
+        if stamp in TERMINAL_STATUSES:
+            return HEALTH_INVALID
+
         probed = self.credential_state
         if probed in (HEALTH_INVALID, HEALTH_RATE_LIMITED, HEALTH_UNREACHABLE):
             return probed
+        refused = self.refused_by_gateway
 
         if self.is_local:
             # "unreachable" é escrito quando o catálogo de modelos não responde.
@@ -347,18 +485,22 @@ class ConnectionRecord:
             # sozinho, então honrá-lo depois de a sonda aprovar a credencial
             # repetiria, ao contrário, a contradição entre tela e banco que este
             # arquivo existe para evitar.
-            if probed != "valid" and self.data.get("testStatus") in ("invalid", "error", "failed"):
+            if refused and not self.accepted_by_probe:
                 return HEALTH_INVALID
             remaining = self.remaining_seconds
             if remaining is None:
-                return HEALTH_NO_EXPIRATION
+                return HEALTH_UNKNOWN_EXPIRY if self.expiry_unreadable else HEALTH_NO_EXPIRATION
             if remaining <= 0:
                 return HEALTH_EXPIRED
             if remaining < EXPIRING_SOON_SECONDS:
                 return HEALTH_EXPIRING_SOON
             return HEALTH_ACTIVE
 
-        if self.has_api_key:
+        if self.data.get("apiKey"):
+            # The same rule as the token accounts: the gateway's refusal stands
+            # until a later probe of ours says otherwise.
+            if refused and not self.accepted_by_probe:
+                return HEALTH_INVALID
             if self.rate_limit_active:
                 return HEALTH_RATE_LIMITED
             # Nunca sondada: dizer isso, em vez de alegar saúde que ninguém viu.
@@ -423,7 +565,7 @@ class VirtualKeyRecord:
             if self.data.get(campo):
                 return str(self.data[campo])
         token = str(self.data.get("token") or "")
-        return f"…{token[-6:]}" if token else "(sem apelido)"
+        return f"…{token[-6:]}" if token else "—"
 
     @property
     def team_id(self) -> Optional[str]:
@@ -484,22 +626,46 @@ class VirtualKeyRecord:
         """Quanto já foi gasto por esta chave, quando o gateway contabiliza."""
         try:
             return float(self.data.get("spend") or 0.0)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             return 0.0
 
     @property
     def max_budget(self) -> Optional[float]:
-        """Teto de gasto declarado. Zero é ausência de teto, não teto zerado."""
+        """Teto de gasto declarado. Zero é teto ZERO, não ausência de teto.
+
+        Medido: com `max_budget: 0` o gateway recusa toda requisição da chave
+        ("Budget has been exceeded"). Só a ausência do campo é "não declarado".
+        """
         try:
             limit = float(self.data.get("max_budget"))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
+            # OverflowError: um inteiro que não cabe num float. Não é um teto
+            # que se possa comparar, e não pode derrubar o ciclo inteiro.
             return None
-        return limit if limit > 0 else None
+        return limit if limit >= 0 else None
 
     @property
     def budget_exhausted(self) -> bool:
         limit = self.max_budget
         return limit is not None and self.spend >= limit
+
+    @property
+    def zero_limit(self) -> bool:
+        """Se a chave declara limite ZERO de requisições, tokens ou paralelismo.
+
+        Zero não é "sem limite": o gateway recusa toda requisição de uma chave
+        assim, e por isso ela conta como bloqueada. Campo ausente não conta.
+        """
+        for campo in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
+            valor = self.data.get(campo)
+            if valor is None or isinstance(valor, bool):
+                continue
+            try:
+                if float(valor) == 0:
+                    return True
+            except (TypeError, ValueError, OverflowError):
+                continue
+        return False
 
     @property
     def scopes(self) -> List[str]:
@@ -517,6 +683,10 @@ class VirtualKeyRecord:
     def expires_at_ms(self) -> Optional[int]:
         """Prazo da chave em epoch de milissegundos, quando o gateway declara um."""
         return to_epoch_ms(self.data.get("expiresAt") or self.data.get("expires"))
+
+    @property
+    def expiry_unreadable(self) -> bool:
+        return _prazo_ilegivel(self.data.get("expiresAt") or self.data.get("expires"))
 
     @property
     def remaining_seconds(self) -> Optional[int]:
@@ -542,7 +712,7 @@ class VirtualKeyRecord:
         """
         if self.revoked:
             return HEALTH_INVALID
-        if self.blocked:
+        if self.blocked or self.zero_limit:
             return HEALTH_BLOCKED
         remaining = self.remaining_seconds
         if remaining is not None:
@@ -552,6 +722,8 @@ class VirtualKeyRecord:
                 return HEALTH_EXPIRING_SOON
         if self.budget_exhausted:
             return HEALTH_OVER_BUDGET
+        if self.expiry_unreadable:
+            return HEALTH_UNKNOWN_EXPIRY
         return HEALTH_ACTIVE
 
     def health_status(self, margin_seconds: int = EXPIRING_SOON_SECONDS) -> str:
@@ -713,6 +885,10 @@ class RegisteredModelRecord:
         return self.connection.remaining_seconds if self.connection else None
 
     @property
+    def expiry_unreadable(self) -> bool:
+        return bool(self.connection and self.connection.expiry_unreadable)
+
+    @property
     def last_refresh_at(self) -> Optional[str]:
         return self.connection.last_refresh_at if self.connection else None
 
@@ -744,16 +920,15 @@ def group_connections(models: List[RegisteredModelRecord]) -> List[ConnectionRec
     """
     grouped: Dict[str, Dict[str, Any]] = {}
     for model in models:
-        key = f"{model.provider}|{model.api_base or ''}"
+        # Two stored credentials on one endpoint are two connections: one refused
+        # key must not repaint the other's row.
+        named = model.params.get("litellm_credential_name")
+        key = f"{model.provider}|{model.api_base or ''}|{named or ''}"
         bucket = grouped.get(key)
         if bucket is None:
             bucket = {"provider": model.provider, "api_base": model.api_base,
                       "credential_name": None, "models": []}
             grouped[key] = bucket
-        # Modelos do mesmo destino podem declarar credenciais diferentes; o
-        # primeiro nome encontrado vale como rótulo, e o modal mostra os modelos
-        # para quem precisar conferir caso a caso.
-        named = model.params.get("litellm_credential_name")
         if bucket["credential_name"] is None and named:
             bucket["credential_name"] = str(named)
         bucket["models"].append(model)
@@ -766,7 +941,7 @@ def group_connections(models: List[RegisteredModelRecord]) -> List[ConnectionRec
             id=key,
             provider=bucket["provider"],
             name=(bucket["credential_name"] or bucket["api_base"]
-                  or bucket["provider"] or "(sem destino)"),
+                  or bucket["provider"] or "—"),
             data={
                 "baseUrl": bucket["api_base"],
                 "credentialName": bucket["credential_name"],
