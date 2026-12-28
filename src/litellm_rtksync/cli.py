@@ -9,7 +9,7 @@ from .config import Settings
 from .gateway import COUNTERS, DETAIL_LIMIT, GatewayError, SyncEngine, log_msg
 from .identity import GATEWAY_NAME, PRODUCT_NAME
 from .gateway import SEVERITY_INCOHERENT, SEVERITY_UNCAPPED, evaluate
-from .logs import setup_logging
+from .logs import earlier_release_log, setup_logging
 from .prefs import settle_language
 
 
@@ -229,7 +229,8 @@ def main() -> None:
     logger = setup_logging(settings.get_log_dir())
 
     # Before anything writes to the data folder or opens the preference database.
-    settle_language(settings.get_prefs_path(), settings.get_recovery_file_path())
+    settle_language(settings.get_prefs_path(), settings.get_recovery_file_path(),
+                    earlier_release_log(settings.get_log_dir()))
     value, generated = settings.ensure_recovery_hash()
     if generated and value:
         # The value does NOT go to the log: it is a working credential, and the

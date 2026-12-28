@@ -30,6 +30,9 @@ from .identity import PRODUCT_NAME
 SLUG = PRODUCT_NAME.lower()
 
 LOG_FILE_NAME = f"{SLUG}.log"
+# Left in the log folder by a release from 1.2.0 on when it starts the first log
+# there: a log without it was written by a release up to 1.1.0.
+NEW_INSTALL_MARKER = f".{SLUG}-new-install"
 DEFAULT_RETENTION_DAYS = 30
 
 _logger: Optional[logging.Logger] = None
@@ -57,6 +60,37 @@ def resolve_log_dir(db_path: str = "") -> str:
             return candidate
 
     return os.path.join(os.path.expanduser("~"), f".{SLUG}", "logs")
+
+
+def _has_log(log_dir: str) -> bool:
+    """Whether this service already wrote a log there, current or rotated."""
+    try:
+        return any(entry.startswith(LOG_FILE_NAME) for entry in os.listdir(log_dir))
+    except OSError:
+        return False
+
+
+def earlier_release_log(db_path: str = "") -> str:
+    """The log folder when a release up to 1.1.0 wrote in it, otherwise "".
+
+    Takes the same argument as `setup_logging` and answers the same before and
+    after it. It matters because those releases, with the recovery credential set
+    in the environment and the dashboard never opened, wrote no other file.
+    """
+    log_dir = resolve_log_dir(db_path)
+    marked = os.path.exists(os.path.join(log_dir, NEW_INSTALL_MARKER))
+    return log_dir if _has_log(log_dir) and not marked else ""
+
+
+def _mark_new_install(log_dir: str) -> None:
+    """Call before the log file is opened, so that no log is ever left unmarked."""
+    if _has_log(log_dir):
+        return
+    try:
+        os.close(_open_owner_only(os.path.join(log_dir, NEW_INSTALL_MARKER), os.O_WRONLY | os.O_CREAT))
+    except OSError:
+        # The log matters more than the marker.
+        pass
 
 
 def purge_expired_logs(log_dir: str, retention_days: Optional[int] = None) -> int:
@@ -148,6 +182,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         log_dir = resolve_log_dir(db_path)
         try:
             os.makedirs(log_dir, exist_ok=True)
+            _mark_new_install(log_dir)
             # backupCount with daily rotation equals retention in days.
             file_handler = _OwnerOnlyFile(
                 os.path.join(log_dir, LOG_FILE_NAME),
