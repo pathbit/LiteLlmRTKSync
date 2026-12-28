@@ -8,7 +8,7 @@ Run **LiteLlmRTKSync** and **LiteLLM Proxy** with Docker and Docker Compose.
 
 ## 1. Official packages and image versions
 
-Official multi-architecture Docker images (`linux/amd64` and `linux/arm64`) are published to the GitHub Container Registry (GHCR):
+Official multi-architecture Docker images (`linux/amd64` and `linux/arm64`) are published to the GitHub Container Registry (GHCR).
 
 Use a numeric tag to pin a release or `:latest` to follow the newest stable release. Find the current release tag in the [latest GitHub Release](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). To pin Compose, use the same numeric tag in its `image` field.
 
