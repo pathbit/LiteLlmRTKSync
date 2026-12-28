@@ -12,7 +12,11 @@ import re
 from unittest import TestCase, main, mock
 from urllib.parse import urlencode
 
-from test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, basic, module, web
+# Discovery can load this file either inside the tests package or on its own.
+if __package__:
+    from .test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, basic, module, web
+else:
+    from test_dashboard_security import NEW_PASSWORD, PASSWORD, _Dashboard, basic, module, web
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
