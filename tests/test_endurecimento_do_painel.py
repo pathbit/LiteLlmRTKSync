@@ -362,6 +362,8 @@ class TestIdiomaVoltaParaOPainel(_ComPasta):
         self.assertEqual(self.destino("http://painel.exemplo/index.html?filter=a%20b"), "/?filter=a+b")
         self.assertEqual(self.destino("http://painel.exemplo/sso/oidc/callback?code=opaque"), "/")
         self.assertEqual(self.destino("http://external.example/?filter=a"), "/")
+        self.assertEqual(self.destino("/?q=a%26b&q=c%3Dd"), "/?q=a%26b&q=c%3Dd")
+        self.assertEqual(self.destino("/?label=%C3%A1%0A"), "/?label=%C3%A1%0A")
         self.assertEqual(self.destino("http://painel.exemplo/?pag_modelos=2"), "/?pag_modelos=2")
         self.assertEqual(self.destino("http://painel.exemplo/?lang=en&pag_modelos=2"), "/?pag_modelos=2")
 

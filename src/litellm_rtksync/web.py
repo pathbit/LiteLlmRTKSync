@@ -30,7 +30,7 @@ import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 from typing import Any, Callable, Dict, List, Optional
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, quote_plus, urlencode, urlparse
 
 from .auth import RECOVERY_USER, constant_time_equals
 from .config import Settings
@@ -1414,8 +1414,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         and (not parsed.netloc or parsed.netloc.lower() == host)):
                     query = parse_qs(parsed.query, max_num_fields=128)
                     query.pop("lang", None)
-                    if query:
-                        destino = "/?" + urlencode(query, doseq=True)
+                    encoded = "&".join(
+                        f"{quote_plus(key)}={quote_plus(value)}"
+                        for key, values in query.items() for value in values
+                    )
+                    # Permit only query separators and encoded ASCII data in Location.
+                    if re.fullmatch(r"[A-Za-z0-9_.~%+&=-]+", encoded):
+                        destino = "/?" + encoded
             except ValueError:
                 destino = "/"
 
