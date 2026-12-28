@@ -13,7 +13,10 @@ import os
 import sqlite3
 import stat
 import threading
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
+
+from .i18n import DEFAULT_LANGUAGE
+from .legacy import PREVIOUS_DEFAULT_LANGUAGE
 
 PREFS_FILE_NAME = "ui_prefs.sqlite"
 _lock = threading.Lock()
@@ -103,3 +106,28 @@ def set_preferences(path: str, values: Dict[str, str]) -> bool:
         return True
     except (sqlite3.Error, OSError):
         return False
+
+
+def settle_language(prefs_path: str, *state_files: str) -> Callable[[], bool]:
+    """Settles the language of an installation where nobody has chosen one.
+
+    Call it at startup, before anything opens the preference database, because
+    opening it creates it. When that database, or another file an earlier run
+    left (state_files), is already there, the installation is older than the
+    English default and keeps Portuguese. Otherwise it starts in English.
+
+    Returns the function that records the choice. It returns False while the data
+    folder does not exist, so that the caller can try again.
+    """
+    existing = any(os.path.exists(path) for path in (prefs_path, *state_files))
+    language = PREVIOUS_DEFAULT_LANGUAGE if existing else DEFAULT_LANGUAGE
+
+    def record() -> bool:
+        if not os.path.isdir(os.path.dirname(prefs_path) or "."):
+            return False
+        if get_preference(prefs_path, "language") is None:
+            set_preference(prefs_path, "language", language)
+        return True
+
+    record()
+    return record

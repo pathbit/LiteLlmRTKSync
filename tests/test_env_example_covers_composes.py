@@ -45,7 +45,7 @@ class TestEnvExampleCoversComposes(unittest.TestCase):
         self.assertEqual(
             missing_vars,
             {},
-            "variáveis exigidas por um compose e ausentes do .env.example: " + str(missing_vars),
+            "variables required by a compose file and missing from .env.example: " + str(missing_vars),
         )
 
     def test_the_panel_credentials_are_offered_by_the_example(self):
@@ -53,7 +53,7 @@ class TestEnvExampleCoversComposes(unittest.TestCase):
         # file never finds out that these variables exist.
         declared_vars = declared_in_example()
         for v in ("DASHBOARD_USER", "DASHBOARD_PASSWORD"):
-            self.assertIn(v, declared_vars, f"{v} precisa aparecer no .env.example")
+            self.assertIn(v, declared_vars, f"{v} has to appear in .env.example")
 
 
 class TestRecoveryCredential(unittest.TestCase):

@@ -406,5 +406,9 @@
   "auth.item_truck": "Camión",
   "auth.item_umbrella": "Paraguas",
   "auth.item_watch": "Reloj",
-  "auth.item_wifi": "Wi-Fi"
+  "auth.item_wifi": "Wi-Fi",
+  "format.short_datetime": "%d/%m %H:%M",
+  "sso.base_url_placeholder": "https://panel.ejemplo.com",
+  "sso.allowed_domains_placeholder": "empresa.com,filial.com",
+  "sso.allowed_emails_placeholder": "jefe@empresa.com"
 }

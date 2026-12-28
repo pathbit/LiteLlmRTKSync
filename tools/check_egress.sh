@@ -40,10 +40,10 @@ TOTAL=0
 FAILURES=0
 
 ok()    { TOTAL=$((TOTAL+1)); printf '  ok    %-56s %s\n' "$1" "${2:-}"; }
-fail()  { TOTAL=$((TOTAL+1)); FAILURES=$((FAILURES+1)); printf '  FALHA %-56s %s\n' "$1" "${2:-}"; }
+fail()  { TOTAL=$((TOTAL+1)); FAILURES=$((FAILURES+1)); printf '  FAIL  %-56s %s\n' "$1" "${2:-}"; }
 
 # Returns the seen_from field the destination saw, or empty if it did not answer.
-seen_origin() {  # seen_origin <url-do-proxy-ou-vazio> <path>
+seen_origin() {  # seen_origin <proxy-url-or-empty> <path>
   local proxy="$1" path="$2" response
   if [ -n "$proxy" ]; then
     response=$(curl -s --max-time 8 -x "$proxy" "$ECHO_URL$path" 2>/dev/null)
@@ -54,11 +54,11 @@ seen_origin() {  # seen_origin <url-do-proxy-ou-vazio> <path>
 }
 
 echo "===================================================================="
-echo " Por onde o trafego sai"
+echo " Where the traffic leaves from"
 echo "===================================================================="
 
 echo
-echo "-- 1. a bancada responde? --"
+echo "-- 1. does the test bench answer? --"
 for name in echo proxy-a proxy-b; do
   case "$name" in
     echo)    target="$ECHO_HOST" ;;
@@ -68,87 +68,87 @@ for name in echo proxy-a proxy-b; do
   if curl -s -o /dev/null --max-time 5 --connect-timeout 3 "$target" 2>/dev/null \
      || nc -z "${target#http://}" 2>/dev/null \
      || curl -s -o /dev/null --max-time 5 -x "$target" "$ECHO_URL/ping" 2>/dev/null; then
-    ok "$name responde"
+    ok "$name responds"
   else
-    fail "$name responde" "suba a bancada: docker compose -f docker-compose.egress-test.yml up -d"
+    fail "$name responds" "start the test bench: docker compose -f docker-compose.egress-test.yml up -d"
   fi
 done
 
 echo
-echo "-- 2. linha de base: sem proxy, o destino ve o endereco da maquina --"
-seen=$(seen_origin "" "/direto")
+echo "-- 2. baseline: with no proxy, the destination sees the machine's address --"
+seen=$(seen_origin "" "/direct")
 if [ "$seen" = "$IP_HOST" ]; then
-  ok "saida direta vista como $IP_HOST"
+  ok "direct exit seen as $IP_HOST"
 else
-  fail "saida direta vista como $IP_HOST" "obtido=${seen:-<sem resposta>}"
+  fail "direct exit seen as $IP_HOST" "got=${seen:-<no response>}"
 fi
 
 echo
-echo "-- 3. com proxy, o destino ve o endereco DO PROXY, nao o da maquina --"
+echo "-- 3. with a proxy, the destination sees the PROXY's address, not the machine's --"
 seen=$(seen_origin "$PROXY_A" "/via-a")
 if [ "$seen" = "$IP_PROXY_A" ]; then
-  ok "pelo proxy A, visto como $IP_PROXY_A"
+  ok "through proxy A, seen as $IP_PROXY_A"
 else
-  fail "pelo proxy A, visto como $IP_PROXY_A" "obtido=${seen:-<sem resposta>}"
+  fail "through proxy A, seen as $IP_PROXY_A" "got=${seen:-<no response>}"
 fi
 
 echo
-echo "-- 4. proxies distintos produzem enderecos distintos --"
-echo "     (e o que permite uma conta por endereco; com um proxy so, nao da"
-echo "      para distinguir 'saiu pelo proxy' de 'saiu por qualquer proxy')"
-a=$(seen_origin "$PROXY_A" "/conta-a")
-b=$(seen_origin "$PROXY_B" "/conta-b")
+echo "-- 4. different proxies produce different addresses --"
+echo "     (this is what allows one account per address; with a single proxy there"
+echo "      is no telling 'left through the proxy' from 'left through any proxy')"
+a=$(seen_origin "$PROXY_A" "/account-a")
+b=$(seen_origin "$PROXY_B" "/account-b")
 if [ -n "$a" ] && [ -n "$b" ] && [ "$a" != "$b" ]; then
-  ok "conta A ($a) e conta B ($b) saem por enderecos diferentes"
+  ok "account A ($a) and account B ($b) leave through different addresses"
 else
-  fail "conta A e conta B saem por enderecos diferentes" "A=${a:-<->} B=${b:-<->}"
+  fail "account A and account B leave through different addresses" "A=${a:-<->} B=${b:-<->}"
 fi
 
 echo
-echo "-- 5. A PERGUNTA QUE IMPORTA: com o proxy fora do ar, o que acontece? --"
-echo "     Se a requisicao ainda for atendida, ela saiu DIRETO -- pelo IP da"
-echo "     maquina, com o token da conta. E o vazamento silencioso."
+echo "-- 5. THE QUESTION THAT MATTERS: with the proxy down, what happens? --"
+echo "     If the request is still served, it went out DIRECTLY -- from the"
+echo "     machine's IP, with the account's token. That is the silent leak."
 if docker ps --format '{{.Names}}' | grep -qx litellmrtk-proxy-b; then
   docker stop litellmrtk-proxy-b >/dev/null 2>&1
   sleep 2
-  seen=$(seen_origin "$PROXY_B" "/proxy-morto")
+  seen=$(seen_origin "$PROXY_B" "/dead-proxy")
   if [ -z "$seen" ]; then
-    ok "proxy fora do ar -> a requisicao FALHA" "nenhuma resposta, como deve ser"
+    ok "proxy down -> the request FAILS" "no response, as it should be"
   elif [ "$seen" = "$IP_HOST" ]; then
-    fail "proxy fora do ar -> a requisicao FALHA" \
-          "VAZOU: saiu direto, visto como $IP_HOST"
+    fail "proxy down -> the request FAILS" \
+          "LEAKED: went out directly, seen as $IP_HOST"
   else
-    fail "proxy fora do ar -> a requisicao FALHA" "resposta inesperada de $seen"
+    fail "proxy down -> the request FAILS" "unexpected response from $seen"
   fi
   docker start litellmrtk-proxy-b >/dev/null 2>&1
   sleep 3
 else
-  fail "proxy fora do ar -> a requisicao FALHA" "litellmrtk-proxy-b nao esta na bancada"
+  fail "proxy down -> the request FAILS" "litellmrtk-proxy-b is not on the test bench"
 fi
 
 echo
-echo "-- 6. o proxy volta e a saida volta com ele --"
-seen=$(seen_origin "$PROXY_B" "/depois-de-voltar")
+echo "-- 6. the proxy comes back and the egress comes back with it --"
+seen=$(seen_origin "$PROXY_B" "/after-restart")
 if [ "$seen" = "$IP_PROXY_B" ]; then
-  ok "proxy de volta, visto como $IP_PROXY_B"
+  ok "proxy back, seen as $IP_PROXY_B"
 else
-  fail "proxy de volta, visto como $IP_PROXY_B" "obtido=${seen:-<sem resposta>}"
+  fail "proxy back, seen as $IP_PROXY_B" "got=${seen:-<no response>}"
 fi
 
 echo
 echo "===================================================================="
-printf ' verificacoes: %s   falhas: %s\n' "$TOTAL" "$FAILURES"
+printf ' checks: %s   failures: %s\n' "$TOTAL" "$FAILURES"
 echo "===================================================================="
 echo
-echo "Leitura do resultado:"
-echo "  - o passo 5 e o unico que distingue isolamento de aparencia de"
-echo "    isolamento. Um 'ok' ali significa que a queda do proxy interrompe o"
-echo "    trafego em vez de desviá-lo pelo endereco da maquina."
-echo "  - o passo 4 e o que sustenta uma conta por endereco: sem ele, todas as"
-echo "    contas compartilham a mesma saida, que e o padrao que chama atencao."
+echo "How to read the result:"
+echo "  - step 5 is the only one that tells isolation from the appearance of"
+echo "    isolation. An 'ok' there means that a proxy outage stops the"
+echo "    traffic instead of diverting it through the machine's address."
+echo "  - step 4 is what supports one account per address: without it, all the"
+echo "    accounts share the same egress, which is the pattern that draws attention."
 echo
-echo "Ao ligar isso num gateway real, aponte ECHO_URL para o destino que o"
-echo "gateway alcanca e configure o proxy NO GATEWAY -- nao no curl. O que se"
-echo "quer medir e a decisao do gateway, nao a do cliente."
+echo "When wiring this into a real gateway, point ECHO_URL at the destination the"
+echo "gateway can reach and configure the proxy ON THE GATEWAY -- not in curl. What"
+echo "you want to measure is the gateway's decision, not the client's."
 
 exit $((FAILURES > 0))

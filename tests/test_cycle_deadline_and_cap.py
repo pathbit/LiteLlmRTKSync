@@ -62,7 +62,7 @@ class CycleDeadline(unittest.TestCase):
             digest, elapsed = cycle_with_one_second_deadline(GatewayClient("http://proxy:4000", "mk", opener=open_request))
         self.assertLess(elapsed, 3)
         self.assertFalse(digest["success"])
-        self.assertTrue([e for e in digest["errors"] if "prazo" in e], digest["errors"])
+        self.assertTrue([e for e in digest["errors"] if "ran out of time" in e], digest["errors"])
 
     def test_a_trickled_body_stops_at_the_deadline(self):
         def drip(handler):
@@ -79,7 +79,7 @@ class CycleDeadline(unittest.TestCase):
 
         digest, elapsed = cycle_with_one_second_deadline(GatewayClient(server(self, drip), "mk"))
         self.assertLess(elapsed, 3)
-        self.assertTrue([e for e in digest["errors"] if "prazo" in e], digest["errors"])
+        self.assertTrue([e for e in digest["errors"] if "ran out of time" in e], digest["errors"])
 
     def test_the_deadline_of_the_cycle_does_not_reach_another_thread(self):
         api = GatewayClient("http://proxy:4000", "mk", opener=lambda request, timeout=None: FakeHttpResponse(b"{}"))
@@ -93,7 +93,7 @@ class CycleDeadline(unittest.TestCase):
 
 class ResponseCap(unittest.TestCase):
     def test_a_body_over_the_cap_is_a_failed_read(self):
-        body = json.dumps({"keys": [], "total_pages": 1, "enchimento": "A" * (2 * 1024 * 1024)}).encode()
+        body = json.dumps({"keys": [], "total_pages": 1, "padding": "A" * (2 * 1024 * 1024)}).encode()
         api = GatewayClient("http://proxy:4000", "mk", opener=lambda request, timeout=None: FakeHttpResponse(body))
         with patch.object(gateway, "BODY_LIMIT", 1024 * 1024, create=True):
             with self.assertRaisesRegex(GatewayError, "MiB"):

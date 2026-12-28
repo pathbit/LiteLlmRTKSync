@@ -74,11 +74,11 @@ class TheSixCards(unittest.TestCase):
     def test_page_order_matches_the_agreed_order(self):
         html = page("pt")
         positions = [html.find(card_header(c, "pt")) for c in CARD_ORDER]
-        self.assertNotIn(-1, positions, "algum cartão não foi desenhado")
+        self.assertNotIn(-1, positions, "some card was not drawn")
         self.assertEqual(
             positions,
             sorted(positions),
-            "a ordem dos cartões saiu trocada: "
+            "the cards came out in the wrong order: "
             + ", ".join(f"{c}@{p}" for c, p in zip(CARD_ORDER, positions)),
         )
 
@@ -108,13 +108,13 @@ class MonitoredConnections(unittest.TestCase):
                 "litellm_credential_name": "cred-um"}}),
             RegisteredModelRecord({"model_name": "gateway-b-granite", "litellm_params": {
                 "model": "openai/openrouter/granite",
-                "api_base": "http://outro-gateway:20128/v1",
-                "litellm_credential_name": "cred-dois"}}),
+                "api_base": "http://other-gateway:20128/v1",
+                "litellm_credential_name": "cred-two"}}),
         ]
 
     def test_models_with_one_target_become_one_connection(self):
         connections = group_connections(self.models())
-        self.assertEqual([c.name for c in connections], ["cred-um", "cred-dois"])
+        self.assertEqual([c.name for c in connections], ["cred-um", "cred-two"])
         self.assertEqual([len(c.models) for c in connections], [2, 1])
 
     def test_the_table_has_the_same_seven_columns_as_siblings(self):
@@ -128,7 +128,7 @@ class MonitoredConnections(unittest.TestCase):
         self.assertIn(translate("health.invalid", "pt"), html)
 
     def test_no_api_key_reaches_the_screen(self):
-        secret = "sk-SEGREDO-DE-DESTINO-QUE-NAO-PODE-VAZAR"
+        secret = "sk-DESTINATION-SECRET-THAT-MUST-NOT-LEAK"
         models = [RegisteredModelRecord({"model_name": "m", "litellm_params": {
             "model": "openai/gpt-4o", "api_base": "http://d/v1", "api_key": secret}})]
         html = render_connections_table(group_connections(models), {}, "pt")
@@ -141,8 +141,8 @@ class ResilienceCombos(unittest.TestCase):
     def test_reads_the_three_fallback_types(self):
         combos = fallback_combos({
             "fallbacks": [{"gpt-4o": ["gpt-4o-mini", "claude"]}],
-            "context_window_fallbacks": [{"gpt-4o": ["gpt-4o-longo"]}],
-            "content_policy_fallbacks": [{"gpt-4o": ["modelo-permissivo"]}],
+            "context_window_fallbacks": [{"gpt-4o": ["gpt-4o-long"]}],
+            "content_policy_fallbacks": [{"gpt-4o": ["permissive-model"]}],
         })
         self.assertEqual([c["kind"] for c in combos],
                          ["general", "context_window", "content_policy"])
@@ -153,7 +153,7 @@ class ResilienceCombos(unittest.TestCase):
         self.assertEqual(fallback_combos({}), [])
 
     def test_non_general_type_is_marked_on_the_row(self):
-        combos = fallback_combos({"context_window_fallbacks": [{"gpt-4o": ["longo"]}]})
+        combos = fallback_combos({"context_window_fallbacks": [{"gpt-4o": ["long"]}]})
         html = render_combos_table(combos, "pt")
         self.assertIn(translate("combos.kind_context_window", "pt"), html)
 

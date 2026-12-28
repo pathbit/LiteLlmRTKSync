@@ -12,9 +12,9 @@ def _pyproject_version() -> str:
     try:
         text = (Path(__file__).resolve().parents[2] / "pyproject.toml").read_text(encoding="utf-8")
     except OSError:
-        return "0+desconhecida"
+        return "0+unknown"
     found = re.search(r'(?m)^version\s*=\s*"([^"]+)"', text)
-    return found.group(1) if found else "0+desconhecida"
+    return found.group(1) if found else "0+unknown"
 
 
 # The version has a single source, pyproject.toml: read from the installed

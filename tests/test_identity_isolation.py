@@ -42,13 +42,13 @@ EXEMPT: tuple = ()
 STRUCTURAL_COLORS = {"#e6e8ee"}
 
 FORBIDDEN_NAMES = [
-    (re.compile(r"#[0-9a-fA-F]{6}\b"), "cor fora de identity.py"),
-    (re.compile(r"9RTKSync|OmniRT[Kk]Sync|LiteLlmRTKSync"), "nome de produto literal"),
-    (re.compile(r"9Router|OmniRoute|LiteLLM"), "nome de gateway literal"),
-    (re.compile(r"9rtk-|omnirtk-|litellmrtk-"), "prefixo de container literal"),
+    (re.compile(r"#[0-9a-fA-F]{6}\b"), "color outside identity.py"),
+    (re.compile(r"9RTKSync|OmniRT[Kk]Sync|LiteLlmRTKSync"), "literal product name"),
+    (re.compile(r"9Router|OmniRoute|LiteLLM"), "literal gateway name"),
+    (re.compile(r"9rtk-|omnirtk-|litellmrtk-"), "literal container prefix"),
     (
         re.compile(r"bi-lightning-charge-fill|bi-signpost-split-fill|bi-speedometer2"),
-        "ícone do produto literal",
+        "literal product icon",
     ),
 ]
 
@@ -79,7 +79,7 @@ class IdentityStaysInItsFile(unittest.TestCase):
         self.assertEqual(
             finding_count,
             [],
-            "identidade fora de identity.py (importe de lá em vez de escrever):\n"
+            "identity outside identity.py (import it from there instead of writing it):\n"
             + "\n".join(finding_count),
         )
 
@@ -91,7 +91,7 @@ class IdentityStaysInItsFile(unittest.TestCase):
             for line in source.splitlines()
             if re.match(r"\s*(from\s+\.|import\s+\.)", line)
         ]
-        self.assertEqual(internal_imports, [], f"identity.py não pode importar do pacote: {internal_imports}")
+        self.assertEqual(internal_imports, [], f"identity.py cannot import from the package: {internal_imports}")
 
 
 if __name__ == "__main__":

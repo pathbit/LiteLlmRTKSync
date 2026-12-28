@@ -19,7 +19,7 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_USER=litellm
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - POSTGRES_DB=litellm
     # No published port: only the proxy needs to reach the database.
     healthcheck:
@@ -41,9 +41,9 @@ services:
       # 8083 LiteLLM.
       - "127.0.0.1:8083:4000"
     environment:
-      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@litellmrtk-db:5432/litellm
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
-      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?defina LITELLM_SALT_KEY no .env}
+      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@litellmrtk-db:5432/litellm
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
       - STORE_MODEL_IN_DB=True
       # LiteLLM UI credential. Measured on LiteLLM 1.115.0: without these two, the
       # sign-in screen accepts `admin` with MASTER_KEY as the password; with both, it
@@ -51,7 +51,7 @@ services:
       # key with the proxy_admin role: LITELLM_UI_PASSWORD administers the whole
       # proxy. See docs/wiki/Remote-Access.md.
       - UI_USERNAME=${DASHBOARD_USER:-admin}
-      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?defina LITELLM_UI_PASSWORD no .env}
+      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?set LITELLM_UI_PASSWORD in .env}
     depends_on:
       litellmrtk-db:
         condition: service_healthy
@@ -82,7 +82,7 @@ services:
       - "127.0.0.1:9093:9090"
     environment:
       - LITELLM_URL=http://litellmrtk-router:4000
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       - DATA_DIR=/app/data
       - WEB_PORT=9090
       - SYNC_INTERVAL=${SYNC_INTERVAL:-300}

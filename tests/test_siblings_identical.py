@@ -148,7 +148,7 @@ def package_of(root: pathlib.Path):
 class CommonModulesAreTheSameText(unittest.TestCase):
     def test_each_common_module_is_identical_to_the_siblings(self):
         my_package = package_of(ROOT)
-        self.assertIsNotNone(my_package, "este repositório não tem src/<pacote>/identity.py")
+        self.assertIsNotNone(my_package, "this repository has no src/<package>/identity.py")
 
         for sibling in SIBLINGS:
             sibling_root = ROOT.parent / sibling
@@ -156,23 +156,23 @@ class CommonModulesAreTheSameText(unittest.TestCase):
                 continue
             if not sibling_root.is_dir():
                 with self.subTest(sibling=sibling):
-                    self.skipTest(f"irmão {sibling} não está ao lado; clone isolado")
+                    self.skipTest(f"sibling {sibling} is not next to this one; isolated clone")
                 continue
             sibling_package = package_of(sibling_root)
             if sibling_package is None:
                 with self.subTest(sibling=sibling):
-                    self.skipTest(f"irmão {sibling} ainda não declara identity.py")
+                    self.skipTest(f"sibling {sibling} does not declare identity.py yet")
                 continue
 
             for file_path in IDENTICAL_MODULES:
                 with self.subTest(sibling=sibling, file_path=file_path):
                     mine = my_package / file_path
                     theirs = sibling_package / file_path
-                    self.assertTrue(mine.is_file(), f"{file_path} não existe neste repositório")
+                    self.assertTrue(mine.is_file(), f"{file_path} does not exist in this repository")
                     self.assertTrue(
                         theirs.is_file(),
-                        f"{file_path} não existe em {sibling} -- é assim que a simetria "
-                        "some sem ninguém ver",
+                        f"{file_path} does not exist in {sibling} -- that is how symmetry "
+                        "disappears without anyone seeing",
                     )
                     my_text = mine.read_text(encoding="utf-8")
                     their_text = theirs.read_text(encoding="utf-8")
@@ -188,10 +188,10 @@ class CommonModulesAreTheSameText(unittest.TestCase):
                     )
                     excerpt = "".join(difference[:DIFF_LINES])
                     if len(difference) > DIFF_LINES:
-                        excerpt += f"... (+{len(difference) - DIFF_LINES} linhas)\n"
+                        excerpt += f"... (+{len(difference) - DIFF_LINES} lines)\n"
                     self.fail(
-                        f"{file_path} difere de {sibling}. Se a diferença é identidade, "
-                        f"ela pertence a identity.py:\n{excerpt}"
+                        f"{file_path} differs from {sibling}. If the difference is identity, "
+                        f"it belongs in identity.py:\n{excerpt}"
                     )
 
     def test_divergence_of_converging_modules_does_not_grow(self):
@@ -241,16 +241,16 @@ class CommonModulesAreTheSameText(unittest.TestCase):
                 )
                 if lines > cap:
                     exceeded.append(
-                        f"{file_path} contra {sibling}: {lines} linhas, teto {cap} "
-                        "-- a divergência AUMENTOU"
+                        f"{file_path} against {sibling}: {lines} lines, ceiling {cap} "
+                        "-- the divergence INCREASED"
                     )
 
         self.assertEqual(
             exceeded,
             [],
-            "a convergência andou para trás:\n  " + "\n  ".join(exceeded)
-            + "\n\nSe a divergência cresceu de propósito, o teto é que precisa "
-            "de justificativa -- não o contrário.",
+            "convergence went backwards:\n  " + "\n  ".join(exceeded)
+            + "\n\nIf the divergence grew on purpose, the ceiling is what needs "
+            "a justification -- not the other way around.",
         )
 
 

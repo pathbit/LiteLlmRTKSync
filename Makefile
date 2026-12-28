@@ -11,24 +11,24 @@
 inference-network:
 	@docker network inspect rtk-inference-net >/dev/null 2>&1 \
 		|| docker network create rtk-inference-net >/dev/null \
-		&& echo "rede rtk-inference-net pronta."
+		&& echo "network rtk-inference-net ready."
 
 # legacy-name: the old target still works
 rede-de-inferencia: inference-network
 
 setup: inference-network
 	@if [ -f .env ]; then \
-		echo ".env ja existe — preservado."; \
+		echo ".env already exists — preserved."; \
 	else \
 		cp .env.example .env; \
-		echo ".env criado a partir de .env.example."; \
+		echo ".env created from .env.example."; \
 	fi
 	@echo ""
-	@echo "Preencha no .env antes de subir a stack:"
-	@grep -nE '^[A-Z_]+=$$' .env | sed 's/^/   linha /' || echo "   (nada obrigatorio em branco)"
+	@echo "Fill in these in .env before bringing up the stack:"
+	@grep -nE '^[A-Z_]+=$$' .env | sed 's/^/   line /' || echo "   (nothing required left blank)"
 	@echo ""
-	@echo "O painel usa DASHBOARD_USER e DASHBOARD_PASSWORD. Sem senha definida,"
-	@echo "o primeiro acesso usa a credencial de recuperacao gerada no boot."
+	@echo "The dashboard uses DASHBOARD_USER and DASHBOARD_PASSWORD. With no password set,"
+	@echo "the first sign-in uses the recovery credential generated at boot."
 
 
 VENV ?= .venv

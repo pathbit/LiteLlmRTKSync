@@ -168,7 +168,7 @@ GATEWAYS: List[Dict[str, Any]] = [
 def mask(value: str) -> str:
     """Prefix and length. A credential's value never goes to the output."""
     if not value:
-        return "(vazia)"
+        return "(empty)"
     return f"{value[:6]}*** (len={len(value)})"
 
 
@@ -213,10 +213,10 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
         log(f"\n[{gw['name']}] → {gw['api_base']}")
         key = os.environ.get(gw["env_var"], "")
         if not key:
-            log(f"  ! {gw['env_var']} não está no ambiente — este gateway fica de fora.")
-            log("    A chave sai do painel do gateway (POST /api/keys) e mora no .env.")
+            log(f"  ! {gw['env_var']} is not in the environment — this gateway is left out.")
+            log("    The key comes from the gateway dashboard (POST /api/keys) and lives in .env.")
             continue
-        log(f"  chave {gw['env_var']} = {mask(key)}")
+        log(f"  key {gw['env_var']} = {mask(key)}")
 
         # The key in .env may be dead. It lives in the gateway database, and that
         # database sits in a volume: deleting the volume -- which is the documented way
@@ -227,7 +227,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
         refusal = check_gateway_credential(gw)
         if refusal:
             log(f"  ! {refusal}")
-            log(f"    Crie uma chave nova no painel do {gw['name']} e grave em {gw['env_var']}.")
+            log(f"    Create a new key in the {gw['name']} dashboard and save it in {gw['env_var']}.")
             continue
 
         cred_name = gw["credential_name"]
@@ -239,7 +239,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
             # key that died along with the gateway volume, and inference answered 401
             # saying the problem was the proxy's master key.
             if not write:
-                log(f"  ~ credencial '{cred_name}' seria recriada com a chave atual")
+                log(f"  ~ credential '{cred_name}' would be recreated with the current key")
             else:
                 try:
                     api.request("DELETE", f"/credentials/{cred_name}", None)
@@ -252,9 +252,9 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
                     "credential_info": {"custom_llm_provider": "openai"},
                     "credential_values": {"api_key": key},
                 })
-                log(f"  ~ credencial '{cred_name}' atualizada com a chave atual")
+                log(f"  ~ credential '{cred_name}' updated with the current key")
         elif not write:
-            log(f"  + credencial '{cred_name}' seria criada a partir de {gw['env_var']}")
+            log(f"  + credential '{cred_name}' would be created from {gw['env_var']}")
         else:
             api.request("POST", "/credentials", {
                 "credential_name": cred_name,
@@ -264,7 +264,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
                 # this in Postgres.
                 "credential_values": {"api_key": key},
             })
-            log(f"  + credencial '{cred_name}' criada a partir de {gw['env_var']}")
+            log(f"  + credential '{cred_name}' created from {gw['env_var']}")
 
         model_name = gw["model_name"]
         registered = models.get(model_name)
@@ -275,10 +275,10 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
             # shows up in the neighbor's log, not in this stack's gateway log.
             current = registered.get("api_base")
             if current == gw["api_base"]:
-                log(f"  = modelo '{model_name}' já existe → {current}")
+                log(f"  = model '{model_name}' already exists → {current}")
                 continue
             if not write:
-                log(f"  ~ modelo '{model_name}' seria reapontado: {current} → {gw['api_base']}")
+                log(f"  ~ model '{model_name}' would be repointed: {current} → {gw['api_base']}")
                 continue
             # Recreate instead of update: `/model/update` does not exist in every
             # proxy version, and delete-then-create gives the same result with a
@@ -290,7 +290,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
                 # failed, the POST below still tries to overwrite.
                 pass
         elif not write:
-            log(f"  + modelo '{model_name}' seria criado → {gw['model']}")
+            log(f"  + model '{model_name}' would be created → {gw['model']}")
             continue
         api.request("POST", "/model/new", {
             "model_name": model_name,
@@ -314,9 +314,9 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
         # the model gone from the proxy and the output saying the opposite.
         if registered is None:
             created += 1
-            log(f"  + modelo '{model_name}' criado → {gw['model']}")
+            log(f"  + model '{model_name}' created → {gw['model']}")
         else:
-            log(f"  ~ modelo '{model_name}' reapontado: "
+            log(f"  ~ model '{model_name}' repointed: "
                 f"{registered.get('api_base')} → {gw['api_base']}")
 
     return created
@@ -324,7 +324,7 @@ def registrar(api: AdminAPI, write: bool = True) -> int:
 
 def check(api: AdminAPI) -> None:
     """Shows how each gateway model ended up registered."""
-    log("\nmodelos de gateway registrados neste proxy:")
+    log("\ngateway models registered on this proxy:")
     found = False
     for m in api.list_models():
         name = str(m.get("model_name") or "")
@@ -335,12 +335,12 @@ def check(api: AdminAPI) -> None:
         log(f"  {name}")
         log(f"    model      = {params.get('model')}")
         log(f"    api_base   = {params.get('api_base')}")
-        log(f"    credencial = {params.get('litellm_credential_name') or '(nenhuma)'}")
+        log(f"    credential = {params.get('litellm_credential_name') or '(none)'}")
         # `api_key` is left out of the /model/info response on purpose; if it showed up
         # here, it would be a secret leaking in a check command.
-        log(f"    api_key na resposta = {'sim' if params.get('api_key') else 'não (esperado)'}")
+        log(f"    api_key in the response = {'yes' if params.get('api_key') else 'no (expected)'}")
     if not found:
-        log("  (nenhum — rode sem --check para cadastrar)")
+        log("  (none — run without --check to register)")
 
 
 def check_gateway_credential(gw: Dict[str, Any]) -> str:
@@ -353,7 +353,7 @@ def check_gateway_credential(gw: Dict[str, Any]) -> str:
     """
     key = os.environ.get(gw["env_var"], "")
     if not key:
-        return f"{gw['env_var']} vazia no ambiente"
+        return f"{gw['env_var']} is empty in the environment"
 
     # The internal address only resolves from inside the inference network; from
     # here, on the host, use the published port.
@@ -364,15 +364,15 @@ def check_gateway_credential(gw: Dict[str, Any]) -> str:
         with urllib.request.urlopen(request, timeout=20) as response:
             if response.status == 200:
                 return ""
-            return f"{gw['env_var']} devolveu HTTP {response.status} em {url}"
+            return f"{gw['env_var']}: got HTTP {response.status} from {url}"
     except urllib.error.HTTPError as error:
         if error.code == 401:
-            return (f"{gw['env_var']} foi RECUSADA pelo {gw['name']} (HTTP 401). "
-                    f"A chave provavelmente morreu com o volume do gateway: "
-                    f"rode este script sem --probe para criar uma nova.")
-        return f"{gw['env_var']} devolveu HTTP {error.code} em {url}"
+            return (f"{gw['env_var']} was REFUSED by {gw['name']} (HTTP 401). "
+                    f"The key probably died with the gateway volume: "
+                    f"run this script without --probe to create a new one.")
+        return f"{gw['env_var']}: got HTTP {error.code} from {url}"
     except Exception as error:  # network, DNS, gateway down
-        return f"não consegui falar com {gw['name']} em {url}: {type(error).__name__}"
+        return f"could not reach {gw['name']} at {url}: {type(error).__name__}"
 
 
 def probe_gateways(api: AdminAPI) -> int:
@@ -385,8 +385,8 @@ def probe_gateways(api: AdminAPI) -> int:
     """
     failures = 0
     for gw in GATEWAYS:
-        mark = f"PROVA-{gw['name'].upper()}"
-        log(f"\n[{gw['name']}] chamando '{gw['model_name']}' …")
+        mark = f"PROOF-{gw['name'].upper()}"
+        log(f"\n[{gw['name']}] calling '{gw['model_name']}' …")
 
         # The key FIRST, inference SECOND. The order is not cosmetic.
         #
@@ -401,15 +401,15 @@ def probe_gateways(api: AdminAPI) -> int:
         # tells "the key is valid" apart from "the path exists".
         key_status = check_gateway_credential(gw)
         if key_status:
-            log(f"  ✗ CREDENCIAL: {key_status}")
+            log(f"  ✗ CREDENTIAL: {key_status}")
             failures += 1
             continue
-        log("  ✓ credencial aceita pelo gateway (/v1/models)")
+        log("  ✓ credential accepted by the gateway (/v1/models)")
         try:
             r = api.request("POST", "/v1/chat/completions", {
                 "model": gw["model_name"],
                 "messages": [{"role": "user",
-                              "content": f"Responda exatamente com a palavra: {mark}"}],
+                              "content": f"Answer with exactly this word: {mark}"}],
                 # 200, not 40: `max_tokens` is the TOTAL output budget, and on a
                 # reasoning model thinking eats that budget before any text is
                 # left. With 40, granite spent 41 reasoning tokens and returned
@@ -419,40 +419,40 @@ def probe_gateways(api: AdminAPI) -> int:
                 "max_tokens": 200,
             })
         except BenchError as e:
-            log(f"  ✗ FALHOU: {e}")
+            log(f"  ✗ FAILED: {e}")
             failures += 1
             continue
         choices = r.get("choices") or [{}]
         content = ((choices[0].get("message") or {}).get("content") or "").strip()
         usage = r.get("usage") or {}
-        log(f"  ✓ HTTP 200 · conteúdo: {content!r}")
-        log(f"    tokens: entrada={usage.get('prompt_tokens')} saída={usage.get('completion_tokens')}")
+        log(f"  ✓ HTTP 200 · content: {content!r}")
+        log(f"    tokens: input={usage.get('prompt_tokens')} output={usage.get('completion_tokens')}")
         # Exact comparison, not `in`: a model that echoes the whole prompt has the
         # marker inside its answer and would pass without having answered anything.
         if content != mark:
             # Not a connection error: the path closed and the gateway answered. It is
             # the model the gateway picked that did not follow the instruction — in a
             # combo the gateway does the picking, and the pick changes between calls.
-            log(f"    ! o texto não traz '{mark}' — o caminho funcionou, mas o modelo "
-                f"que o gateway escolheu respondeu outra coisa.")
-        log(f"    confira no gateway:  docker logs {gw['container']} --since 2m | tail -20")
+            log(f"    ! the text does not contain '{mark}' — the path worked, but the model "
+                f"the gateway picked answered something else.")
+        log(f"    check on the gateway:  docker logs {gw['container']} --since 2m | tail -20")
     return failures
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Cadastra 9Router e OmniRoute como provedores do LiteLLM.",
+        description="Registers 9Router and OmniRoute as LiteLLM providers.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--url", default=os.environ.get("BENCH_LITELLM_URL", DEFAULT_URL),
-                   help=f"endereço do proxy LiteLLM (padrão: {DEFAULT_URL})")
+                   help=f"LiteLLM proxy address (default: {DEFAULT_URL})")
     p.add_argument("--dry-run", action="store_true",
-                   help="mostra o que faria, sem escrever nada no proxy")
+                   help="shows what it would do, without writing anything to the proxy")
     p.add_argument("--check", "--conferir", dest="check", action="store_true",  # legacy-name
-                   help="só lista os modelos de gateway já cadastrados")
+                   help="only lists the gateway models already registered")
     p.add_argument("--probe", "--testar", dest="probe_gateways", action="store_true",  # legacy-name
-                   help="faz uma chamada real de chat em cada gateway e mostra "
-                        "o comando que exibe o rastro no log do gateway")
+                   help="makes a real chat call on each gateway and shows "
+                        "the command that displays the trace in the gateway log")
     return p
 
 
@@ -465,7 +465,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     master_key = os.environ.get("LITELLM_MASTER_KEY", "")
     if not master_key:
-        log("LITELLM_MASTER_KEY não está no ambiente nem no .env do repositório.")
+        log("LITELLM_MASTER_KEY is not in the environment or in the repository's .env.")
         return 2
 
     api = AdminAPI(args.url, master_key)
@@ -477,12 +477,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             return 1 if probe_gateways(api) else 0
         created = registrar(api, write=not args.dry_run)
         if args.dry_run:
-            log("\n(--dry-run: nada foi escrito no proxy)")
+            log("\n(--dry-run: nothing was written to the proxy)")
         else:
-            log(f"\n{created} modelo(s) criado(s) nesta execução.")
+            log(f"\n{created} model(s) created in this run.")
             check(api)
     except BenchError as e:
-        log(f"falhou: {e}")
+        log(f"failed: {e}")
         return 1
     return 0
 

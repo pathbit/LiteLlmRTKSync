@@ -28,7 +28,7 @@ ALIVE_BODY = b'"I\'m alive!"'
 PROXY_THAT_ANSWERS = {
     "/health/liveliness": (200, ALIVE_BODY),
     "/key/list": (200, json.dumps({
-        "keys": [{"key_alias": "chave-ok", "rpm_limit": 5}],
+        "keys": [{"key_alias": "key-ok", "rpm_limit": 5}],
         "total_count": 1, "current_page": 1, "total_pages": 1,
     }).encode()),
     "/team/list": (200, b"[]"),
@@ -68,7 +68,7 @@ class FakeProxy:
         path = urlsplit(request.full_url).path
         status, body = self.variant.get(path) or self.variant["*"]
         if status >= 400:
-            raise urllib.error.HTTPError(request.full_url, status, "erro", {}, None)
+            raise urllib.error.HTTPError(request.full_url, status, "error", {}, None)
         return FakeHttpResponse(body)
 
 
@@ -91,7 +91,7 @@ class TestHealthAfterCycle(unittest.TestCase):
     def start_server(self, variant):
         settings = Settings(
             litellm_url="http://proxy-do-teste:4000",
-            master_key="sk-master-falsa",
+            master_key="sk-master-fake",
             data_dir=self.tmp.name,
             web_host="127.0.0.1",
             web_port=0,
@@ -137,7 +137,7 @@ class TestHealthAfterCycle(unittest.TestCase):
 
 class TestHealthRechecksAfterLiveliness(unittest.TestCase):
     def test_a_refusal_that_arrives_while_liveliness_answers_wins(self):
-        client = GatewayClient("http://proxy-do-teste:4000", "sk-master-falsa", opener=None)
+        client = GatewayClient("http://proxy-do-teste:4000", "sk-master-fake", opener=None)
 
         def slow_liveliness(path, *a, **k):
             # While liveliness is "in flight", the cycle records the refused read.

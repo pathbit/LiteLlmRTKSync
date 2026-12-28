@@ -21,18 +21,18 @@ PORT_MAPPING = re.compile(r"-p\s+(?:(\S+):)?(\d+):(\d+)")
 
 class MakefilePublishesOnLoopback(unittest.TestCase):
     def test_every_port_mapping_binds_to_loopback(self):
-        self.assertTrue(MAKEFILE.exists(), "o repositório precisa de um Makefile")
+        self.assertTrue(MAKEFILE.exists(), "the repository needs a Makefile")
         finding_count = []
         for number, line in enumerate(MAKEFILE.read_text(encoding="utf-8").splitlines(), 1):
             if line.lstrip().startswith("#"):
                 continue
             for ip, host, _container_port in PORT_MAPPING.findall(line):
                 if ip not in ("127.0.0.1", "localhost"):
-                    finding_count.append(f"Makefile:{number}: -p {ip or '<sem ip>'}{'' if ip else ''}{host}:… publica em toda interface")
+                    finding_count.append(f"Makefile:{number}: -p {ip or '<no ip>'}{'' if ip else ''}{host}:… publishes on every interface")
         self.assertEqual(
             finding_count,
             [],
-            "prenda no loopback (-p 127.0.0.1:PORTA:…):\n  " + "\n  ".join(finding_count),
+            "bind it to loopback (-p 127.0.0.1:PORT:…):\n  " + "\n  ".join(finding_count),
         )
 
     def test_dashboard_port_is_this_repositorys(self):
@@ -43,7 +43,7 @@ class MakefilePublishesOnLoopback(unittest.TestCase):
                 self.assertEqual(
                     host,
                     "9093",
-                    f"o painel deste repositório é a porta 9093, não a {host}",
+                    f"the dashboard of this repository is port 9093, not {host}",
                 )
 
 

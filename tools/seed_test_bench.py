@@ -158,7 +158,7 @@ KEYS: List[Dict[str, Any]] = [
         "duration": "720h",
         "rpm_limit": 600,
         "tpm_limit": 90000,
-        "expected_status": "Active (com achado de limite)",
+        "expected_status": "Active (with a limit finding)",
     },
     {
         "key_alias": f"{BENCH_PREFIX}key-blocked",
@@ -226,7 +226,7 @@ class AdminAPI:
         url = f"{self.base_url}{path}"
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
         req = urllib.request.Request(url, data=data, method=method)
-        req.add_header("User-Agent", "LiteLlmRTKSync-bancada/1.0")
+        req.add_header("User-Agent", "LiteLlmRTKSync-bench/1.0")
         req.add_header("Authorization", f"Bearer {self.master_key}")
         if data is not None:
             req.add_header("Content-Type", "application/json")
@@ -239,19 +239,19 @@ class AdminAPI:
             detail = e.read().decode("utf-8", errors="replace")[:400] if hasattr(e, "read") else str(e)
             if e.code in (401, 403):
                 raise BenchError(
-                    f"{method} {path}: master key recusada pelo proxy (HTTP {e.code}). "
-                    "Confira LITELLM_MASTER_KEY."
+                    f"{method} {path}: master key refused by the proxy (HTTP {e.code}). "
+                    "Check LITELLM_MASTER_KEY."
                 ) from e
             raise BenchError(f"{method} {path}: HTTP {e.code} — {detail}") from e
         except (urllib.error.URLError, OSError) as e:
-            raise BenchError(f"{method} {path}: proxy inacessível em {self.base_url} ({e})") from e
+            raise BenchError(f"{method} {path}: proxy unreachable at {self.base_url} ({e})") from e
 
         if not body.strip():
             return {}
         try:
             return json.loads(body)
         except ValueError as e:
-            raise BenchError(f"{method} {path}: resposta não é JSON ({e})") from e
+            raise BenchError(f"{method} {path}: response is not JSON ({e})") from e
 
     # -- reads -----------------------------------------------------------
 
@@ -368,10 +368,10 @@ def ensure_teams(api: AdminAPI, write: bool = True) -> Dict[str, str]:
         alias = spec["team_alias"]
         if alias in existing:
             mapping[alias] = existing[alias]
-            log(f"  = time '{alias}' já existe")
+            log(f"  = team '{alias}' already exists")
             continue
         if not write:
-            log(f"  + time '{alias}' seria criado")
+            log(f"  + team '{alias}' would be created")
             continue
         response = api.request("POST", "/team/new", {
             "team_alias": alias,
@@ -380,8 +380,8 @@ def ensure_teams(api: AdminAPI, write: bool = True) -> Dict[str, str]:
             "max_budget": spec["max_budget"],
         })
         mapping[alias] = str(response.get("team_id") or "")
-        log(f"  + time '{alias}' criado (rpm={spec['rpm_limit']} "
-            f"tpm={spec['tpm_limit']} orçamento={spec['max_budget']})")
+        log(f"  + team '{alias}' created (rpm={spec['rpm_limit']} "
+            f"tpm={spec['tpm_limit']} budget={spec['max_budget']})")
     return mapping
 
 
@@ -434,15 +434,15 @@ def ensure_keys(api: AdminAPI, teams: Dict[str, str], write: bool = True) -> int
         if current_record is not None:
             # Only the ephemeral key is re-evaluated; the others count while they exist.
             if not spec.get("ephemeral") or not needs_rearm(current_record):
-                log(f"  = chave '{alias}' já existe")
+                log(f"  = key '{alias}' already exists")
                 continue
             if not write:
-                log(f"  ~ chave '{alias}' seria rearmada (saiu da janela de renovação)")
+                log(f"  ~ key '{alias}' would be re-armed (left the renewal window)")
                 continue
             api.request("POST", "/key/delete", {"key_aliases": [alias]})
-            log(f"  ~ chave '{alias}' saiu da janela de renovação: removida para rearmar")
+            log(f"  ~ key '{alias}' left the renewal window: removed to re-arm")
         elif not write:
-            log(f"  + chave '{alias}' seria criada (duration={duration})")
+            log(f"  + key '{alias}' would be created (duration={duration})")
             continue
         payload: Dict[str, Any] = {
             "key_alias": alias,
@@ -459,8 +459,8 @@ def ensure_keys(api: AdminAPI, teams: Dict[str, str], write: bool = True) -> int
                 payload[field_name] = spec[field_name]
         api.request("POST", "/key/generate", payload)
         created_keys += 1
-        log(f"  + chave '{alias}' criada (validade={duration}, "
-            f"estado esperado: {spec['expected_status']})")
+        log(f"  + key '{alias}' created (ttl={duration}, "
+            f"expected status: {spec['expected_status']})")
     return created_keys
 
 
@@ -482,14 +482,14 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
     for provider in PROVIDERS:
         env_var = provider["env_var"]
         if not os.environ.get(env_var):
-            log(f"  ! provedor '{provider['name']}' pulado: {env_var} não está no ambiente")
+            log(f"  ! provider '{provider['name']}' skipped: {env_var} is not in the environment")
             continue
 
         cred_name = provider["credential_name"]
         if cred_name in creds:
-            log(f"  = credencial '{cred_name}' já existe")
+            log(f"  = credential '{cred_name}' already exists")
         elif not write:
-            log(f"  + credencial '{cred_name}' seria criada a partir de {env_var}")
+            log(f"  + credential '{cred_name}' would be created from {env_var}")
         else:
             api.request("POST", "/credentials", {
                 "credential_name": cred_name,
@@ -500,15 +500,15 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
                     "api_key": credential_value(env_var, env_reference)
                 },
             })
-            log(f"  + credencial '{cred_name}' criada a partir de {env_var}"
-                + (" (por referência os.environ)" if env_reference else ""))
+            log(f"  + credential '{cred_name}' created from {env_var}"
+                + (" (by os.environ reference)" if env_reference else ""))
 
         model_name = provider["model_name"]
         if model_name in models:
-            log(f"  = modelo '{model_name}' já existe")
+            log(f"  = model '{model_name}' already exists")
             continue
         if not write:
-            log(f"  + modelo '{model_name}' seria criado apontando para {provider['model']}")
+            log(f"  + model '{model_name}' would be created pointing at {provider['model']}")
             continue
         params: Dict[str, Any] = {
             "model": provider["model"],
@@ -522,7 +522,7 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
             "model_info": {"id": f"{BENCH_PREFIX}{provider['name']}"},
         })
         created += 1
-        log(f"  + modelo '{model_name}' criado → {provider['model']}")
+        log(f"  + model '{model_name}' created → {provider['model']}")
     return created
 
 
@@ -549,14 +549,14 @@ def retire_demo(api: AdminAPI) -> None:
         ident = models.get(name)
         if ident:
             api.request("POST", "/model/delete", {"id": str(ident)})
-            log(f"  - modelo legado '{name}' removido")
+            log(f"  - legacy model '{name}' removed")
 
     aliases = {str(k.get("key_alias")) for k in api.list_keys()}
     targets = [a for a in LEGACY_DEMO_NAMES["key_aliases"] if a in aliases]
     if targets:
         api.request("POST", "/key/delete", {"key_aliases": targets})
         for a in targets:
-            log(f"  - chave legada '{a}' removida")
+            log(f"  - legacy key '{a}' removed")
 
     teams = {str(t.get("team_alias")): str(t.get("team_id")) for t in api.list_teams()}
     ids = [teams[a] for a in LEGACY_DEMO_NAMES["team_aliases"] if a in teams]
@@ -564,7 +564,7 @@ def retire_demo(api: AdminAPI) -> None:
         api.request("POST", "/team/delete", {"team_ids": ids})
         for a in LEGACY_DEMO_NAMES["team_aliases"]:
             if a in teams:
-                log(f"  - time legado '{a}' removido")
+                log(f"  - legacy team '{a}' removed")
 
 
 # -- cleanup ------------------------------------------------------------------
@@ -583,13 +583,13 @@ def cleanup(api: AdminAPI) -> None:
         if not ident:
             continue
         api.request("POST", "/model/delete", {"id": str(ident)})
-        log(f"  - modelo '{model.get('model_name')}' removido")
+        log(f"  - model '{model.get('model_name')}' removed")
 
     for cred in api.list_credentials():
         name = str(cred.get("credential_name") or "")
         if name.startswith(OWN_PREFIXES):
             api.request("DELETE", f"/credentials/{urllib.parse.quote(name)}")
-            log(f"  - credencial '{name}' removida")
+            log(f"  - credential '{name}' removed")
 
     aliases = [str(k.get("key_alias")) for k in api.list_keys()
                if str(k.get("key_alias") or "").startswith(OWN_PREFIXES)]
@@ -599,14 +599,14 @@ def cleanup(api: AdminAPI) -> None:
         # secret file that does not need to exist.
         api.request("POST", "/key/delete", {"key_aliases": aliases})
         for alias in aliases:
-            log(f"  - chave '{alias}' removida")
+            log(f"  - key '{alias}' removed")
 
     ids = [str(t.get("team_id")) for t in api.list_teams()
            if str(t.get("team_alias") or "").startswith(OWN_PREFIXES)]
     if ids:
         api.request("POST", "/team/delete", {"team_ids": ids})
         for t in ids:
-            log(f"  - time {t} removido")
+            log(f"  - team {t} removed")
 
 
 # -- check --------------------------------------------------------------------
@@ -622,28 +622,28 @@ def check(api: AdminAPI) -> Dict[str, int]:
              if str(t.get("team_alias") or "").startswith(BENCH_PREFIX)]
 
     log("")
-    log("Estado da bancada, pela API administrativa:")
-    log(f"  times   : {len(teams)}")
+    log("Bench state, through the admin API:")
+    log(f"  teams   : {len(teams)}")
     for t in teams:
         log(f"            {t.get('team_alias')} — rpm={t.get('rpm_limit')} "
-            f"tpm={t.get('tpm_limit')} orçamento={t.get('max_budget')}")
-    log(f"  chaves  : {len(keys)}")
+            f"tpm={t.get('tpm_limit')} budget={t.get('max_budget')}")
+    log(f"  keys    : {len(keys)}")
     with_expiry = 0
     for k in keys:
         expires = k.get("expires")
         if expires:
             with_expiry += 1
         log(f"            {k.get('key_alias')} — expires={expires or 'null'} "
-            f"rpm={k.get('rpm_limit')} bloqueada={bool(k.get('blocked'))}")
-    log(f"  modelos : {len(models)}")
+            f"rpm={k.get('rpm_limit')} blocked={bool(k.get('blocked'))}")
+    log(f"  models  : {len(models)}")
     without_credential = 0
     for m in models:
         params = m.get("litellm_params") or {}
         cred = params.get("litellm_credential_name")
         if not cred:
             without_credential += 1
-        log(f"            {m.get('model_name')} — credencial nomeada="
-            f"{cred or '(nenhuma)'} api_base={params.get('api_base') or '(padrão)'}")
+        log(f"            {m.get('model_name')} — named credential="
+            f"{cred or '(none)'} api_base={params.get('api_base') or '(default)'}")
 
     return {
         "teams": len(teams),
@@ -659,24 +659,24 @@ def check(api: AdminAPI) -> Dict[str, int]:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Popula (ou limpa) a bancada de testes do LiteLlmRTKSync.",
+        description="Seeds (or cleans up) the LiteLlmRTKSync test bench.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--url", default=os.environ.get("BENCH_LITELLM_URL", DEFAULT_URL),
-                   help=f"URL do proxy LiteLLM (padrão: {DEFAULT_URL})")
+                   help=f"LiteLLM proxy URL (default: {DEFAULT_URL})")
     p.add_argument("--cleanup", "--limpar", dest="cleanup", action="store_true",  # legacy-name
-                   help=f"remove tudo que começa com {' ou '.join(OWN_PREFIXES)} e sai")
+                   help=f"removes everything that starts with {' or '.join(OWN_PREFIXES)} and exits")
     p.add_argument("--check", "--conferir", dest="check", action="store_true",  # legacy-name
-                   help="só mostra o estado atual, sem escrever nada")
+                   help="only shows the current state, without writing anything")
     p.add_argument("--retire-demo", "--aposentar-demo", dest="retire_demo", action="store_true",  # legacy-name
-                   help="remove também o demo feito à mão que a bancada substitui "
+                   help="also removes the hand-made demo that the bench replaces "
                         f"({', '.join(LEGACY_DEMO_NAMES['key_aliases'] + LEGACY_DEMO_NAMES['model_names'])}). "
-                        "Opt-in de propósito: são objetos que este script não criou.")
+                        "Opt-in on purpose: these are objects this script did not create.")
     p.add_argument("--env-reference", "--referencia-ambiente", dest="env_reference", action="store_true",  # legacy-name
-                   help="grava a credencial como 'os.environ/NOME' em vez do valor. "
-                        "O LiteLLM 1.100.1 NÃO resolve essa referência dentro de uma "
-                        "credencial nomeada — o modelo sobe com chave inválida. "
-                        "Existe para o dia em que o upstream resolver.")
+                   help="stores the credential as 'os.environ/NAME' instead of the value. "
+                        "LiteLLM 1.100.1 does NOT resolve that reference inside a named "
+                        "credential — the model comes up with an invalid key. "
+                        "It exists for the day upstream resolves it.")
     return p
 
 
@@ -688,41 +688,41 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     master_key = os.environ.get("LITELLM_MASTER_KEY", "")
     if not master_key:
-        log("ERRO: LITELLM_MASTER_KEY não está no ambiente nem no .env do repositório.")
+        log("ERROR: LITELLM_MASTER_KEY is not in the environment or in the repository's .env.")
         return 2
 
     api = AdminAPI(args.url, master_key)
 
     try:
         if args.cleanup:
-            log(f"Limpando a bancada em {args.url} (só os prefixos {', '.join(OWN_PREFIXES)})…")
+            log(f"Cleaning up the bench at {args.url} (only the prefixes {', '.join(OWN_PREFIXES)})…")
             cleanup(api)
             check(api)
             return 0
 
         write = not args.check
         if args.retire_demo and write:
-            log("Aposentando o demo feito à mão que esta bancada substitui:")
+            log("Retiring the hand-made demo that this bench replaces:")
             retire_demo(api)
         if args.check:
-            log(f"Conferindo a bancada em {args.url} (nada será escrito)…")
+            log(f"Checking the bench at {args.url} (nothing will be written)…")
         else:
-            log(f"Populando a bancada em {args.url}…")
+            log(f"Seeding the bench at {args.url}…")
 
         # The value coming from the environment is the default because it is the only
         # form LiteLLM 1.100.1 actually honors in a named credential; see the
         # comment on `credential_value`.
         reference = args.env_reference
 
-        log("Times:")
+        log("Teams:")
         teams = ensure_teams(api, write)
         if not teams:
             # In check mode the map comes back empty; reading again solves it.
             teams = {str(t.get("team_alias")): str(t.get("team_id"))
                      for t in api.list_teams() if t.get("team_alias")}
-        log("Chaves virtuais:")
+        log("Virtual keys:")
         ensure_keys(api, teams, write)
-        log("Credenciais e modelos:")
+        log("Credentials and models:")
         ensure_credentials_and_models(api, reference, write)
 
         if write:
@@ -733,17 +733,17 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         log("")
         if digest["keys"] and digest["keys_with_expiry"] < len(KEYS):
-            log("AVISO: nem toda chave da bancada tem validade — o painel vai "
-                "continuar mostrando 'Expiry unknown' para as que faltam.")
+            log("WARNING: not every bench key has an expiry — the dashboard will "
+                "keep showing 'Expiry unknown' for the ones missing it.")
         if digest["models_without_credential"]:
-            log("AVISO: há modelo da bancada sem credencial nomeada — a coluna "
-                "Credential vai continuar sem procedência legível.")
-        log("Pronto. O painel do sincronizador lê as chaves ao vivo; a tabela de "
-            "modelos só muda depois de um ciclo (reinicie o container do sync ou "
-            "espere SYNC_INTERVAL).")
+            log("WARNING: some bench model has no named credential — the "
+                "Credential column will still have no readable provenance.")
+        log("Done. The synchronizer dashboard reads the keys live; the model "
+            "table only changes after a cycle (restart the sync container or "
+            "wait SYNC_INTERVAL).")
         return 0
     except BenchError as e:
-        log(f"ERRO: {e}")
+        log(f"ERROR: {e}")
         return 1
 
 

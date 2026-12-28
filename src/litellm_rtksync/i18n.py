@@ -1,10 +1,10 @@
 """Internationalization of the dashboard interface.
 
-Default language: Portuguese (pt-br). English and Spanish are optional and
-chosen through the flag selector at the top of the dashboard and in the login
-header. The choice is persisted in SQLite (see prefs.py), in cookies and in
-localStorage/sessionStorage, surviving a browser change, restarts and session
-cleanups.
+Default language: English. Portuguese and Spanish are chosen through the flag
+selector at the top of the dashboard and in the login header. The choice is
+persisted in SQLite (see prefs.py), in cookies and in localStorage/sessionStorage,
+surviving a browser change, restarts and session cleanups. An installation made
+before English became the default keeps Portuguese (see prefs.settle_language).
 
 The translation catalogs are stored as JSON files in `locales/*.json` and are
 loaded dynamically at startup and on demand via `reload_translations()`.
@@ -22,7 +22,7 @@ from typing import Dict
 
 from .identity import PRODUCT_LABELS, GATEWAY_NAME
 
-DEFAULT_LANGUAGE = "pt"
+DEFAULT_LANGUAGE = "en"
 
 # Language code -> (native label, flag-icons flag class)
 LANGUAGES: Dict[str, tuple] = {
@@ -90,11 +90,7 @@ def translate(key: str, lang: str = DEFAULT_LANGUAGE, **params) -> str:
     if text is None:
         text = PRODUCT_LABELS.get(DEFAULT_LANGUAGE, {}).get(key)
     if text is None:
-        text = TRANSLATIONS.get(DEFAULT_LANGUAGE, {}).get(key)
-    if text is None:
-        text = PRODUCT_LABELS.get("en", {}).get(key)
-    if text is None:
-        text = TRANSLATIONS.get("en", {}).get(key, key)
+        text = TRANSLATIONS.get(DEFAULT_LANGUAGE, {}).get(key, key)
     if params:
         try:
             return text.format(**params)

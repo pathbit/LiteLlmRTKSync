@@ -39,13 +39,14 @@ from litellm_rtksync import protection, session, sso
 from litellm_rtksync.config import Settings
 from litellm_rtksync.render import render_dashboard, render_login_page
 from litellm_rtksync.web import DashboardHandler, start_web
+from litellm_rtksync.i18n import translate
 
 # Example URLs for the cases that do not start a server.
 BASE = "http://127.0.0.1:19391"
 ISSUER = "http://127.0.0.1:19392"
-CLIENT_ID = "cliente-do-painel"
-SECRET = "segredo-do-cliente-que-nunca-volta-para-a-tela"
-EMAIL = "chefe@empresa.com"
+CLIENT_ID = "dashboard-client"
+SECRET = "client-secret-that-never-returns-to-the-screen"
+EMAIL = "boss@company.com"
 
 
 # ---------------------------------------------------------------------------
@@ -66,14 +67,14 @@ def build_id_token(payload: dict) -> str:
     """
     header = _b64url(json.dumps({"alg": "RS256", "typ": "JWT"}).encode("utf-8"))
     body = _b64url(json.dumps(payload).encode("utf-8"))
-    return f"{header}.{body}.{_b64url(b'assinatura-de-enfeite')}"
+    return f"{header}.{body}.{_b64url(b'decorative-signature')}"
 
 
 class FakeProviderServer(BaseHTTPRequestHandler):
     """Each test adjusts these class attributes before exercising the flow."""
 
     nonce = ""
-    sub = "identificador-estavel"
+    sub = "stable-identifier"
     email = EMAIL
     email_verified = True
     userinfo_sub = None          # None = same as the one in the id_token
@@ -91,7 +92,7 @@ class FakeProviderServer(BaseHTTPRequestHandler):
     @classmethod
     def reset_state(cls, issuer_url, base_url):
         cls.nonce = ""
-        cls.sub = "identificador-estavel"
+        cls.sub = "stable-identifier"
         cls.email = EMAIL
         cls.email_verified = True
         cls.userinfo_sub = None
@@ -121,7 +122,7 @@ class FakeProviderServer(BaseHTTPRequestHandler):
         # is set up. The document keeps declaring the usual issuer, and it is the
         # mismatch between the two that has to be refused -- a 404 here would fail for
         # the wrong reason.
-        if path == "/outro/.well-known/openid-configuration":
+        if path == "/other/.well-known/openid-configuration":
             path = "/.well-known/openid-configuration"
         if path == "/.well-known/openid-configuration":
             issuer_url = f"http://127.0.0.1:{self.server.server_port}"
@@ -135,7 +136,7 @@ class FakeProviderServer(BaseHTTPRequestHandler):
             return
         if path == "/userinfo":
             if not self.headers.get("Authorization", "").startswith("Bearer "):
-                self.respond({"error": "sem access token"}, 401)
+                self.respond({"error": "no access token"}, 401)
                 return
             sub = self.sub if self.userinfo_sub is None else self.userinfo_sub
             self.respond({
@@ -144,11 +145,11 @@ class FakeProviderServer(BaseHTTPRequestHandler):
                 "email_verified": type(self).email_verified,
             })
             return
-        self.respond({"error": "rota inexistente"}, 404)
+        self.respond({"error": "no such route"}, 404)
 
     def do_POST(self):
         if urllib.parse.urlparse(self.path).path != "/token":
-            self.respond({"error": "rota inexistente"}, 404)
+            self.respond({"error": "no such route"}, 404)
             return
         size = int(self.headers.get("Content-Length") or 0)
         fields = urllib.parse.parse_qs(self.rfile.read(size).decode("utf-8"))
@@ -170,7 +171,7 @@ class FakeProviderServer(BaseHTTPRequestHandler):
 
         now = int(time.time())
         self.respond({
-            "access_token": "token-de-acesso",
+            "access_token": "access-token",
             "token_type": "Bearer",
             "id_token": build_id_token({
                 "iss": type(self).issuer_url,
@@ -228,7 +229,7 @@ class StateCookie(unittest.TestCase):
         body, signature = value.rsplit(".", 1)
         # The separator is "|": the three values come from `secrets.token_urlsafe`,
         # which never produces it, so it does not appear inside any field.
-        forged_cookie = "|".join(["outro", "n", "v", str(int(time.time()) + 60)])
+        forged_cookie = "|".join(["other", "n", "v", str(int(time.time()) + 60)])
         tampered = base64.urlsafe_b64encode(forged_cookie.encode()).decode() + "." + signature
         self.assertIsNone(session.read_sso_state(tampered))
 
@@ -252,7 +253,7 @@ class StateCookie(unittest.TestCase):
 
 class KeyProof(unittest.TestCase):
     def test_challenge_is_unpadded_sha256_of_verifier(self):
-        verifier = "verificador-qualquer"
+        verifier = "any-verifier"
         expected_value = base64.urlsafe_b64encode(
             hashlib.sha256(verifier.encode()).digest()
         ).decode().rstrip("=")
@@ -268,11 +269,11 @@ class AllowlistMembers(unittest.TestCase):
         self.assertTrue(sso.email_allowed(EMAIL, self.config(emails=(EMAIL,))))
 
     def test_whole_domain_gets_in(self):
-        self.assertTrue(sso.email_allowed(EMAIL, self.config(domains=("empresa.com",))))
+        self.assertTrue(sso.email_allowed(EMAIL, self.config(domains=("company.com",))))
 
     def test_outsiders_do_not_get_in(self):
-        config = self.config(domains=("empresa.com",))
-        self.assertFalse(sso.email_allowed("estranho@outra.com", config))
+        config = self.config(domains=("company.com",))
+        self.assertFalse(sso.email_allowed("stranger@other.com", config))
 
     def test_empty_list_lets_no_one_in(self):
         """An empty list is not "no filter": it is the dashboard refusing to switch SSO on."""
@@ -292,7 +293,7 @@ class IdTokenVerification(unittest.TestCase):
     def setUp(self):
         self.config = sso.SSOConfig(
             provider="oidc", base_url=BASE, issuer=ISSUER, client_id=CLIENT_ID,
-            domains=("empresa.com",), has_secret=True,
+            domains=("company.com",), has_secret=True,
         )
         self.now = 1_700_000_000
 
@@ -310,7 +311,7 @@ class IdTokenVerification(unittest.TestCase):
     def test_different_issuer_is_refused(self):
         with self.assertRaises(sso.SSOFailure):
             sso.verify_id_token(
-                self.payload(iss="https://outro-provedor.invalid"),
+                self.payload(iss="https://other-provider.invalid"),
                 self.config, "o-nonce", now=self.now,
             )
 
@@ -318,13 +319,13 @@ class IdTokenVerification(unittest.TestCase):
         """A legitimate token issued for ANOTHER service is not valid here."""
         with self.assertRaises(sso.SSOFailure):
             sso.verify_id_token(
-                self.payload(aud="outro-cliente"), self.config, "o-nonce", now=self.now
+                self.payload(aud="other-client"), self.config, "o-nonce", now=self.now
             )
 
     def test_many_audiences_without_our_azp_are_refused(self):
         with self.assertRaises(sso.SSOFailure):
             sso.verify_id_token(
-                self.payload(aud=[CLIENT_ID, "outro"], azp="outro"),
+                self.payload(aud=[CLIENT_ID, "other"], azp="other"),
                 self.config, "o-nonce", now=self.now,
             )
 
@@ -344,7 +345,7 @@ class IdTokenVerification(unittest.TestCase):
     def test_nonce_from_another_attempt_is_refused(self):
         with self.assertRaises(sso.SSOFailure):
             sso.verify_id_token(
-                self.payload(nonce="de-outra-ida"), self.config, "o-nonce", now=self.now
+                self.payload(nonce="of-another-trip"), self.config, "o-nonce", now=self.now
             )
 
     def test_accented_state_does_not_break_comparison(self):
@@ -353,7 +354,7 @@ class IdTokenVerification(unittest.TestCase):
         The `state` of the query is chosen by the caller: without comparing bytes, a
         hostile value would become a 500 error instead of a refusal.
         """
-        self.assertFalse(sso.same_text("ação", "outro"))
+        self.assertFalse(sso.same_text("naïveté", "other"))
 
 
 class SingleUseState(unittest.TestCase):
@@ -377,12 +378,12 @@ class SamlPending(unittest.TestCase):
         self.assertFalse(sso.consume_pending("_abc"))
 
     def test_unregistered_id_fails(self):
-        self.assertFalse(sso.consume_pending("_inventado"))
+        self.assertFalse(sso.consume_pending("_invented"))
 
     def test_stale_pending_entry_fails(self):
-        sso.register_pending("_velho", now=1000)
+        sso.register_pending("_old", now=1000)
         self.assertFalse(
-            sso.consume_pending("_velho", now=1000 + sso.PENDING_TTL + 1)
+            sso.consume_pending("_old", now=1000 + sso.PENDING_TTL + 1)
         )
 
     def test_set_is_capped_and_drops_the_oldest(self):
@@ -393,8 +394,8 @@ class SamlPending(unittest.TestCase):
         self.assertFalse(sso.consume_pending("_0", now=1000))
 
     def test_same_assertion_is_not_valid_twice(self):
-        self.assertFalse(sso.assertion_already_used("id-da-assercao"))
-        self.assertTrue(sso.assertion_already_used("id-da-assercao"))
+        self.assertFalse(sso.assertion_already_used("assertion-id"))
+        self.assertTrue(sso.assertion_already_used("assertion-id"))
 
     def test_response_without_in_response_to_is_refused(self):
         """An IdP-initiated flow is the classic vector of login CSRF."""
@@ -403,8 +404,8 @@ class SamlPending(unittest.TestCase):
             sso.in_response_to(base64.b64encode(xml).decode())
 
     def test_in_response_to_is_read_from_the_response(self):
-        xml = b'<samlp:Response InResponseTo="_pendente-1"/>'
-        self.assertEqual(sso.in_response_to(base64.b64encode(xml).decode()), "_pendente-1")
+        xml = b'<samlp:Response InResponseTo="_pending-1"/>'
+        self.assertEqual(sso.in_response_to(base64.b64encode(xml).decode()), "_pending-1")
 
 
 class SamlUrls(unittest.TestCase):
@@ -412,23 +413,23 @@ class SamlUrls(unittest.TestCase):
 
     def setUp(self):
         self.config = sso.SSOConfig(
-            provider="saml", base_url="https://painel.exemplo.com",
-            idp_entity_id="https://idp.exemplo.com/metadata",
-            idp_sso_url="https://idp.exemplo.com/sso",
-            idp_cert="MIIC-de-mentira", domains=("empresa.com",),
+            provider="saml", base_url="https://dashboard.example.com",
+            idp_entity_id="https://idp.example.com/metadata",
+            idp_sso_url="https://idp.example.com/sso",
+            idp_cert="MIIC-fake", domains=("company.com",),
         )
 
     def test_authn_request_points_to_configured_acs(self):
         xml = sso.build_authn_request(self.config, "_id", now=1_700_000_000)
-        self.assertIn('AssertionConsumerServiceURL="https://painel.exemplo.com/sso/saml/acs"', xml)
-        self.assertIn('Destination="https://idp.exemplo.com/sso"', xml)
-        self.assertIn("<saml:Issuer>https://painel.exemplo.com/sso/saml/metadata</saml:Issuer>", xml)
+        self.assertIn('AssertionConsumerServiceURL="https://dashboard.example.com/sso/saml/acs"', xml)
+        self.assertIn('Destination="https://idp.example.com/sso"', xml)
+        self.assertIn("<saml:Issuer>https://dashboard.example.com/sso/saml/metadata</saml:Issuer>", xml)
 
     def test_outbound_binding_is_redirect(self):
         """The HTTP-POST binding would hit the CSP `form-action 'self'` and be blocked."""
         xml = sso.build_authn_request(self.config, "_id", now=1_700_000_000)
         target = sso.saml_redirect_url(self.config, xml)
-        self.assertTrue(target.startswith("https://idp.exemplo.com/sso?SAMLRequest="))
+        self.assertTrue(target.startswith("https://idp.example.com/sso?SAMLRequest="))
         param = urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)["SAMLRequest"][0]
         recovered = zlib.decompress(base64.b64decode(param), -zlib.MAX_WBITS).decode("utf-8")
         self.assertEqual(recovered, xml)
@@ -442,10 +443,10 @@ class SamlUrls(unittest.TestCase):
         self.assertTrue(saml_settings["security"]["rejectUnsolicitedResponsesWithInResponseTo"])
         self.assertEqual(
             saml_settings["sp"]["assertionConsumerService"]["url"],
-            "https://painel.exemplo.com/sso/saml/acs",
+            "https://dashboard.example.com/sso/saml/acs",
         )
         data = sso.request_data(self.config, {"SAMLResponse": "x"})
-        self.assertEqual(data["http_host"], "painel.exemplo.com")
+        self.assertEqual(data["http_host"], "dashboard.example.com")
         self.assertEqual(data["https"], "on")
 
     def test_port_travels_inside_host_not_in_its_own_field(self):
@@ -464,9 +465,9 @@ class SamlUrls(unittest.TestCase):
 
     def test_without_library_dashboard_refuses_instead_of_crashing(self):
         if sso.saml_available():
-            self.skipTest("a biblioteca está instalada nesta máquina")
+            self.skipTest("the library is installed on this machine")
         with self.assertRaises(sso.SSOFailure):
-            sso.process_saml_response(self.config, "qualquer-coisa", "_id")
+            sso.process_saml_response(self.config, "anything", "_id")
 
 
 class SecretStorage(unittest.TestCase):
@@ -486,13 +487,13 @@ class SecretStorage(unittest.TestCase):
 
     def test_environment_beats_the_file(self):
         sso.write_secret(self.path, SECRET)
-        os.environ[sso.SECRET_ENV_VAR] = "vindo-do-ambiente"
-        self.assertEqual(sso.read_secret(self.path), ("vindo-do-ambiente", True))
+        os.environ[sso.SECRET_ENV_VAR] = "from-the-environment"
+        self.assertEqual(sso.read_secret(self.path), ("from-the-environment", True))
 
     def test_without_any_secret_config_does_not_enable(self):
         config = sso.SSOConfig(
             provider="oidc", base_url=BASE, issuer=ISSUER, client_id=CLIENT_ID,
-            domains=("empresa.com",), has_secret=False,
+            domains=("company.com",), has_secret=False,
         )
         self.assertFalse(config.is_on())
 
@@ -504,7 +505,7 @@ class KillSwitch(unittest.TestCase):
     def test_variable_beats_the_database(self):
         config = sso.SSOConfig(
             provider="oidc", base_url=BASE, issuer=ISSUER, client_id=CLIENT_ID,
-            domains=("empresa.com",), has_secret=True,
+            domains=("company.com",), has_secret=True,
         )
         self.assertTrue(config.is_on())
         config.disabled_in_env = True
@@ -541,7 +542,7 @@ class ScreenWithoutConfig(unittest.TestCase):
     def test_with_config_button_shows_next_to_form(self):
         config = sso.SSOConfig(
             provider="oidc", base_url=BASE, issuer=ISSUER, client_id=CLIENT_ID,
-            domains=("empresa.com",), has_secret=True,
+            domains=("company.com",), has_secret=True,
         )
         html = render_login_page("pt", sso=config).decode("utf-8")
         self.assertIn('href="/sso/oidc/start"', html)
@@ -553,7 +554,7 @@ class ScreenWithoutConfig(unittest.TestCase):
         """The CSP declares `form-action 'self'`: a <form> to the outside is blocked."""
         config = sso.SSOConfig(
             provider="oidc", base_url=BASE, issuer=ISSUER, client_id=CLIENT_ID,
-            domains=("empresa.com",), has_secret=True,
+            domains=("company.com",), has_secret=True,
         )
         html = render_login_page("pt", sso=config).decode("utf-8")
         self.assertNotIn('action="/sso/', html)
@@ -574,11 +575,11 @@ class HeaderButton(unittest.TestCase):
         html = self.page()
         sso_position = html.find('data-bs-target="#modalSSO"')
         logout_position = html.find('action="/logout"')
-        self.assertGreater(sso_position, 0, "o botão de configurações não está na barra")
-        self.assertLess(sso_position, logout_position, "Sair tem de ser o último")
+        self.assertGreater(sso_position, 0, "the settings button is not in the bar")
+        self.assertLess(sso_position, logout_position, "Sign out has to be the last one")
 
     def test_button_has_text_like_the_others(self):
-        self.assertIn("Configurações", self.page())
+        self.assertIn(translate("action.settings", "pt"), self.page())
 
     def test_modal_has_both_tabs(self):
         html = self.page()
@@ -658,7 +659,7 @@ class OidcFlow(unittest.TestCase):
             sso.KEY_OIDC_ISSUER: self.issuer_url,
             sso.KEY_OIDC_CLIENT_ID: CLIENT_ID,
             sso.KEY_OIDC_SCOPES: sso.DEFAULT_SCOPES,
-            sso.KEY_ALLOWED_DOMAINS: "empresa.com",
+            sso.KEY_ALLOWED_DOMAINS: "company.com",
             sso.KEY_ALLOWED_EMAILS: "",
         }
         fields.update(swap)
@@ -694,7 +695,7 @@ class OidcFlow(unittest.TestCase):
     def start_login(self):
         """Makes the outbound trip and returns (authorization parameters, state cookie)."""
         status, _, headers = self.fetch("/sso/oidc/start")
-        self.assertEqual(status, 302, "a ida ao provedor precisa ser um 302")
+        self.assertEqual(status, 302, "the redirect to the provider needs to be a 302")
         target = headers.get("Location", "")
         params = urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)
         cookie = headers.get("Set-Cookie", "").split(";")[0]
@@ -727,13 +728,13 @@ class OidcFlow(unittest.TestCase):
     def test_redirect_uri_comes_from_config_not_host(self):
         """Deriving the return URL from `Host` is the definition of an open redirect_uri."""
         status, _, headers = self.fetch(
-            "/sso/oidc/start", {"Host": "atacante"}
+            "/sso/oidc/start", {"Host": "attacker"}
         )
         self.assertEqual(status, 302)
         target = headers.get("Location", "")
         params = urllib.parse.parse_qs(urllib.parse.urlsplit(target).query)
         self.assertEqual(params["redirect_uri"], [f"{self.base_url}/sso/oidc/callback"])
-        self.assertNotIn("atacante", target)
+        self.assertNotIn("attacker", target)
 
     def test_outbound_sets_state_cookie_with_samesite_lax(self):
         _, _, headers = self.fetch("/sso/oidc/start")
@@ -746,10 +747,10 @@ class OidcFlow(unittest.TestCase):
     def test_return_issues_the_same_signed_cookie_as_the_form(self):
         params, cookie = self.start_login()
         status, body, headers = self.return_call(params, cookie)
-        self.assertEqual(status, 200, "a volta NÃO pode ser 302: ver o pouso no render")
+        self.assertEqual(status, 200, "the way back must NOT be a 302: see the landing page in render")
         self.assertIn('<meta http-equiv="refresh" content="0;url=/">', body)
         value = self.session_from_cookie_header(headers)
-        self.assertTrue(value, "a volta precisa emitir o cookie de sessão")
+        self.assertTrue(value, "the way back needs to issue the session cookie")
         self.assertEqual(session.session_user(value), "sso:" + EMAIL)
 
     def test_and_that_cookie_opens_the_dashboard(self):
@@ -766,10 +767,10 @@ class OidcFlow(unittest.TestCase):
         """`next=` used as a destination is an authenticated open redirect."""
         params, cookie = self.start_login()
         _, body, _ = self.return_call(
-            params, cookie, extra="&next=https%3A%2F%2Fatacante.invalid"
+            params, cookie, extra="&next=https%3A%2F%2Fattacker.invalid"
         )
         self.assertIn('content="0;url=/"', body)
-        self.assertNotIn("atacante.invalid", body)
+        self.assertNotIn("attacker.invalid", body)
 
     # -- the wrong ways back ------------------------------------------------
 
@@ -781,7 +782,7 @@ class OidcFlow(unittest.TestCase):
 
     def test_swapped_state_is_refused(self):
         params, cookie = self.start_login()
-        status, body, headers = self.return_call(params, cookie, state="state-do-atacante")
+        status, body, headers = self.return_call(params, cookie, state="attacker-state")
         self.refused(status, body, headers)
 
     def test_hostile_cookie_does_not_crash_the_callback(self):
@@ -811,15 +812,15 @@ class OidcFlow(unittest.TestCase):
 
     def test_code_already_spent_by_provider_is_refused(self):
         params, cookie = self.start_login()
-        self.return_call(params, cookie, code="reaproveitado")
+        self.return_call(params, cookie, code="reused")
         sso.forget_flow_state()
         params2, cookie2 = self.start_login()
-        status, body, headers = self.return_call(params2, cookie2, code="reaproveitado")
+        status, body, headers = self.return_call(params2, cookie2, code="reused")
         self.refused(status, body, headers)
 
     def test_redirect_uri_other_than_agreed_is_refused(self):
         """The provider refuses the exchange, and the dashboard does not invent a session."""
-        FakeProviderServer.required_redirect_uri = "https://outro-endereco.invalid/callback"
+        FakeProviderServer.required_redirect_uri = "https://other-address.invalid/callback"
         params, cookie = self.start_login()
         status, body, headers = self.return_call(params, cookie)
         self.refused(status, body, headers)
@@ -831,12 +832,12 @@ class OidcFlow(unittest.TestCase):
         self.refused(*self.return_call(params, cookie))
 
     def test_audience_of_another_service_is_refused(self):
-        FakeProviderServer.audience = "outro-servico"
+        FakeProviderServer.audience = "other-service"
         params, cookie = self.start_login()
         self.refused(*self.return_call(params, cookie))
 
     def test_issuer_other_than_configured_is_refused(self):
-        FakeProviderServer.issuer_url = "https://provedor-hostil.invalid"
+        FakeProviderServer.issuer_url = "https://hostile-provider.invalid"
         params, cookie = self.start_login()
         self.refused(*self.return_call(params, cookie))
 
@@ -847,12 +848,12 @@ class OidcFlow(unittest.TestCase):
 
     def test_nonce_from_another_attempt_is_refused(self):
         params, cookie = self.start_login()
-        FakeProviderServer.nonce = "nonce-de-outra-ida"
+        FakeProviderServer.nonce = "nonce-of-another-trip"
         self.refused(*self.return_call(params, cookie))
 
     def test_userinfo_sub_differing_from_id_token_is_refused(self):
         """OIDC Core 5.3.2: without this binding the access_token anchors no one."""
-        FakeProviderServer.userinfo_sub = "outro-sujeito"
+        FakeProviderServer.userinfo_sub = "other-subject"
         params, cookie = self.start_login()
         self.refused(*self.return_call(params, cookie))
 
@@ -862,16 +863,16 @@ class OidcFlow(unittest.TestCase):
         self.refused(*self.return_call(params, cookie))
 
     def test_email_outside_allowlist_is_refused(self):
-        FakeProviderServer.email = "estranho@outra-empresa.com"
+        FakeProviderServer.email = "stranger@other-company.com"
         params, cookie = self.start_login()
         self.refused(*self.return_call(params, cookie))
 
     def test_every_refusal_says_the_same_thing(self):
         """Telling the reasons apart tells the attacker at which point they stopped."""
         params, cookie = self.start_login()
-        _, with_wrong_state, _ = self.return_call(params, cookie, state="errado")
+        _, with_wrong_state, _ = self.return_call(params, cookie, state="wrong")
         sso.forget_flow_state()
-        FakeProviderServer.email = "estranho@outra-empresa.com"
+        FakeProviderServer.email = "stranger@other-company.com"
         params, cookie = self.start_login()
         _, unlisted, _ = self.return_call(params, cookie)
         self.assertEqual(
@@ -886,7 +887,7 @@ class OidcFlow(unittest.TestCase):
         for route in ("/sso/oidc/start", "/sso/oidc/callback", "/sso/saml/start"):
             with self.subTest(route=route):
                 status, _, _ = self.fetch(route)
-                self.assertEqual(status, 404, f"{route} devia ser 404 com o SSO desligado")
+                self.assertEqual(status, 404, f"{route} should be 404 with SSO switched off")
 
     def test_kill_switch_beats_the_database(self):
         os.environ[sso.KILL_SWITCH_ENV_VAR] = "1"
@@ -935,7 +936,7 @@ class OidcFlow(unittest.TestCase):
             "base_url": self.base_url,
             "issuer": self.issuer_url,
             "client_id": CLIENT_ID,
-            "allowed_domains": "empresa.com",
+            "allowed_domains": "company.com",
             "allowed_emails": "",
             "username": "admin",
             "password": self.recovery,
@@ -948,14 +949,14 @@ class OidcFlow(unittest.TestCase):
     def test_saving_requires_current_local_password(self):
         """A hijacked session cannot point the dashboard at a hostile provider."""
         status, headers = self.save_config(
-            password="senha-errada", issuer="https://provedor-hostil.invalid"
+            password="wrong-password", issuer="https://hostile-provider.invalid"
         )
         self.assertEqual(status, 303)
         self.assertIn("tone=danger", headers.get("Location", ""))
         config = sso.load(
             self.settings.get_prefs_path(), self.settings.get_sso_secret_path()
         )
-        self.assertEqual(config.issuer, self.issuer_url, "a configuração não podia ter mudado")
+        self.assertEqual(config.issuer, self.issuer_url, "the configuration should not have changed")
 
     def test_writing_without_session_fails(self):
         status, _ = self.post(
@@ -963,7 +964,7 @@ class OidcFlow(unittest.TestCase):
             urllib.parse.urlencode({"enabled": "oidc"}).encode(),
             {"Accept": "text/html"},
         )
-        self.assertEqual(status, 302, "sem sessão, vai para o formulário")
+        self.assertEqual(status, 302, "without a session, it goes to the form")
 
     def test_empty_list_refuses_to_enable(self):
         status, headers = self.save_config(allowed_domains="", allowed_emails="")
@@ -1001,7 +1002,7 @@ class OidcFlow(unittest.TestCase):
 
     def test_saml_without_library_is_refused_not_enabled(self):
         if sso.saml_available():
-            self.skipTest("a biblioteca está instalada nesta máquina")
+            self.skipTest("the library is installed on this machine")
         status, headers = self.save_config(
             enabled="saml", idp_entity_id="https://idp.invalid/metadata",
             idp_sso_url="https://idp.invalid/sso", idp_cert="MIIC",
@@ -1015,7 +1016,7 @@ class OidcFlow(unittest.TestCase):
         for _ in range(protection.ATTEMPTS_PER_WINDOW + 1):
             status, _, headers = self.fetch("/sso/oidc/start")
         self.assertEqual(status, 429)
-        self.assertTrue(headers.get("Retry-After"), "o 429 precisa dizer quanto esperar")
+        self.assertTrue(headers.get("Retry-After"), "the 429 needs to say how long to wait")
 
     # -- discovery -----------------------------------------------------------
 
@@ -1030,20 +1031,20 @@ class OidcFlow(unittest.TestCase):
         self.assertEqual(sso.discover(self.issuer_url)["issuer"], self.issuer_url)
         sso.forget_discoveries()
         with self.assertRaises(sso.SSOFailure):
-            sso.discover(self.issuer_url + "/outro")
+            sso.discover(self.issuer_url + "/other")
 
     def test_issuer_without_tls_outside_loopback_is_refused(self):
         sso.forget_discoveries()
         with self.assertRaises(sso.SSOFailure):
-            sso.discover("http://provedor-externo.invalid")
+            sso.discover("http://external-provider.invalid")
 
 
 @unittest.skipUnless(
     sso.saml_available(),
-    "python3-saml não está nesta imagem: a aba SAML aparece desabilitada, e é "
-    "isso que os testes acima cobram. Com a biblioteca instalada (extra `saml` "
-    "do pyproject), esta classe monta uma asserção ASSINADA de verdade e "
-    "exercita o caminho inteiro.",
+    "python3-saml is not in this image: the SAML tab shows up disabled, and that "
+    "is what the tests above demand. With the library installed (the `saml` extra "
+    "of pyproject), this class builds a really SIGNED assertion and exercises "
+    "the whole path.",
 )
 class SignedSamlAssertion(unittest.TestCase):
     """The SAML flow with an assertion signed by a fake provider.
@@ -1054,8 +1055,8 @@ class SignedSamlAssertion(unittest.TestCase):
     the destination did not match.
     """
 
-    BASE_SP = "https://painel.exemplo.com"
-    IDP = "https://idp.exemplo.com/metadata"
+    BASE_SP = "https://dashboard.example.com"
+    IDP = "https://idp.example.com/metadata"
 
     @classmethod
     def setUpClass(cls):
@@ -1063,14 +1064,14 @@ class SignedSamlAssertion(unittest.TestCase):
         import subprocess
 
         if not shutil.which("openssl"):
-            raise unittest.SkipTest("sem openssl para gerar o par de chaves")
+            raise unittest.SkipTest("no openssl to generate the key pair")
         cls.tmp = tempfile.TemporaryDirectory()
         key = os.path.join(cls.tmp.name, "idp.key")
         certificate = os.path.join(cls.tmp.name, "idp.crt")
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
              "-keyout", key, "-out", certificate, "-days", "2",
-             "-subj", "/CN=idp.exemplo.com"],
+             "-subj", "/CN=idp.example.com"],
             check=True, capture_output=True,
         )
         cls.key = open(key).read()
@@ -1081,8 +1082,8 @@ class SignedSamlAssertion(unittest.TestCase):
         )
         cls.config = sso.SSOConfig(
             provider="saml", base_url=cls.BASE_SP, idp_entity_id=cls.IDP,
-            idp_sso_url="https://idp.exemplo.com/sso",
-            idp_cert=cls.bare_certificate, domains=("empresa.com",),
+            idp_sso_url="https://idp.example.com/sso",
+            idp_cert=cls.bare_certificate, domains=("company.com",),
         )
 
     @classmethod
@@ -1169,19 +1170,19 @@ class SignedSamlAssertion(unittest.TestCase):
     def test_audience_of_another_service_is_refused(self):
         """A legitimate assertion issued for ANOTHER service is not valid here."""
         pending_request = self.pending_request()
-        payload = self.response(pending_request, audience="https://outro-servico.exemplo/metadata")
+        payload = self.response(pending_request, audience="https://other-service.example/metadata")
         with self.assertRaises(sso.SSOFailure):
             sso.process_saml_response(self.config, payload, pending_request)
 
     def test_signature_from_another_key_is_refused(self):
         import subprocess
 
-        another = os.path.join(self.tmp.name, "outra.key")
-        other_cert = os.path.join(self.tmp.name, "outra.crt")
+        another = os.path.join(self.tmp.name, "other.key")
+        other_cert = os.path.join(self.tmp.name, "other.crt")
         subprocess.run(
             ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
              "-keyout", another, "-out", other_cert, "-days", "2",
-             "-subj", "/CN=impostor.exemplo.com"],
+             "-subj", "/CN=impostor.example.com"],
             check=True, capture_output=True,
         )
         pending_request = self.pending_request()
@@ -1221,10 +1222,10 @@ class NewSsoFeatures(unittest.TestCase):
     def test_oidc_connection_test_without_issuer(self):
         ok, msg = sso.check_oidc_connection("")
         self.assertFalse(ok)
-        self.assertIn("emissor", msg.lower())
+        self.assertIn("issuer", msg.lower())
 
     def test_oidc_connection_test_invalid_scheme(self):
-        ok, msg = sso.check_oidc_connection("ftp://exemplo.com")
+        ok, msg = sso.check_oidc_connection("ftp://example.com")
         self.assertFalse(ok)
 
     def test_saml_connection_test_missing_fields(self):
@@ -1232,19 +1233,19 @@ class NewSsoFeatures(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_saml_connection_test_short_certificate_refused(self):
-        ok, msg = sso.check_saml_connection("https://idp.com", "http://127.0.0.1:5000/sso", "curto", "http://127.0.0.1:8080")
+        ok, msg = sso.check_saml_connection("https://idp.com", "http://127.0.0.1:5000/sso", "short", "http://127.0.0.1:8080")
         self.assertFalse(ok)
-        self.assertIn("truncado", msg.lower())
+        self.assertIn("truncated", msg.lower())
 
     def test_saml_connection_test_success(self):
         cert = base64.b64encode(b"A" * 64).decode()
         ok, msg = sso.check_saml_connection("https://idp.com", "http://127.0.0.1:5000/sso", cert, "http://127.0.0.1:8080")
         if not sso.saml_available():
             self.assertFalse(ok)
-            self.assertIn("instalada", msg.lower())
+            self.assertIn("installed", msg.lower())
         else:
             self.assertTrue(ok)
-            self.assertIn("validados com sucesso", msg.lower())
+            self.assertIn("certificate validated", msg.lower())
 
     def test_anti_lockout_prevents_disabling_every_method(self):
         cfg = sso.SSOConfig(provider="", oidc_enabled=False, saml_enabled=False, password_enabled=False)
@@ -1256,7 +1257,7 @@ class NewSsoFeatures(unittest.TestCase):
             provider="both", oidc_enabled=True, saml_enabled=True, password_enabled=True,
             base_url="http://127.0.0.1:8080", issuer="http://127.0.0.1:5000", client_id="c",
             idp_entity_id="idp", idp_sso_url="http://127.0.0.1:5000/sso", idp_cert=cert,
-            domains=("empresa.com",), has_secret=True,
+            domains=("company.com",), has_secret=True,
         )
         self.assertTrue(cfg.oidc_is_on())
         if sso.saml_available():

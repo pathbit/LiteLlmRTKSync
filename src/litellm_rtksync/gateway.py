@@ -512,7 +512,7 @@ SEVERITY_OK = "ok"
 # Level that declares the limit, in the zero-limit finding.
 LEVEL_KEY = "key"
 LEVEL_TEAM = "team"
-LEVEL_PLATFORM = "padrão da plataforma"
+LEVEL_PLATFORM = "platform default"
 
 
 @dataclass
@@ -575,7 +575,7 @@ class CoherenceReport:
 
 def _format_limit(value: Optional[float]) -> str:
     if value is None:
-        return "sem limite"
+        return "no limit"
     if float(value).is_integer():
         return str(int(value))
     return f"{value:g}"
@@ -649,7 +649,7 @@ def evaluate(
         else:
             cap = default
             level = LEVEL_PLATFORM
-            cap_owner = "plataforma"
+            cap_owner = "platform"
 
         for field_name in CAP_FIELDS:
             key_limit = _as_number(key.get(field_name))
@@ -692,7 +692,7 @@ def evaluate(
                 continue
             if team_limit > default_limit:
                 report.finding_count.append(
-                    Finding(team_name, "plataforma", field_name, team_limit, default_limit,
+                    Finding(team_name, "platform", field_name, team_limit, default_limit,
                            LEVEL_PLATFORM, SEVERITY_INCOHERENT, subject=LEVEL_TEAM)
                 )
 
@@ -830,7 +830,7 @@ class SyncEngine:
                 # the screen button all call through here.
                 detail = " ".join(str(e).split())[:DETAIL_LIMIT]
                 error = Message("engine.unexpected_error", type=type(e).__name__, detail=detail)
-                log_msg("FAILURE", f"Ciclo interrompido por {error}")
+                log_msg("FAILURE", f"Cycle interrupted by {error}")
                 return {
                     "timestamp": datetime.now(timezone.utc).isoformat(),
                     "success": False,
@@ -889,8 +889,8 @@ class SyncEngine:
             # A count per state of keys nobody listed would be zeros that mean unknown.
             digest["summary"] = summarize(keys, self.settings.refresh_margin)
 
-        log_msg("INFO", f"Inspecionando {len(keys)} chave(s), {len(teams)} time(s) e "
-                        f"{len(models)} modelo(s) em {self.settings.litellm_url}")
+        log_msg("INFO", f"Inspecting {len(keys)} key(s), {len(teams)} team(s) and "
+                        f"{len(models)} model(s) at {self.settings.litellm_url}")
 
         # 1. Virtual keys close to their end or already expired.
         for key in keys:
@@ -938,7 +938,7 @@ class SyncEngine:
         try:
             return reader()
         except GatewayError as e:
-            log_msg("FAILURE", f"Não foi possível ler {label}: {e}")
+            log_msg("FAILURE", f"Could not read {label}: {e}")
             digest["errors"].append(Joined([label, e.args[0]]))
             digest["unknown"].extend(name for name in feeds if name not in digest["unknown"])
             return None
@@ -964,7 +964,7 @@ class SyncEngine:
         try:
             health = self.client.health_check(timeout=probe_timeout)
         except GatewayError as e:
-            log_msg("WARNING", f"Não foi possível obter o veredito do gateway: {e}")
+            log_msg("WARNING", f"Could not get the gateway verdict: {e}")
             return None
         if "healthy_endpoints" not in health and "unhealthy_endpoints" not in health:
             # No /health route, or an answer in another format: nobody was judged.

@@ -21,7 +21,7 @@ class Timestamps(unittest.TestCase):
 
     def test_formatting_twice_does_no_harm(self):
         one = format_timestamp("2026-09-13T19:08:48Z")
-        self.assertEqual(format_timestamp(one), one, "UTC não pode virar 'U C'")
+        self.assertEqual(format_timestamp(one), one, "UTC cannot become 'U C'")
 
     def test_does_not_eat_the_t_of_other_words(self):
         """Only the separator at position 10 is replaced, not every T of the string."""

@@ -19,7 +19,7 @@ values:
 import math
 
 # --- measured: profile of ONE active agent session ---
-PROFILE_SOURCE = "measure_agent_usage.py, instantaneo de 2026-09-13T02:11:02Z, uma maquina"
+PROFILE_SOURCE = "measure_agent_usage.py, snapshot of 2026-09-13T02:11:02Z, one machine"
 PROFILES = {
     "median": {"rate_per_hour": 213, "billable_input": 3745, "output": 732},
     "p90": {"rate_per_hour": 342, "billable_input": 7668, "output": 1351},
@@ -49,36 +49,36 @@ def smallest_tier(rpm, itpm, otpm):
     for name, tier in API_TIERS.items():
         if rpm <= tier["rpm"] and itpm <= tier["itpm"] and otpm <= tier["otpm"]:
             return name
-    return "acima de Scale"
+    return "above Scale"
 
 
-print("### CAMINHO DE API - teto publicado, resolve numericamente")
-print(f"perfil medido copiado de: {PROFILE_SOURCE}")
-print("c e folga: ARBITRADOS, nao medidos -- meca os seus antes de decidir.")
+print("### API PATH - published cap, solved numerically")
+print(f"measured profile copied from: {PROFILE_SOURCE}")
+print("c and slack: CHOSEN, not measured -- measure yours before deciding.")
 for label, profile in PROFILES.items():
-    print(f"\nperfil {label}: R_h={profile['rate_per_hour']} req/h, "
+    print(f"\nprofile {label}: R_h={profile['rate_per_hour']} req/h, "
           f"T_in={profile['billable_input']} tok/req, T_out={profile['output']} tok/req, "
-          f"folga={SLACK:.0%}")
-    print(f"{'devs':>5} {'c':>5} {'U_sim':>6} {'RPM':>7} {'ITPM':>10} {'OTPM':>9}  tier minimo")
+          f"slack={SLACK:.0%}")
+    print(f"{'devs':>5} {'c':>5} {'U_sim':>6} {'RPM':>7} {'ITPM':>10} {'OTPM':>9}  minimum tier")
     for size in TEAM_SIZES:
         for factor in CONCURRENCY:
             simultaneous, rpm, itpm, otpm = burst_demand(size, factor, profile)
             print(f"{size:>5} {factor:>5.1f} {simultaneous:>6.1f} {rpm:>7.0f} "
                   f"{itpm:>10,.0f} {otpm:>9,.0f}  {smallest_tier(rpm, itpm, otpm)}")
 
-print("\n\n### unidade do tpm_limit: entrada que conta + saida, por requisicao")
-print("O ITPM do fornecedor conta so entrada nao-cacheada; o limitador v3 do")
-print("LiteLLM desconta cache e soma a saida. A diferenca entre as duas contas")
-print("e o quanto copiar o ITPM do tier para PLATFORM_TPM_LIMIT e conservador.")
+print("\n\n### unit of tpm_limit: counted input + output, per request")
+print("The vendor's ITPM counts only uncached input; the v3 limiter of")
+print("LiteLLM subtracts cache and adds output. The gap between the two counts")
+print("is how conservative copying the tier ITPM into PLATFORM_TPM_LIMIT is.")
 for label, profile in PROFILES.items():
     counted = profile["billable_input"]
     with_output = counted + profile["output"]
-    print(f"perfil {label:>7} | ITPM conta {counted:>6,} tok/req | "
+    print(f"profile {label:>7} | ITPM counts {counted:>6,} tok/req | "
           f"tpm_limit v3 {with_output:>6,} tok/req | "
-          f"conservador em {(with_output / counted - 1) * 100:4.1f}%")
+          f"conservative by {(with_output / counted - 1) * 100:4.1f}%")
 
-print("\n\n### folga da rajada contra o tier Start (1000 rpm)")
+print("\n\n### burst headroom against the Start tier (1000 rpm)")
 for size in TEAM_SIZES:
     _, rpm, _, _ = burst_demand(size, 0.6, PROFILES["median"])
-    print(f"{size:>2} devs, c=0.6 -> pico exigido {rpm:6.0f} rpm; "
-          f"Start cobre {math.floor(1000 / rpm)}x a demanda")
+    print(f"{size:>2} devs, c=0.6 -> required peak {rpm:6.0f} rpm; "
+          f"Start covers {math.floor(1000 / rpm)}x the demand")

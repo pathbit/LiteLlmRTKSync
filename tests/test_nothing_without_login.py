@@ -66,7 +66,7 @@ class NothingAnswersWithoutLogin(unittest.TestCase):
         # is exactly what the server hands out without looking at a credential.
         start = self.source.find("def do_GET")
         end = self.source.find("require_auth()", start)
-        self.assertGreater(end, start, "não achei a exigência de sessão no do_GET")
+        self.assertGreater(end, start, "the session requirement was not found in do_GET")
         before_login = self.source[start:end]
 
         served = set(ROUTE.findall(before_login))
@@ -74,17 +74,17 @@ class NothingAnswersWithoutLogin(unittest.TestCase):
         self.assertEqual(
             unlisted,
             set(),
-            "estas rotas são servidas ANTES de exigir sessão e não estão na lista "
-            f"de públicas: {sorted(unlisted)} -- se a rota deve mesmo ser "
-            "pública, acrescente-a à lista COM o motivo; se não, mova-a para "
-            "depois do require_auth",
+            "these routes are served BEFORE requiring a session and are not on the list "
+            f"of public ones: {sorted(unlisted)} -- if the route really has to be "
+            "public, add it to the list WITH the reason; if not, move it "
+            "after require_auth",
         )
 
     def test_post_also_requires_a_session(self):
         """POST changes state: escaping the session there is worse than on GET."""
         start = self.source.find("def do_POST")
         end = self.source.find("require_auth()", start)
-        self.assertGreater(end, start, "o do_POST precisa exigir sessão")
+        self.assertGreater(end, start, "do_POST needs to require a session")
         before_check = self.source[start:end]
         served = set(ROUTE.findall(before_check))
         # /login and /logout are the only POSTs without a session: one creates it, the
@@ -102,7 +102,7 @@ class NothingAnswersWithoutLogin(unittest.TestCase):
         self.assertEqual(
             outside,
             set(),
-            f"POST sem exigir sessão: {sorted(outside)}",
+            f"POST without requiring a session: {sorted(outside)}",
         )
 
     def test_session_is_required_before_the_body_is_read(self):
@@ -115,7 +115,7 @@ class NothingAnswersWithoutLogin(unittest.TestCase):
             self.assertLess(
                 pos_auth,
                 body_position,
-                "o corpo do POST é lido antes de a sessão ser exigida",
+                "the POST body is read before the session is required",
             )
 
 

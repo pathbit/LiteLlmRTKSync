@@ -22,7 +22,7 @@ SOURCE_DIR = os.path.join(ROOT, "src", "litellm_rtksync")
 # Another project's name used as an identifier: file, logger, directory.
 SUSPECTS = re.compile(
     r"""(?ix)
-    (["'][^"']*\b(?:omni|nine)rtksync[^"']*["'])   # string com o nome do irmão
+    (["'][^"']*\b(?:omni|nine)rtksync[^"']*["'])   # string with the sibling's name
     """
 )
 
@@ -46,7 +46,7 @@ class TestNoForeignProjectIdentifiers(unittest.TestCase):
         self.assertEqual(
             finding_count,
             [],
-            "identificador com o nome de outro projeto:\n  " + "\n  ".join(finding_count),
+            "identifier with the name of another project:\n  " + "\n  ".join(finding_count),
         )
 
     def test_the_log_file_carries_this_project_name(self):

@@ -30,7 +30,7 @@ def package_name():
     for name in sorted(os.listdir(origin)):
         if os.path.isfile(os.path.join(origin, name, "identity.py")):
             return name
-    raise AssertionError("este repositório não tem src/<pacote>/identity.py")
+    raise AssertionError("this repository has no src/<package>/identity.py")
 
 
 PACKAGE_DIR = package_name()
@@ -54,18 +54,18 @@ class FooterOnEveryScreen(unittest.TestCase):
         find.
         """
         return {
-            "entrada": lambda: self.render.render_landing_page("pt"),
+            "landing": lambda: self.render.render_landing_page("pt"),
             "login": lambda: self.render.render_login_page(lang="pt"),
-            "painel": lambda: self.render.render_dashboard(lang="pt"),
+            "dashboard": lambda: self.render.render_dashboard(lang="pt"),
         }
 
     def test_notice_page_has_no_signature(self):
         """The body of the 401 and the 429 cannot carry a hint of the credential."""
-        html = self.html(lambda: self.render.render_notice_page("título", "corpo"))
+        html = self.html(lambda: self.render.render_notice_page("title", "body"))
         self.assertNotIn(
             "Pathbit", html,
-            "a assinatura entrou no corpo do 401/429: ela traz o nome e o ano, "
-            "que são os dois pedaços da senha do projeto",
+            "the signature got into the 401/429 body: it brings the name and the year, "
+            "which are the two pieces of the project password",
         )
 
     def html(self, draw):
@@ -78,31 +78,31 @@ class FooterOnEveryScreen(unittest.TestCase):
                 times = self.html(draw).count("by Pathbit")
                 self.assertEqual(
                     times, 1,
-                    f"a tela '{name}' traz a assinatura {times} vez(es). Zero "
-                    f"significa que 'em tudo' não valeu para ela; mais de uma "
-                    f"significa que a versão escrita à mão sobreviveu ao lado "
-                    f"da função.",
+                    f"the '{name}' screen carries the signature {times} time(s). Zero "
+                    f"means 'everywhere' did not hold for it; more than one "
+                    f"means the hand-written version survived next to "
+                    f"the function.",
                 )
 
     def test_the_year_comes_from_the_clock(self):
         html = self.html(self.screens()["login"])
         found = re.search(r"reserved \(c\) (\d{4})", html)
-        self.assertIsNotNone(found, "não achei o ano no rodapé")
+        self.assertIsNotNone(found, "the year was not found in the footer")
         self.assertEqual(
             found.group(1), str(datetime.datetime.now().year),
-            "o ano do rodapé não é o ano corrente -- se ele estiver escrito à "
-            "mão, fica errado em primeiro de janeiro e ninguém revisa rodapé",
+            "the footer year is not the current year -- if it is written by "
+            "hand, it goes wrong on January first and nobody reviews a footer",
         )
 
     def test_the_heart_is_an_icon_never_an_emoji(self):
         """The header of render states "Bootstrap Icons, never emoji"."""
         html = self.html(self.screens()["login"])
-        self.assertIn("bi-heart-fill", html, "o coração tem de ser Bootstrap Icon")
+        self.assertIn("bi-heart-fill", html, "the heart has to be a Bootstrap Icon")
         for emoji in ("💜", "❤", "♥"):
             self.assertNotIn(
                 emoji, html,
-                f"emoji {emoji!r} no rodapé: o desenho muda conforme o sistema "
-                f"de quem olha, e a regra do projeto é ícone de fonte",
+                f"emoji {emoji!r} in the footer: the drawing changes with the system of "
+                f"whoever is looking, and the project rule is a font icon",
             )
 
     def test_footer_sits_at_the_end_of_login_page(self):
@@ -117,13 +117,13 @@ class FooterOnEveryScreen(unittest.TestCase):
         self.assertIn("flex-grow-1", html)
         pos_card = html.find("<main")
         footer_position = html.find("<footer")
-        self.assertGreater(footer_position, pos_card, "O rodapé deve ficar abaixo do cartão de login")
+        self.assertGreater(footer_position, pos_card, "The footer has to sit below the login card")
 
     def test_logout_message_shows_on_login(self):
         """When the user signs out, the login page has to show the information banner."""
-        html = self.render.render_login_page(message="Sessão encerrada com sucesso.").decode("utf-8")
+        html = self.render.render_login_page(message="You have signed out successfully.").decode("utf-8")
         self.assertIn("alert-info", html)
-        self.assertIn("Sessão encerrada com sucesso.", html)
+        self.assertIn("You have signed out successfully.", html)
 
 
 if __name__ == "__main__":

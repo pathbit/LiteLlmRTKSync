@@ -29,7 +29,7 @@ def package_name():
     for name in sorted(os.listdir(origin)):
         if os.path.isfile(os.path.join(origin, name, "identity.py")):
             return name
-    raise AssertionError("este repositório não tem src/<pacote>/identity.py")
+    raise AssertionError("this repository has no src/<package>/identity.py")
 
 
 PACKAGE_DIR = package_name()
@@ -56,13 +56,13 @@ class BothModulesReadTheSameDate(unittest.TestCase):
         try:
             self.normalizer = import_module(f"{PACKAGE_DIR}.normalizer")
         except ModuleNotFoundError:
-            self.skipTest("este produto não tem normalizer.py")
+            self.skipTest("this product has no normalizer.py")
         # The function name differs between the siblings; what matters is the criterion.
         self.read_from_normalizer = getattr(self.normalizer, "parse_iso_or_str_to_ms", None) \
             or getattr(self.normalizer, "parse_expiry_to_ms", None)
         self.assertIsNotNone(
             self.read_from_normalizer,
-            "normalizer.py não expõe leitor de data com nome conhecido",
+            "normalizer.py exposes no date reader with a known name",
         )
 
     def test_same_stamp_is_the_same_instant_in_both(self):
@@ -71,9 +71,9 @@ class BothModulesReadTheSameDate(unittest.TestCase):
                 self.assertEqual(
                     self.read_from_normalizer(timestamp),
                     self.models.to_epoch_ms(timestamp),
-                    f"normalizer e models discordam sobre {timestamp!r}. Um decide "
-                    f"apagar a trava de rate limit, o outro decide desenhá-la na "
-                    f"tela -- e com leitores diferentes eles brigam.",
+                    f"normalizer and models disagree about {timestamp!r}. One decides "
+                    f"to erase the rate-limit lock, the other decides to draw it on the "
+                    f"screen -- and with different readers they fight.",
                 )
 
     def test_stamp_without_zone_is_read_as_utc(self):
@@ -86,7 +86,7 @@ class BothModulesReadTheSameDate(unittest.TestCase):
         with_utc = self.models.to_epoch_ms("2026-09-12T15:20:22Z")
         self.assertEqual(
             without_zone, with_utc,
-            "carimbo sem fuso tem de valer o mesmo que o carimbo em UTC",
+            "a timestamp without a time zone has to equal the timestamp in UTC",
         )
 
 

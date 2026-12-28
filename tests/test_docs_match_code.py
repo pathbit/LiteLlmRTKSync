@@ -34,7 +34,7 @@ class TestDocsMatchTheCode(unittest.TestCase):
         self.assertEqual(
             mismatches,
             [],
-            "a documentação diverge do código:\n  " + "\n  ".join(mismatches),
+            "the documentation diverges from the code:\n  " + "\n  ".join(mismatches),
         )
 
 

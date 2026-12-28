@@ -60,11 +60,11 @@ class TestPasswordHashing(unittest.TestCase):
 
     def test_legacy_plaintext_still_authenticates(self):
         """Whoever already had a password in the old file cannot be locked outside."""
-        self.assertTrue(password_matches("senha-antiga", "senha-antiga"))
-        self.assertFalse(password_matches("senha-antiga", "outra"))
+        self.assertTrue(password_matches("old-password", "old-password"))
+        self.assertFalse(password_matches("old-password", "other"))
 
     def test_corrupted_stored_value_denies_access(self):
-        self.assertFalse(password_matches("pbkdf2_sha256$quebrado", "qualquer"))
+        self.assertFalse(password_matches("pbkdf2_sha256$broken", "anything"))
 
 
 class TestCredentialsInSqlite(unittest.TestCase):
@@ -83,7 +83,7 @@ class TestCredentialsInSqlite(unittest.TestCase):
         self.assertFalse(self.settings.is_default_password())
 
     def test_a_weak_password_is_refused_and_changes_nothing(self):
-        self.assertFalse(self.settings.update_auth_credentials("admin", "fraca"))
+        self.assertFalse(self.settings.update_auth_credentials("admin", "weak"))
         self.assertFalse(self.settings.has_stored_password())
         self.assertTrue(self.settings.is_default_password())
 
@@ -109,9 +109,9 @@ class TestCredentialsInSqlite(unittest.TestCase):
     def test_credentials_round_trip_through_the_database(self):
         prefs = resolve_prefs_path(self.tmp.name)
         self.assertIsNone(read_db_credentials(prefs))
-        self.assertTrue(write_db_credentials(prefs, "operador", "Sample1!"))
+        self.assertTrue(write_db_credentials(prefs, "operator", "Sample1!"))
         user, stored = read_db_credentials(prefs)
-        self.assertEqual(user, "operador")
+        self.assertEqual(user, "operator")
         self.assertTrue(password_matches(stored, "Sample1!"))
 
 

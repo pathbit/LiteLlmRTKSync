@@ -41,12 +41,12 @@ class ServerHeaderLeaksNothing(unittest.TestCase):
         target = handler()
         self.assertTrue(
             target.server_version,
-            "sem server_version o padrão do BaseHTTP anuncia a versão do Python",
+            "without server_version the BaseHTTP default announces the Python version",
         )
         self.assertEqual(
             target.sys_version,
             "",
-            "sys_version tem de ser vazio: é ele que carrega 'Python/3.x.y'",
+            "sys_version has to be empty: it is what carries 'Python/3.x.y'",
         )
 
     def test_version_string_returns_only_the_name(self):
@@ -55,7 +55,7 @@ class ServerHeaderLeaksNothing(unittest.TestCase):
         self.assertIn(
             "def version_string",
             source,
-            "BaseHTTPRequestHandler concatena server_version + ' ' + sys_version",
+            "BaseHTTPRequestHandler concatenates server_version + ' ' + sys_version",
         )
 
     def test_the_announced_name_does_not_reveal_the_stack(self):
@@ -65,7 +65,7 @@ class ServerHeaderLeaksNothing(unittest.TestCase):
             self.assertNotIn(
                 forbidden,
                 name,
-                f"o nome anunciado ({announced!r}) entrega a pilha",
+                f"the announced name ({announced!r}) gives away the stack",
             )
 
 

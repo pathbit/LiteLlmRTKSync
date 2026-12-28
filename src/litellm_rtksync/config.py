@@ -228,8 +228,8 @@ def _without_line_breaks(name: str, value: str) -> str:
     """
     if "\n" in value or "\r" in value:
         raise ValueError(
-            f"{name} contém quebra de linha (comum em segredo montado de arquivo); "
-            "remova-a do valor"
+            f"{name} contains a line break (common in a secret mounted from a file); "
+            "remove it from the value"
         )
     return value
 
@@ -245,9 +245,9 @@ def _cycle_interval(name: str, default: str) -> int:
     try:
         value = int(raw.strip())
     except ValueError:
-        raise ValueError(f"{name}={raw!r} não é um número inteiro de segundos") from None
+        raise ValueError(f"{name}={raw!r} is not a whole number of seconds") from None
     if value <= 0:
-        raise ValueError(f"{name}={raw!r} precisa ser maior que zero (segundos entre ciclos)")
+        raise ValueError(f"{name}={raw!r} must be greater than zero (seconds between cycles)")
     return value
 
 

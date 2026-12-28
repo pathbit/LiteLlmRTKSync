@@ -28,7 +28,7 @@ class FakeClient:
         return True
 
     def list_keys(self):
-        return [{"key_alias": f"chave-pag-{i:02d}", "rpm_limit": 60} for i in range(1, TOTAL + 1)]
+        return [{"key_alias": f"key-page-{i:02d}", "rpm_limit": 60} for i in range(1, TOTAL + 1)]
 
     def list_teams(self):
         return []
@@ -81,14 +81,14 @@ class TestPaginationOverHttp(unittest.TestCase):
         req.add_header("Authorization", f"Basic {self.auth}")
         with urllib.request.urlopen(req, timeout=8) as resp:
             body = resp.read().decode("utf-8")
-        return set(re.findall(r"chave-pag-\d\d", body))
+        return set(re.findall(r"key-page-\d\d", body))
 
     def test_the_second_page_shows_the_rows_the_first_one_does_not(self):
         first_page = self._names("/")
         second_page = self._names("/?page_keys=2")
         self.assertEqual(len(first_page), pagination.PER_PAGE)
         self.assertEqual(len(second_page), TOTAL - pagination.PER_PAGE)
-        self.assertFalse(first_page & second_page, "a página 2 repetiu linhas da página 1")
+        self.assertFalse(first_page & second_page, "page 2 repeated rows from page 1")
 
     def test_the_page_of_another_grid_does_not_move_this_one(self):
         self.assertEqual(self._names("/?page_models=2"), self._names("/"))

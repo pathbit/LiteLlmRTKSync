@@ -22,7 +22,7 @@ def healthz_responses() -> set:
     with open(SERVER_SOURCE, encoding="utf-8") as f:
         source = f.read()
     start = source.find("def serve_healthz")
-    assert start > 0, "serve_healthz nao encontrada"
+    assert start > 0, "serve_healthz not found"
     snippet = source[start:start + 1500]
     return set(re.findall(r'b"([A-Z][A-Z0-9_]+)"', snippet))
 
@@ -38,7 +38,7 @@ def documentation_pages():
 class TestHealthzIsDocumented(unittest.TestCase):
     def test_every_answer_the_code_returns_is_documented(self):
         responses = healthz_responses()
-        self.assertTrue(responses, "nenhuma resposta encontrada no fonte")
+        self.assertTrue(responses, "no response found in the source")
 
         documented = ""
         for p in documentation_pages():
@@ -49,7 +49,7 @@ class TestHealthzIsDocumented(unittest.TestCase):
         self.assertEqual(
             missing_vars,
             [],
-            "o /healthz responde isto e a documentacao nao cita: " + ", ".join(missing_vars),
+            "/healthz answers this and the documentation does not quote it: " + ", ".join(missing_vars),
         )
 
     def test_no_page_invents_an_answer_the_code_never_returns(self):
@@ -68,7 +68,7 @@ class TestHealthzIsDocumented(unittest.TestCase):
         self.assertEqual(
             invented,
             [],
-            "documentacao cita resposta que o codigo nunca devolve: " + ", ".join(invented),
+            "the documentation quotes a response the code never returns: " + ", ".join(invented),
         )
 
 

@@ -23,7 +23,7 @@ def pyproject_version() -> str:
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     project = text.split("[project]", 1)[1].split("\n[", 1)[0]
     found = re.search(r'(?m)^version\s*=\s*"([^"]+)"', project)
-    assert found, "pyproject.toml sem [project].version"
+    assert found, "pyproject.toml without [project].version"
     return found.group(1)
 
 

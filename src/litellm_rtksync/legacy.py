@@ -51,6 +51,10 @@ QUERY = {
 ERROR_TAGS = ("FALHA", "ERRO")
 WARNING_TAGS = ("AVISO",)
 
+# Releases up to 1.1.0 showed the dashboard in Portuguese until someone chose a
+# language. An installation made by one of them keeps it.
+PREVIOUS_DEFAULT_LANGUAGE = "pt"
+
 
 def current_path(target: str) -> str:
     """The request target with old paths and old query names replaced.

@@ -68,7 +68,7 @@ class CappedServer(ThreadingHTTPServer):
         if self._warned_at is None or now - self._warned_at >= 60:
             self._warned_at = now
             get_logger().warning(
-                "[DASHBOARD] %d conexões abertas: as excedentes recebem 503", self.limit
+                "[DASHBOARD] %d connections open: the extra ones get a 503", self.limit
             )
         try:
             request.settimeout(1)
@@ -95,7 +95,7 @@ class DeadlineReader(io.RawIOBase):
     def readinto(self, target) -> int:
         remaining = self._deadline - time.monotonic()
         if remaining <= 0:
-            raise TimeoutError("o pedido não chegou inteiro no prazo")
+            raise TimeoutError("the request did not arrive in full before the deadline")
         if self._per_read is not None:
             remaining = min(remaining, self._per_read)
         self._connection.settimeout(remaining)
@@ -214,19 +214,19 @@ def host_accepted(
 
 def parse_trusted_proxies(text: str) -> tuple:
     """`TRUSTED_PROXIES`: comma-separated addresses or networks."""
-    redes = []
+    networks = []
     for part in (text or "").split(","):
         part = part.strip()
         if not part:
             continue
         try:
-            redes.append(ipaddress.ip_network(part, strict=False))
+            networks.append(ipaddress.ip_network(part, strict=False))
         except ValueError:
             raise ValueError(
-                f"TRUSTED_PROXIES: {part!r} não é um endereço IP nem uma rede "
-                "(exemplo: 172.18.0.2 ou 172.18.0.0/16)"
+                f"TRUSTED_PROXIES: {part!r} is not an IP address or a network "
+                "(example: 172.18.0.2 or 172.18.0.0/16)"
             ) from None
-    return tuple(redes)
+    return tuple(networks)
 
 
 def _parse_address(text: str):

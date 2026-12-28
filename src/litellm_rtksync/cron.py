@@ -153,7 +153,7 @@ class CronScheduler:
         start_ts = time.time()
         start_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
-        get_logger().info(f"[CRON] Ciclo disparado ({reason}). Inspecionando chaves, modelos e limites...")
+        get_logger().info(f"[CRON] Cycle triggered ({reason}). Inspecting keys, models and limits...")
 
         try:
             res = self.sync_callback()
@@ -162,7 +162,7 @@ class CronScheduler:
             # survive a proxy that is down. The type goes along because the message of an
             # unexpected error usually says nothing.
             crash = f"{type(e).__name__}: {' '.join(str(e).split())}"
-            get_logger().error(f"[CRON] Ciclo falhou com erro inesperado ({crash})")
+            get_logger().error(f"[CRON] Cycle failed with an unexpected error ({crash})")
             res = {"success": False, "errors": [crash]}
 
         duration_ms = int((time.time() - start_ts) * 1000)
@@ -192,8 +192,8 @@ class CronScheduler:
                 self._update_next_run(self.interval_seconds)
 
         get_logger().info(
-            f"[CRON] Ciclo concluido em {duration_ms}ms: {inspected} item(ns) inspecionado(s), "
-            f"{findings} achado(s)."
+            f"[CRON] Cycle finished in {duration_ms}ms: {inspected} item(s) inspected, "
+            f"{findings} finding(s)."
         )
         return entry
 

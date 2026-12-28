@@ -44,29 +44,29 @@ apontada para o componente gateway aparece do mesmo jeito. O sincronizador impri
 linha só, quebrada aqui):
 
 ```text
-[ERROR] LiteLLM: /key/list: o endereço em LITELLM_URL responde (HTTP 404), mas não expõe a API
-administrativa do LiteLLM. Em implantação dividida em gateway e backend, aponte LITELLM_URL para o
-backend (porta 4001). Gateways escritos só em Rust (litellm-gateway rodando sozinho, litellm-rs,
-litellm-rust) não têm essa API e não são suportados.
+[ERROR] LiteLLM: /key/list: the address in LITELLM_URL answers (HTTP 404) but does not expose the
+LiteLLM management API. In a deployment split into gateway and backend, point LITELLM_URL to the
+backend (port 4001). Gateways written only in Rust (litellm-gateway running alone, litellm-rs,
+litellm-rust) do not have this API and are not supported.
 ```
 
 Dois gateways imprimem outra coisa:
 
 - O `litellm-rs` com a autenticação ligada recusa a master key antes de procurar a rota:
-  `/key/list: master key recusada` e, depois de alguns pedidos recusados,
+  `/key/list: master key refused` e, depois de alguns pedidos recusados,
   `HTTP Error 429: Too Many Requests`. A mensagem acima é a que ele dá com a autenticação desligada.
 - O `litellm-rust` responde 200 com a própria página web nos caminhos que não tem:
-  `/key/list: resposta não é JSON (...)`, seguido do aviso de que o `LITELLM_URL` provavelmente
+  `/key/list: the answer is not JSON (...)`, seguido do aviso de que o `LITELLM_URL` provavelmente
   está errado. Um servidor web qualquer em `LITELLM_URL` dá o mesmo.
 
 Em todos os casos:
 
 - `--status` imprime a mensagem e sai com `2`. O `litellm-gateway` sozinho dá `HTTP 501` no lugar de `HTTP 404`.
-- `--once` sai com `1` e `[FAILURE] Não foi possível ler chaves:` seguido do erro.
+- `--once` sai com `1` e `[FAILURE] Could not read keys:` seguido do erro.
 - `/healthz` responde `503 LITELLM_UNREACHABLE`, e o cartão do gateway no painel diz OFFLINE.
 - Um servidor que responde 200 com corpo vazio ou com um JSON qualquer é recusado do mesmo jeito:
-  `... responde (HTTP 200), mas com uma resposta sem o formato da API administrativa do LiteLLM.
-  Confira se LITELLM_URL aponta para o proxy LiteLLM.`
+  `... answers (HTTP 200), but not in the shape of the LiteLLM management API.
+  Check that LITELLM_URL points to the LiteLLM proxy.`
 
 ## Conferir uma implantação
 

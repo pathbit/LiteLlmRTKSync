@@ -263,7 +263,7 @@ def verify(root: str, name: str) -> List[str]:
                 if re.search(r"\[" + re.escape(var) + r"\]", line):
                     continue
                 if var not in env_ok:
-                    problems.append(f"{name}/{rel}:{n}  variável citada e não usada no código: {var}")
+                    problems.append(f"{name}/{rel}:{n}  variable cited but not used in the code: {var}")
 
             # A module the page describes and that no longer exists. It is the error that
             # converging the siblings produces in series: a module is merged into
@@ -274,7 +274,7 @@ def verify(root: str, name: str) -> List[str]:
                 if module in THIRD_PARTY_MODULES or module in modules_ok:
                     continue
                 problems.append(
-                    f"{name}/{rel}:{n}  módulo citado e inexistente no repositório: {module}"
+                    f"{name}/{rel}:{n}  module cited but missing from the repository: {module}"
                 )
 
             # A line that invokes another program carries ITS flags. Reporting
@@ -287,7 +287,7 @@ def verify(root: str, name: str) -> List[str]:
                 if flag in THIRD_PARTY_FLAGS:
                     continue
                 if flag not in flags_ok:
-                    problems.append(f"{name}/{rel}:{n}  flag citada e inexistente no CLI: {flag}")
+                    problems.append(f"{name}/{rel}:{n}  flag cited but missing from the CLI: {flag}")
 
             # A route cited in a sentence about the gateway belongs to the gateway. The
             # sentence may be broken over several lines -- prose with an 80-column margin
@@ -301,7 +301,7 @@ def verify(root: str, name: str) -> List[str]:
             for route in RX_ROUTE.findall(line):
                 base = route.rstrip(".,;:)")
                 if base not in routes_ok and not any(r.startswith(base) for r in routes_ok):
-                    problems.append(f"{name}/{rel}:{n}  rota citada e não servida: {base}")
+                    problems.append(f"{name}/{rel}:{n}  route cited but not served: {base}")
 
     return problems
 
@@ -313,7 +313,7 @@ def main() -> int:
     total = 0
     for root, name in targets:
         problems = verify(root, name)
-        print(f"\n===== {name}: {len(problems)} divergência(s) =====")
+        print(f"\n===== {name}: {len(problems)} divergence(s) =====")
         grouped: Dict[str, List[str]] = {}
         for p in problems:
             key = p.split("  ", 1)[1].split(":")[0]

@@ -505,7 +505,7 @@ def _http_request(url: str, data: Optional[bytes] = None,
            timeout: float = TIMEOUT_TOKEN) -> dict:
     """An HTTP call that returns JSON, or raises SSOFailure."""
     if not _secure_transport(url):
-        raise SSOFailure(f"endereco sem TLS fora do loopback: {url}")
+        raise SSOFailure(f"address without TLS outside loopback: {url}")
     request = urllib.request.Request(url, data=data, headers=headers or {})
     try:
         with _OPENER(request, timeout=timeout) as response:
@@ -517,13 +517,13 @@ def _http_request(url: str, data: Optional[bytes] = None,
             pass
         if 300 <= error.code < 400:
             raise SSOFailure(
-                f"o provedor redirecionou (HTTP {error.code}) e o redirecionamento não foi seguido",
+                f"the provider redirected (HTTP {error.code}) and the redirect was not followed",
                 key="sso.test_provider_redirected", code=error.code,
             ) from error
-        raise SSOFailure(f"falha ao falar com o provedor: {error}",
+        raise SSOFailure(f"failed to talk to the provider: {error}",
                          key="sso.test_provider_unreachable", detail=str(error)) from error
     except (urllib.error.URLError, OSError) as error:
-        raise SSOFailure(f"falha ao falar com o provedor: {error}",
+        raise SSOFailure(f"failed to talk to the provider: {error}",
                          key="sso.test_provider_unreachable", detail=str(error)) from error
     except http.client.HTTPException as error:
         # A status line that is not HTTP, or a body cut off before the end: without
@@ -531,7 +531,7 @@ def _http_request(url: str, data: Optional[bytes] = None,
         # connection drop instead of the failure page. Only the type: the text is what
         # the other side sent.
         raise SSOFailure(
-            f"o provedor respondeu algo que não é HTTP ({type(error).__name__})",
+            f"the provider answered something that is not HTTP ({type(error).__name__})",
             key="sso.test_provider_not_http", kind=type(error).__name__,
         ) from error
     except ValueError as error:
@@ -539,16 +539,16 @@ def _http_request(url: str, data: Optional[bytes] = None,
         # request, and its text quotes the rejected header: the whole `Authorization`,
         # with the access_token, ended up in the `[SSO]` log line.
         raise SSOFailure(
-            f"falha ao falar com o provedor: pedido não montado ({type(error).__name__})",
+            f"failed to talk to the provider: request not built ({type(error).__name__})",
             key="sso.test_provider_bad_request", kind=type(error).__name__,
         ) from error
     try:
         document = json.loads(body.decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as error:
-        raise SSOFailure("o provedor respondeu algo que não é JSON",
+        raise SSOFailure("the provider answered something that is not JSON",
                          key="sso.test_provider_not_json") from error
     if not isinstance(document, dict):
-        raise SSOFailure("o provedor respondeu JSON que não é um objeto",
+        raise SSOFailure("the provider answered JSON that is not an object",
                          key="sso.test_provider_not_object")
     return document
 
@@ -562,15 +562,15 @@ def discover(issuer: str, now: Optional[float] = None) -> dict:
     """
     issuer = (issuer or "").rstrip("/")
     if not issuer:
-        raise SSOFailure("issuer não configurado")
+        raise SSOFailure("issuer not configured")
     if not _secure_transport(issuer):
-        raise SSOFailure("issuer sem TLS fora do loopback")
+        raise SSOFailure("issuer without TLS outside loopback")
     now = now if now is not None else time.time()
     with _lock:
         stored = _discoveries.get(issuer)
         if stored and stored[0] > now:
             if stored[1] is None:
-                raise SSOFailure("a descoberta falhou há pouco e ainda está memorizada")
+                raise SSOFailure("discovery failed a moment ago and the failure is still cached")
             return stored[1]
 
     try:
@@ -582,26 +582,26 @@ def discover(issuer: str, now: Optional[float] = None) -> dict:
         # SAME issuer configured here. Without this check, a hostile provider answering
         # at the configured address can pose as another one.
         if str(document.get("issuer", "")).rstrip("/") != issuer:
-            raise SSOFailure("o documento de descoberta declara outro issuer",
+            raise SSOFailure("the discovery document declares another issuer",
                              key="sso.test_document_other_issuer")
         for field_name in ("authorization_endpoint", "token_endpoint", "userinfo_endpoint"):
             target = str(document.get(field_name) or "")
             if not target:
-                raise SSOFailure(f"o documento de descoberta não traz {field_name}",
+                raise SSOFailure(f"the discovery document has no {field_name}",
                                  key="sso.test_endpoint_missing", endpoint=field_name)
             # The address is refused HERE, not only when it is used: a document that points
             # the token_endpoint at `http://` is worthless as a whole, and keeping it would
             # mean repeating the refusal at every step.
             if not _secure_transport(target):
-                raise SSOFailure(f"{field_name} do documento de descoberta está sem TLS",
+                raise SSOFailure(f"{field_name} in the discovery document has no TLS",
                                  key="sso.test_endpoint_insecure", endpoint=field_name)
     except Exception as error:
-        _log.warning("SSO: a descoberta do emissor falhou (%s)", error)
+        _log.warning("SSO: issuer discovery failed (%s)", error)
         with _lock:
             _discoveries[issuer] = (now + DISCOVERY_FAILURE_TTL, None)
         if isinstance(error, SSOFailure):
             raise
-        raise SSOFailure(f"descoberta falhou: {type(error).__name__}",
+        raise SSOFailure(f"discovery failed: {type(error).__name__}",
                          key="sso.test_discovery_error", kind=type(error).__name__) from error
 
     with _lock:
@@ -692,9 +692,9 @@ def exchange_code(document: dict, config: SSOConfig, secret: str,
     }
     response = _http_request(str(document.get("token_endpoint") or ""), body, headers)
     if response.get("error"):
-        raise SSOFailure("o provedor recusou a troca do code")
+        raise SSOFailure("the provider refused the code exchange")
     if not response.get("id_token") or not response.get("access_token"):
-        raise SSOFailure("a troca do code não devolveu os dois tokens")
+        raise SSOFailure("the code exchange did not return both tokens")
     return response
 
 
@@ -702,14 +702,14 @@ def decode_payload(id_token: str) -> dict:
     """Reads the `id_token` body without verifying the signature -- see module top."""
     parts = (id_token or "").split(".")
     if len(parts) != 3:
-        raise SSOFailure("id_token malformado")
+        raise SSOFailure("malformed id_token")
     body = parts[1]
     # A JWT's base64url comes unpadded; without this, decoding raises.
     body += "=" * (-len(body) % 4)
     try:
         return json.loads(base64.urlsafe_b64decode(body.encode("ascii")).decode("utf-8"))
     except (ValueError, UnicodeDecodeError, TypeError) as error:
-        raise SSOFailure("id_token com corpo ilegível") from error
+        raise SSOFailure("id_token with an unreadable body") from error
 
 
 def same_text(a: str, b: str) -> bool:
@@ -728,27 +728,27 @@ def verify_id_token(payload: dict, config: SSOConfig, nonce: str,
     now = now if now is not None else time.time()
 
     if str(payload.get("iss", "")).rstrip("/") != config.issuer:
-        raise SSOFailure("iss do id_token difere do issuer configurado")
+        raise SSOFailure("id_token iss differs from the configured issuer")
 
     audience = payload.get("aud")
     audiences = audience if isinstance(audience, list) else [audience]
     if config.client_id not in [str(item) for item in audiences if item is not None]:
-        raise SSOFailure("aud do id_token não contém o client_id")
+        raise SSOFailure("id_token aud does not contain the client_id")
     if len(audiences) > 1 and str(payload.get("azp", "")) != config.client_id:
-        raise SSOFailure("id_token com várias audiências e azp que não é nosso")
+        raise SSOFailure("id_token with several audiences and an azp that is not ours")
 
     try:
         expires = float(payload.get("exp"))
         issued_at = float(payload.get("iat"))
     except (TypeError, ValueError) as error:
-        raise SSOFailure("id_token sem exp/iat utilizáveis") from error
+        raise SSOFailure("id_token without a usable exp/iat") from error
     if expires <= now:
-        raise SSOFailure("id_token expirado")
+        raise SSOFailure("id_token expired")
     if abs(now - issued_at) > CLOCK_SKEW:
-        raise SSOFailure("iat fora da tolerância: confira o relógio do container")
+        raise SSOFailure("iat outside the clock skew tolerance: check the container clock")
 
     if not same_text(str(payload.get("nonce", "")), nonce):
-        raise SSOFailure("nonce do id_token difere do que saiu daqui")
+        raise SSOFailure("id_token nonce differs from the one sent from here")
 
 
 _consumed_states: Dict[str, float] = {}
@@ -799,19 +799,19 @@ def email_from_userinfo(userinfo: dict, payload: dict) -> str:
     token_sub = payload.get("sub")
     userinfo_sub = userinfo.get("sub")
     if not _sub_identifies(token_sub) or not _sub_identifies(userinfo_sub):
-        raise SSOFailure("o provedor não devolveu sub no id_token e no userinfo")
+        raise SSOFailure("the provider did not return sub in both the id_token and userinfo")
     if not same_text(str(userinfo_sub), str(token_sub)):
-        raise SSOFailure("sub do userinfo difere do sub do id_token")
+        raise SSOFailure("userinfo sub differs from the id_token sub")
     verified = userinfo.get("email_verified")
     if verified is None:
         verified = payload.get("email_verified")
     # Without this check, any account with an unconfirmed email at the provider
     # would get through the domain allowlist.
     if verified is not True and str(verified).lower() != "true":
-        raise SSOFailure("o provedor não afirma que o e-mail foi verificado")
+        raise SSOFailure("the provider does not assert that the email was verified")
     email = str(userinfo.get("email") or payload.get("email") or "").strip().lower()
     if not email:
-        raise SSOFailure("o provedor não devolveu e-mail")
+        raise SSOFailure("the provider returned no email")
     return email
 
 
@@ -915,10 +915,10 @@ def in_response_to(saml_response: str) -> str:
     try:
         raw_bytes = base64.b64decode(saml_response or "", validate=False)
     except Exception as error:
-        raise SSOFailure("SAMLResponse não é base64") from error
+        raise SSOFailure("SAMLResponse is not base64") from error
     match = _RX_IN_RESPONSE_TO.search(raw_bytes.decode("utf-8", "replace"))
     if not match:
-        raise SSOFailure("resposta sem InResponseTo (iniciada pelo IdP) é recusada")
+        raise SSOFailure("a response without InResponseTo (IdP-initiated) is refused")
     return match.group(1)
 
 
@@ -1056,7 +1056,7 @@ def process_saml_response(config: Any, saml_response: str,
     if isinstance(config, dict):
         config = _config_from(config)
     if not saml_available():
-        raise SSOFailure("SAML2 não está disponível nesta imagem")
+        raise SSOFailure("SAML2 is not available in this image")
     from onelogin.saml2.auth import OneLogin_Saml2_Auth  # lazy import
 
     try:
@@ -1079,16 +1079,16 @@ def process_saml_response(config: Any, saml_response: str,
         # (time limit, audience, destination, signature) and is what makes the internal
         # log useful. It carries no credential -- the assertion itself never goes in.
         raise SSOFailure(
-            "a biblioteca recusou a asserção: "
+            "the library refused the assertion: "
             + ", ".join(errors)
-            + " (" + str(saml_auth.get_last_error_reason() or "sem detalhe") + ")"
+            + " (" + str(saml_auth.get_last_error_reason() or "no detail") + ")"
         )
 
     # Replay within the validity window: the library does NOT keep consumed IDs,
     # so this control is ours.
     identifier = saml_auth.get_last_assertion_id()
     if identifier and assertion_already_used(identifier, now):
-        raise SSOFailure("asserção repetida dentro da janela de validade")
+        raise SSOFailure("assertion replayed within the validity window")
 
     email = str(saml_auth.get_nameid() or "").strip().lower()
     if "@" not in email:
@@ -1100,7 +1100,7 @@ def process_saml_response(config: Any, saml_response: str,
                 email = str(values[0]).strip().lower()
                 break
     if "@" not in email:
-        raise SSOFailure("a asserção não traz e-mail")
+        raise SSOFailure("the assertion carries no email")
     return email
 
 
@@ -1113,7 +1113,7 @@ def sp_metadata(config: Any) -> str:
     if isinstance(config, dict):
         config = _config_from(config)
     if not saml_available():
-        raise SSOFailure("SAML2 não está disponível nesta imagem")
+        raise SSOFailure("SAML2 is not available in this image")
     from onelogin.saml2.settings import OneLogin_Saml2_Settings  # lazy import
 
     saml_settings = OneLogin_Saml2_Settings(library_settings(config), sp_validation_only=True)
@@ -1202,7 +1202,7 @@ def check_saml_connection(idp_entity_id: str, idp_sso_url: str, idp_cert: str,
             idp_entity_id=idp_entity_id,
             idp_sso_url=idp_sso_url,
             idp_cert=clean_cert,
-            domains=("exemplo.com",),
+            domains=("example.com",),
         )
         xml_sp = sp_metadata(check_config)
         if not xml_sp or ("<md:EntityDescriptor" not in xml_sp and "<EntityDescriptor" not in xml_sp):
@@ -1535,7 +1535,7 @@ def clear_discovery_cache() -> None:
 def try_discover(issuer: str, now: Optional[float] = None) -> Optional[Dict[str, object]]:
     """The issuer document, or None if it does not answer. SSOFailure if insecure."""
     if not _secure_transport(issuer):
-        raise SSOFailure("o emissor precisa de HTTPS fora do loopback")
+        raise SSOFailure("the issuer needs HTTPS outside loopback")
     try:
         return discover(issuer, now=now)
     except SSOFailure:
@@ -1581,16 +1581,16 @@ def finish_login(*, config: Dict[str, object], state: Optional[Dict[str, str]],
     target = _config_from(config)
     try:
         if not state or not state.get("state"):
-            raise SSOFailure("cookie de estado ausente ou corrompido")
+            raise SSOFailure("state cookie missing or corrupted")
         if not same_text(str(params.get("state") or ""), str(state["state"])):
-            raise SSOFailure("state diferente do gravado no cookie")
+            raise SSOFailure("state differs from the one stored in the cookie")
         if state_already_used(str(state["state"]), now):
-            raise SSOFailure("state já gasto: volta repetida")
+            raise SSOFailure("state already spent: repeated return")
         if params.get("error"):
-            raise SSOFailure("o provedor devolveu erro na autorização")
+            raise SSOFailure("the provider returned an authorization error")
         code = str(params.get("code") or "").strip()
         if not code:
-            raise SSOFailure("code ausente na volta do provedor")
+            raise SSOFailure("code missing from the provider's return")
 
         document = discover(target.issuer, now=now)
         tokens = exchange_code(
@@ -1601,7 +1601,7 @@ def finish_login(*, config: Dict[str, object], state: Optional[Dict[str, str]],
         verify_id_token(payload, target, str(state.get("nonce") or ""), now=now)
         email = email_from_userinfo(fetch_userinfo(document, tokens["access_token"]), payload)
         if not email_allowed(email, target):
-            raise SSOFailure("e-mail fora da lista de permissão")
+            raise SSOFailure("email not on the allowlist")
     except SSOFailure as error:
         return "", error.detail
     return email, ""

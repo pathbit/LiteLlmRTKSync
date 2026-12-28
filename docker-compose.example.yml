@@ -34,7 +34,7 @@ services:
       - POSTGRES_DB=litellm
       # No fallback value: a password published in an example file becomes the real
       # password of every deployment that just copied and pasted it.
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - litellmrtksync_db:/var/lib/postgresql/data
     healthcheck:
@@ -78,8 +78,8 @@ services:
       # default published in an example file becomes the real password of every
       # deployment that just copied and pasted it. Compose refuses to start until both
       # are in .env, and the refusal names the variable, never the value.
-      - INITIAL_PASSWORD=${INITIAL_PASSWORD:?defina INITIAL_PASSWORD no .env}
-      - JWT_SECRET=${JWT_SECRET:?defina JWT_SECRET no .env (openssl rand -hex 32)}
+      - INITIAL_PASSWORD=${INITIAL_PASSWORD:?set INITIAL_PASSWORD in .env}
+      - JWT_SECRET=${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -hex 32)}
       # The proxy arrives as a Docker network neighbor and, on the paths it calls, got
       # a 401 without a valid key in every state of the gateway settings: it always
       # presents the key issued in this dashboard (Chaining-Gateways.md, 5.3).
@@ -123,9 +123,9 @@ services:
       # 20128.
       - "127.0.0.1:8083:4000"
     environment:
-      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@litellmrtk-db:5432/litellm
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
-      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?defina LITELLM_SALT_KEY no .env (openssl rand -hex 32)}
+      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@litellmrtk-db:5432/litellm
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env (openssl rand -hex 32)}
       - STORE_MODEL_IN_DB=True
       # LiteLLM UI credential. Measured on LiteLLM 1.115.0: without these two, the
       # sign-in screen accepts `admin` with MASTER_KEY as the password; with both, it
@@ -134,7 +134,7 @@ services:
       # LITELLM_UI_PASSWORD administers the whole proxy, so choose it with the same
       # care as MASTER_KEY. See docs/wiki/Remote-Access.md.
       - UI_USERNAME=${DASHBOARD_USER:-admin}
-      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?defina LITELLM_UI_PASSWORD no .env}
+      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?set LITELLM_UI_PASSWORD in .env}
       # Provider keys are not passed by default: the proxy's pass-through routes use
       # them for any virtual key. For a model to read `os.environ/NAME`, add the line
       # `- NAME` here; the value comes from .env.
@@ -170,7 +170,7 @@ services:
       - litellmrtksync_data:/app/data
     environment:
       - LITELLM_URL=http://litellmrtk-router:4000
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       - DATA_DIR=/app/data
       - SYNC_INTERVAL=${SYNC_INTERVAL:-300}
       - REFRESH_MARGIN=${REFRESH_MARGIN:-900}

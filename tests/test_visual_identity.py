@@ -122,8 +122,8 @@ class IdentityContract(unittest.TestCase):
         self.assertEqual(
             declared_names,
             set(IDENTITY_CONTRACT),
-            "faltando: "
-            f"{sorted(set(IDENTITY_CONTRACT) - declared_names)}; sobrando: "
+            "missing: "
+            f"{sorted(set(IDENTITY_CONTRACT) - declared_names)}; extra: "
             f"{sorted(declared_names - set(IDENTITY_CONTRACT))}",
         )
 
@@ -133,9 +133,9 @@ class IdentityContract(unittest.TestCase):
         self.assertEqual(
             palette,
             CHROMATIC_ROLES,
-            f"tokens do contrato ausentes: {sorted(CHROMATIC_ROLES - palette)}; "
-            f"tokens fora do contrato: {sorted(palette - CHROMATIC_ROLES)} -- se a "
-            "peça é legítima, acrescente o token ao contrato dos TRÊS painéis",
+            f"contract tokens missing: {sorted(CHROMATIC_ROLES - palette)}; "
+            f"tokens outside the contract: {sorted(palette - CHROMATIC_ROLES)} -- if the "
+            "piece is legitimate, add the token to the contract of all THREE dashboards",
         )
 
     def test_each_chromatic_role_is_a_literal_color(self):
@@ -144,7 +144,7 @@ class IdentityContract(unittest.TestCase):
             self.assertRegex(
                 value,
                 r"^#[0-9a-fA-F]{6}$",
-                f"{token} precisa ser uma cor hexadecimal, e não {value!r}",
+                f"{token} needs to be a hexadecimal color, not {value!r}",
             )
 
 
@@ -156,11 +156,11 @@ class TokenContract(unittest.TestCase):
         self.assertEqual(
             leaked,
             set(),
-            f"papéis cromáticos escritos em render.py: {sorted(leaked)} -- "
-            "o valor deles pertence a identity.py",
+            f"chromatic roles written in render.py: {sorted(leaked)} -- "
+            "their value belongs in identity.py",
         )
         missing_vars = set(STRUCTURAL) - set(declared_names)
-        self.assertEqual(missing_vars, set(), f"tokens estruturais ausentes: {sorted(missing_vars)}")
+        self.assertEqual(missing_vars, set(), f"structural tokens missing: {sorted(missing_vars)}")
 
     def test_rendered_theme_is_the_palette_plus_text(self):
         """The `:root` served to the browser has the nine roles and the text color."""
@@ -175,7 +175,7 @@ class TokenContract(unittest.TestCase):
             self.assertEqual(
                 declared_names.get(token),
                 expected_value,
-                f"{token} é estrutural: os três painéis declaram {expected_value!r}",
+                f"{token} is structural: the three dashboards declare {expected_value!r}",
             )
 
 
@@ -203,7 +203,7 @@ class PaletteConsistency(unittest.TestCase):
             for color, ts in by_color.items()
             if len(ts) > 1 and frozenset(ts) not in INTENTIONAL_MIRRORS
         }
-        self.assertEqual(collisions, {}, "papéis diferentes com a mesma cor: " + repr(collisions))
+        self.assertEqual(collisions, {}, "different roles with the same color: " + repr(collisions))
 
     def test_depth_ladder_rises(self):
         """bg darker than surface, surface than surface-2, and the line above them all."""
@@ -219,7 +219,7 @@ class PaletteConsistency(unittest.TestCase):
         self.assertEqual(
             values,
             sorted(values),
-            "a escada de profundidade tem de subir: "
+            "the depth ladder has to go up: "
             + ", ".join(f"{t}={v:.0f}" for t, v in zip(ladder, values)),
         )
 
@@ -229,7 +229,7 @@ class PaletteConsistency(unittest.TestCase):
         self.assertEqual(
             ident.FAVICON_COLOR.lower(),
             ident.PALETTE["--surface"].replace("#", "%23").lower(),
-            "o fundo do favicon é o tom de superfície do tema, percent-encoded",
+            "the favicon background is the surface tone of the theme, percent-encoded",
         )
 
 

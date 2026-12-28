@@ -163,7 +163,7 @@ def setup_logging(db_path: str = "") -> logging.Logger:
         except OSError as e:
             # Without write permission the service carries on: the log file is a bonus,
             # never a reason for the synchronizer not to start.
-            print(f"[LOG] Log em arquivo indisponivel em {log_dir}: {e}", file=sys.stderr, flush=True)
+            print(f"[LOG] Log file unavailable in {log_dir}: {e}", file=sys.stderr, flush=True)
 
         if os.environ.get("LOG_TO_STDOUT", "1") not in ("0", "false", "no"):
             stream_handler = logging.StreamHandler(sys.stdout)

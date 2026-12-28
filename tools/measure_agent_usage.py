@@ -147,32 +147,32 @@ for session_path in glob.glob(os.path.join(HISTORY_ROOT, "**", "*.jsonl"), recur
 
 # First cut: the WHOLE history, with no filter at all. These counts, not the
 # sample totals, are what measure how much counting lines inflates the number.
-print("== historico inteiro (sem filtro de sessao) ==")
-print(f"linhas type=assistant com usage             : {history_lines}")
-print(f"message.id distintos                        : {len(history_ids)}")
-print(f"fator de inflacao por contar linha          : "
+print("== full history (no session filter) ==")
+print(f"type=assistant lines with usage             : {history_lines}")
+print(f"distinct message.id                         : {len(history_ids)}")
+print(f"inflation factor from counting lines        : "
       f"{history_lines / max(1, len(history_ids)):.2f}x")
 # Second cut: the SAMPLE, only the sessions that passed the two filters
 # (MIN_TURNS_PER_SESSION and MIN_ACTIVE_SECONDS). A short session says nothing
 # about pace, and pace is what the rest of the block measures. That is why the
 # turns here are several times fewer than the history's message.id: different
 # universes.
-print(f"\n== amostra (sessoes com >= {MIN_TURNS_PER_SESSION} turnos "
-      f"e >= {MIN_ACTIVE_SECONDS}s ativos) ==")
-print(f"sessoes analisadas                          : {len(request_rates)}")
-print(f"turnos unicos (dedup por message.id)        : {grand_turns}")
-print(f"T_in  entrada que conta p/ ITPM  mediana    : {statistics.median(billable_input):.0f}")
-print(f"T_in  entrada que conta p/ ITPM  p90        : {percentile(billable_input, 0.90):.0f}")
-print(f"T_out saida                      mediana    : {statistics.median(output_tokens):.0f}")
-print(f"T_out saida                      p90        : {percentile(output_tokens, 0.90):.0f}")
-print(f"T_cache leitura de cache         mediana    : {statistics.median(cached_input):.0f}")
-print(f"T_tot entrada total (conta+cache) mediana   : {statistics.median(total_input):.0f}")
-print(f"T_tot entrada total (conta+cache) p90       : {percentile(total_input, 0.90):.0f}")
-print(f"R_h   requisicoes por hora ativa mediana    : {statistics.median(request_rates):.0f}")
-print(f"R_h   requisicoes por hora ativa p90        : {percentile(request_rates, 0.90):.0f}")
+print(f"\n== sample (sessions with >= {MIN_TURNS_PER_SESSION} turns "
+      f"and >= {MIN_ACTIVE_SECONDS}s active) ==")
+print(f"sessions analyzed                           : {len(request_rates)}")
+print(f"unique turns (dedup by message.id)          : {grand_turns}")
+print(f"T_in  input counted for ITPM     median     : {statistics.median(billable_input):.0f}")
+print(f"T_in  input counted for ITPM     p90        : {percentile(billable_input, 0.90):.0f}")
+print(f"T_out output                     median     : {statistics.median(output_tokens):.0f}")
+print(f"T_out output                     p90        : {percentile(output_tokens, 0.90):.0f}")
+print(f"T_cache cache read               median     : {statistics.median(cached_input):.0f}")
+print(f"T_tot total input (counted+cache) median    : {statistics.median(total_input):.0f}")
+print(f"T_tot total input (counted+cache) p90       : {percentile(total_input, 0.90):.0f}")
+print(f"R_h   requests per active hour   median     : {statistics.median(request_rates):.0f}")
+print(f"R_h   requests per active hour   p90        : {percentile(request_rates, 0.90):.0f}")
 total_all = grand_billable + grand_output + grand_cached
-print(f"fracao de leitura de cache no total         : {grand_cached / total_all * 100:.1f}%")
-print(f"razao entrada total / entrada que conta     : "
+print(f"cache read share of total                   : {grand_cached / total_all * 100:.1f}%")
+print(f"total input / counted input ratio           : "
       f"{statistics.median(total_input) / statistics.median(billable_input):.1f}x")
 
 # Concurrency: how many sessions overlap in time. On a single-operator machine
@@ -186,4 +186,4 @@ open_sessions = peak = 0
 for _, delta in events:
     open_sessions += delta
     peak = max(peak, open_sessions)
-print(f"pico de sessoes simultaneas                 : {peak}")
+print(f"peak concurrent sessions                    : {peak}")

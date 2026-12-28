@@ -19,7 +19,7 @@ class SessionCookie(unittest.TestCase):
         self.assertEqual(session.session_user(value), "admin")
 
     def test_credential_change_invalidates_older_sessions(self):
-        sessions = [session.issue_session("admin"), session.issue_session("sso:operador@example.test")]
+        sessions = [session.issue_session("admin"), session.issue_session("sso:operator@example.test")]
         session.invalidate_sessions()
         for previous_session in sessions:
             self.assertIsNone(session.session_user(previous_session))
@@ -43,12 +43,12 @@ class SessionCookie(unittest.TestCase):
         self.assertIsNone(session.session_user(old))
 
     def test_garbage_does_not_break_verification(self):
-        for entry in ("", "sem-ponto", "a.b", "...", "x" * 200):
+        for entry in ("", "no-dot", "a.b", "...", "x" * 200):
             self.assertIsNone(session.session_user(entry))
 
     def test_cookie_is_hidden_from_page_scripts(self):
         """HttpOnly and SameSite are what prevent theft through XSS and through another site."""
-        header = session.set_cookie_header("qualquer")
+        header = session.set_cookie_header("anything")
         self.assertIn("HttpOnly", header)
         self.assertIn("SameSite=Strict", header)
         self.assertIn("Path=/", header)
@@ -58,9 +58,9 @@ class SessionCookie(unittest.TestCase):
 
     def test_reads_the_cookie_among_others(self):
         value = session.issue_session("admin")
-        raw_bytes = f"tema=escuro; {session.SESSION_COOKIE_NAME}={value}; idioma=pt"
+        raw_bytes = f"theme=dark; {session.SESSION_COOKIE_NAME}={value}; language=pt"
         self.assertEqual(session.session_from_header(raw_bytes), value)
-        self.assertEqual(session.session_from_header("outro=1"), "")
+        self.assertEqual(session.session_from_header("other=1"), "")
 
     def test_cookie_name_belongs_to_this_product(self):
         """Three dashboards on the same 127.0.0.1 share the cookie space.
@@ -81,9 +81,9 @@ class SessionCookie(unittest.TestCase):
         self.assertIn("Expires=Thu, 01 Jan 1970 00:00:00 GMT", header)
 
     def test_secure_header_includes_secure(self):
-        header = session.set_cookie_header("qualquer", secure=True)
+        header = session.set_cookie_header("anything", secure=True)
         self.assertIn("; Secure", header)
-        insecure_header = session.set_cookie_header("qualquer", secure=False)
+        insecure_header = session.set_cookie_header("anything", secure=False)
         self.assertNotIn("Secure", insecure_header)
 
     def test_secure_clear_includes_secure(self):
@@ -93,11 +93,11 @@ class SessionCookie(unittest.TestCase):
         self.assertNotIn("Secure", insecure_header)
 
     def test_secure_state_includes_secure(self):
-        header = session.set_state_cookie_header("qualquer", secure=True)
+        header = session.set_state_cookie_header("anything", secure=True)
         self.assertIn("; Secure", header)
         clear_header = session.clear_state_cookie_header(secure=True)
         self.assertIn("; Secure", clear_header)
-        insecure_header = session.set_state_cookie_header("qualquer", secure=False)
+        insecure_header = session.set_state_cookie_header("anything", secure=False)
         self.assertNotIn("Secure", insecure_header)
 
     def test_signature_is_bound_to_cookie_name(self):

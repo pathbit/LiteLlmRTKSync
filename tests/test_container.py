@@ -70,7 +70,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
                 except Exception as e:
                     last_error = e
 
-            self.assertTrue(connected, f"Não foi possível conectar ao dashboard web na porta {port}: {last_error}")
+            self.assertTrue(connected, f"Could not connect to the web dashboard on port {port}: {last_error}")
 
             # 2. Checks the response of the /login endpoint
             with urllib.request.urlopen(url_login, timeout=5) as resp:
@@ -99,7 +99,7 @@ class TestLiteLlmRTKSyncContainer(unittest.TestCase):
 
             # 4. Checks that the CLI runs inside the container
             exit_code, output = container.exec(["litellmrtksync", "--help"])
-            self.assertEqual(exit_code, 0, f"Comando litellmrtksync --help falhou com código {exit_code}: {output}")
+            self.assertEqual(exit_code, 0, f"Command litellmrtksync --help failed with code {exit_code}: {output}")
             output_text = output.decode("utf-8")
             self.assertIn("litellmrtksync", output_text.lower())
             self.assertIn("--daemon", output_text)

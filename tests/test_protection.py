@@ -24,7 +24,7 @@ class WindowCap(unittest.TestCase):
             protection.register_attempt("10.0.0.1")
         allowed, retry_after = protection.register_attempt("10.0.0.1")
         self.assertFalse(allowed)
-        self.assertGreater(retry_after, 0, "o 429 precisa dizer QUANTO esperar")
+        self.assertGreater(retry_after, 0, "the 429 needs to say HOW LONG to wait")
 
     def test_one_address_does_not_block_another(self):
         """Otherwise a single attacker takes down everyone's access."""
@@ -82,7 +82,7 @@ class ProofOfWork(unittest.TestCase):
 
     def test_wrong_answer_fails(self):
         challenge = protection.new_challenge()
-        self.assertFalse(protection.answer_matches(challenge, "opcao_invalida_xyz"))
+        self.assertFalse(protection.answer_matches(challenge, "invalid_option_xyz"))
 
     def test_same_answer_cannot_be_used_twice(self):
         """Without consumption, a bot would solve it once and repeat it forever."""
@@ -92,7 +92,7 @@ class ProofOfWork(unittest.TestCase):
         self.assertFalse(protection.answer_matches(challenge, details["target"]))
 
     def test_made_up_challenge_fails(self):
-        self.assertFalse(protection.answer_matches("desafio-que-nunca-emiti", "key"))
+        self.assertFalse(protection.answer_matches("challenge-i-never-issued", "key"))
 
     def test_empty_input_does_not_crash(self):
         for challenge, response in (("", ""), ("x", ""), ("", "y")):
@@ -120,7 +120,7 @@ class GrowingDifficulty(unittest.TestCase):
         self.assertGreater(
             protection.difficulty_for("10.0.0.9"),
             protection.DIFFICULTY,
-            "quem insiste tem de pagar mais caro a cada bloco de falhas",
+            "whoever insists has to pay more on each block of failures",
         )
 
     def test_difficulty_is_capped(self):
@@ -143,7 +143,7 @@ class ClientAddress(unittest.TestCase):
         self.assertEqual(protection.client_ip(("192.168.0.7", 54321)), "192.168.0.7")
 
     def test_odd_input_does_not_crash(self):
-        self.assertEqual(protection.client_ip(None), "desconhecido")
+        self.assertEqual(protection.client_ip(None), "unknown")
 
 
 class RefusedAttemptsAreNotRecorded(unittest.TestCase):

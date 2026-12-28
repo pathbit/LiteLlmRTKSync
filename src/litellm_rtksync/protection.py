@@ -297,4 +297,4 @@ def client_ip(client_address) -> str:
     try:
         return str(client_address[0])
     except (TypeError, IndexError):
-        return "desconhecido"
+        return "unknown"

@@ -90,7 +90,7 @@ class TestOldPaths(_Dashboard):
 
 class TestOldFormFields(_Dashboard):
     def old_login(self, password, **extra):
-        fields = dict({"usuario": "operador", "senha": password}, **extra)
+        fields = dict({"usuario": "operator", "senha": password}, **extra)
         status, headers, page = self.request_page("POST", "/login", urlencode(fields), self.browser())
         return status, (headers.get("Set-Cookie") or "").split(";")[0], page
 
@@ -102,7 +102,7 @@ class TestOldFormFields(_Dashboard):
     def test_the_old_challenge_fields_are_accepted(self):
         protection = module("protection")
         for _ in range(protection.FAILURES_BEFORE_CHALLENGE):
-            self.old_login("errada")
+            self.old_login("wrong")
         page = self.request_page("GET", "/login")[2]
         challenge = re.search(r'name="challenge" value="([^"]+)"', page).group(1)
         target = protection.challenge_details(challenge)["target"]
@@ -111,7 +111,7 @@ class TestOldFormFields(_Dashboard):
         self.assertTrue(cookie)
 
     def test_the_old_current_password_field_changes_the_password(self):
-        fields = {"user": "operador", "password": NEW_PASSWORD, "senha_atual": PASSWORD}
+        fields = {"user": "operator", "password": NEW_PASSWORD, "senha_atual": PASSWORD}
         status, response, _ = self.request_page(
             "POST", "/acoes/credenciais", urlencode(fields), self.browser(self.session()))
         self.assertEqual((status, response.get("Location")), (303, "/credentials-updated"))

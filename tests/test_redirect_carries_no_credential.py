@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from litellm_rtksync import credential_check, sso
 
-FAKE_KEY = "sk-FAKE-provedor-0000000000"
+FAKE_KEY = "sk-FAKE-provider-0000000000"
 FAKE_SECRET = "Basic RkFLRS1jbGllbnRlOkZBS0Utc2VncmVkbw=="
 
 
@@ -69,14 +69,14 @@ class _Server:
 
 class _WithTwoServers(unittest.TestCase):
     def setUp(self):
-        self.other = _Server(body=json.dumps({"quem": "outro host"}).encode())
-        self.configured = _Server(status=302, target=self.other.base + "/captura")
+        self.other = _Server(body=json.dumps({"who": "other host"}).encode())
+        self.configured = _Server(status=302, target=self.other.base + "/capture")
         self.addCleanup(self.other.close_server)
         self.addCleanup(self.configured.close_server)
 
 
 class TestCredentialCheck(_WithTwoServers):
-    def check_call(self, provider="provedor-da-casa"):
+    def check_call(self, provider="in-house-provider"):
         return credential_check.check_api_key(
             provider, FAKE_KEY, base_url=self.configured.base + "/v1", timeout=5
         )
@@ -84,7 +84,7 @@ class TestCredentialCheck(_WithTwoServers):
     def test_the_key_goes_to_the_configured_address_and_to_nobody_else(self):
         # "anthropic" sends the key in x-api-key, "gemini" in x-goog-api-key and the
         # others in Authorization: none of the three may follow the 3xx.
-        for provider in ("provedor-da-casa", "anthropic", "gemini"):
+        for provider in ("in-house-provider", "anthropic", "gemini"):
             with self.subTest(provider=provider):
                 self.configured.received.clear()
                 self.other.received.clear()
@@ -93,7 +93,7 @@ class TestCredentialCheck(_WithTwoServers):
                 self.assertEqual(len(self.configured.received), 1)
                 self.assertIn(FAKE_KEY, self.configured.received[0]["headers"])
                 for request in self.other.received:
-                    self.assertNotIn(FAKE_KEY, request["headers"], "a chave seguiu o redirecionamento")
+                    self.assertNotIn(FAKE_KEY, request["headers"], "the key followed the redirect")
                 self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
                 self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
 
@@ -115,7 +115,7 @@ class TestCredentialCheck(_WithTwoServers):
                 )
                 result = self.check_call()
 
-                self.assertEqual(len(self.configured.received), 2, "a volta chegou ao endereço configurado")
+                self.assertEqual(len(self.configured.received), 2, "the return reached the configured address")
                 self.assertIsNone(self.configured.received[1]["authorization"])
                 self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
                 self.assertEqual(result.detail, credential_check.REDIRECTED_DETAIL)
@@ -126,7 +126,7 @@ class TestCredentialCheck(_WithTwoServers):
             status = 200
 
             def geturl(self):
-                return "http://outro.invalid/v1/models"
+                return "http://other.invalid/v1/models"
 
             def __enter__(self):
                 return self
@@ -135,7 +135,7 @@ class TestCredentialCheck(_WithTwoServers):
                 return False
 
         result = credential_check.check_api_key(
-            "provedor-da-casa", FAKE_KEY, base_url="http://configurado.invalid/v1",
+            "in-house-provider", FAKE_KEY, base_url="http://configured.invalid/v1",
             opener=lambda request, timeout=None: ResponseFromAnotherAddress(),
         )
         self.assertEqual(result.state, credential_check.STATE_UNREACHABLE)
@@ -173,10 +173,10 @@ class TestSingleSignOn(_WithTwoServers):
                 timeout=5,
             )
 
-        self.assertIn("redirecionou (HTTP 302)", str(failure.exception))
+        self.assertIn("redirected (HTTP 302)", str(failure.exception))
         self.assertNotIn(FAKE_SECRET, str(failure.exception))
         self.assertEqual(len(self.configured.received), 1)
-        self.assertEqual(self.other.received, [], "o segredo do cliente seguiu o redirecionamento")
+        self.assertEqual(self.other.received, [], "the client secret followed the redirect")
 
     def test_the_access_token_does_not_follow_a_redirect(self):
         with self.assertRaises(sso.SSOFailure):
@@ -185,18 +185,18 @@ class TestSingleSignOn(_WithTwoServers):
                 headers={"Authorization": "Bearer FAKE-access-token"},
                 timeout=5,
             )
-        self.assertEqual(self.other.received, [], "o access_token seguiu o redirecionamento")
+        self.assertEqual(self.other.received, [], "the access_token followed the redirect")
 
     def test_a_redirect_to_an_address_without_tls_is_not_followed(self):
-        self.configured.target = "http://provedor.invalid/.well-known/openid-configuration"
+        self.configured.target = "http://provider.invalid/.well-known/openid-configuration"
         with self.assertRaises(sso.SSOFailure) as failure:
             sso._http_request(self.configured.base + "/.well-known/openid-configuration", timeout=5)
-        self.assertIn("redirecionou (HTTP 302)", str(failure.exception))
+        self.assertIn("redirected (HTTP 302)", str(failure.exception))
 
     def test_a_document_behind_a_safe_redirect_is_still_read(self):
         """Without a credential and with a safe destination, the redirect still applies."""
         document = sso._http_request(self.configured.base + "/.well-known/openid-configuration", timeout=5)
-        self.assertEqual(document, {"quem": "outro host"})
+        self.assertEqual(document, {"who": "other host"})
         self.assertIsNone(self.other.received[0]["authorization"])
 
 

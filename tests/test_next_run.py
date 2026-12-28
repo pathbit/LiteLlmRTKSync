@@ -1,4 +1,4 @@
-"""The next run the panel announces is the one the scheduler will make."""
+"""The next run the dashboard announces is the one the scheduler will make."""
 
 import time
 import unittest

@@ -44,29 +44,29 @@ pointed at its gateway component looks the same. The synchronizer prints this, i
 (one line, wrapped here):
 
 ```text
-[ERROR] LiteLLM: /key/list: o endereço em LITELLM_URL responde (HTTP 404), mas não expõe a API
-administrativa do LiteLLM. Em implantação dividida em gateway e backend, aponte LITELLM_URL para o
-backend (porta 4001). Gateways escritos só em Rust (litellm-gateway rodando sozinho, litellm-rs,
-litellm-rust) não têm essa API e não são suportados.
+[ERROR] LiteLLM: /key/list: the address in LITELLM_URL answers (HTTP 404) but does not expose the
+LiteLLM management API. In a deployment split into gateway and backend, point LITELLM_URL to the
+backend (port 4001). Gateways written only in Rust (litellm-gateway running alone, litellm-rs,
+litellm-rust) do not have this API and are not supported.
 ```
 
 Two gateways print something else:
 
 - `litellm-rs` with its authentication on refuses the master key before it looks for the route:
-  `/key/list: master key recusada` and, after a few refused requests,
+  `/key/list: master key refused` and, after a few refused requests,
   `HTTP Error 429: Too Many Requests`. The message above is what it gives with authentication off.
-- `litellm-rust` answers 200 with its web page on paths it does not have: `/key/list: resposta não
-  é JSON (...)`, followed by the warning that `LITELLM_URL` is probably wrong. Any web server put in
+- `litellm-rust` answers 200 with its web page on paths it does not have: `/key/list: the answer is
+  not JSON (...)`, followed by the warning that `LITELLM_URL` is probably wrong. Any web server put in
   `LITELLM_URL` gives the same.
 
 In every case:
 
 - `--status` prints it and exits `2`. `litellm-gateway` alone gives `HTTP 501` instead of `HTTP 404`.
-- `--once` exits `1` with `[FAILURE] Não foi possível ler chaves:` followed by the error.
+- `--once` exits `1` with `[FAILURE] Could not read keys:` followed by the error.
 - `/healthz` answers `503 LITELLM_UNREACHABLE`, and the gateway card on the dashboard says OFFLINE.
 - A server that answers 200 with an empty body or unrelated JSON is refused the same way:
-  `... responde (HTTP 200), mas com uma resposta sem o formato da API administrativa do LiteLLM.
-  Confira se LITELLM_URL aponta para o proxy LiteLLM.`
+  `... answers (HTTP 200), but not in the shape of the LiteLLM management API.
+  Check that LITELLM_URL points to the LiteLLM proxy.`
 
 ## Check a deployment
 

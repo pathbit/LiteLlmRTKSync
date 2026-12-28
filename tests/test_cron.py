@@ -28,11 +28,11 @@ SUMMARY = {
     "invalid_credentials": 1,
     "limit_findings": 1,
     "details": [
-        {"kind": "limit", "name": "producao", "status": "incoherent",
-         "actions": ["rpm_limit: a chave declara 600, acima do teto de 60 do time"]},
+        {"kind": "limit", "name": "production", "status": "incoherent",
+         "actions": ["rpm_limit: the key declares 600, above the cap of 60 of the team"]},
         {"kind": "model", "name": "gpt-4o", "status": "invalid",
-         "actions": ["chave RECUSADA pelo provedor (HTTP 401)"]},
-        {"kind": "key", "name": "sem-achado", "status": "active", "actions": []},
+         "actions": ["key REFUSED by the provider (HTTP 401)"]},
+        {"kind": "key", "name": "no-finding", "status": "active", "actions": []},
     ],
     "errors": [],
 }
@@ -71,30 +71,30 @@ class TestScheduler(unittest.TestCase):
         lines = cron.trigger_now()["log"]
         # Only what has an action goes in: a key with no finding does not clutter the history.
         self.assertEqual(len(lines), 2)
-        self.assertTrue(any("limit · producao" in line for line in lines), lines)
+        self.assertTrue(any("limit · production" in line for line in lines), lines)
         self.assertTrue(any("model · gpt-4o" in line for line in lines), lines)
-        self.assertTrue(any("acima do teto" in line for line in lines), lines)
+        self.assertTrue(any("above the cap" in line for line in lines), lines)
 
     def test_a_partial_read_failure_reaches_the_history_with_its_reason(self):
         """`errors` is a list: one route being down does not bring down the whole cycle."""
-        digest = dict(SUMMARY, success=False, errors=["modelos: HTTP 404", "times: timeout"])
+        digest = dict(SUMMARY, success=False, errors=["models: HTTP 404", "teams: timeout"])
         cron = CronScheduler(sync_callback=lambda: digest, interval_seconds=60)
         entry = cron.trigger_now()
 
         self.assertFalse(entry["success"])
-        self.assertIn("modelos: HTTP 404", entry["error"])
-        self.assertIn("times: timeout", entry["error"])
-        self.assertTrue(any("ERRO: modelos: HTTP 404" in line for line in entry["log"]))
+        self.assertIn("models: HTTP 404", entry["error"])
+        self.assertIn("teams: timeout", entry["error"])
+        self.assertTrue(any("ERROR: models: HTTP 404" in line for line in entry["log"]))
 
     def test_a_callback_that_raises_becomes_a_failed_cycle_not_a_dead_scheduler(self):
         def exploding_cycle():
-            raise RuntimeError("proxy fora do ar")
+            raise RuntimeError("proxy down")
 
         cron = CronScheduler(sync_callback=exploding_cycle, interval_seconds=60)
         entry = cron.trigger_now()
 
         self.assertFalse(entry["success"])
-        self.assertIn("proxy fora do ar", entry["error"])
+        self.assertIn("proxy down", entry["error"])
         # And the scheduler stays alive for the next cycle.
         self.assertEqual(cron.get_status()["totalRuns"], 1)
 
@@ -111,7 +111,7 @@ class TestScheduler(unittest.TestCase):
         try:
             # Waits for the event instead of sleeping: the minimum interval is 10s, and a
             # fixed sleep would make the test slow or flaky.
-            self.assertTrue(fired.wait(timeout=5), "o agendador não disparou o ciclo")
+            self.assertTrue(fired.wait(timeout=5), "the scheduler did not fire the cycle")
 
             # The event is set on the first line of the callback, but the counter only
             # goes up when it RETURNS. Checking the counter right here was a race that a

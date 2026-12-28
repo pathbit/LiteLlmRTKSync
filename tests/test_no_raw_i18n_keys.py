@@ -54,8 +54,8 @@ class NoRawKeyOnScreen(unittest.TestCase):
         self.assertEqual(
             orphans,
             {},
-            "estas chaves chegariam cruas à tela:\n  "
-            + "\n  ".join(f"{k}  (usada em {location})" for k, location in sorted(orphans.items())),
+            "these keys would reach the screen raw:\n  "
+            + "\n  ".join(f"{k}  (used in {location})" for k, location in sorted(orphans.items())),
         )
 
     def test_the_three_languages_declare_the_same_set(self):
@@ -64,19 +64,19 @@ class NoRawKeyOnScreen(unittest.TestCase):
             sets = []
             for lang in ("en", "pt", "es"):
                 catalog_file = LOCALES / f"{lang}.json"
-                self.assertTrue(catalog_file.is_file(), f"falta catálogo {lang}.json")
+                self.assertTrue(catalog_file.is_file(), f"catalog {lang}.json is missing")
                 sets.append(set(DECLARATION.findall(catalog_file.read_text(encoding="utf-8"))))
         else:
             text = CATALOG.read_text(encoding="utf-8")
             # Each language block starts on a line such as `"en": {`
             blocks = re.split(r'^\s*"(?:en|pt|es)"\s*:\s*\{', text, flags=re.M)[1:]
-            self.assertEqual(len(blocks), 3, "esperava três blocos de idioma no catálogo")
+            self.assertEqual(len(blocks), 3, "expected three language blocks in the catalog")
             sets = [set(DECLARATION.findall(b)) for b in blocks]
         for i, other in enumerate(sets[1:], start=1):
             missing_vars = sets[0] - other
             extra_vars = other - sets[0]
-            self.assertEqual(missing_vars, set(), f"bloco {i} não declara: {sorted(missing_vars)}")
-            self.assertEqual(extra_vars, set(), f"bloco {i} declara a mais: {sorted(extra_vars)}")
+            self.assertEqual(missing_vars, set(), f"block {i} does not declare: {sorted(missing_vars)}")
+            self.assertEqual(extra_vars, set(), f"block {i} declares extra: {sorted(extra_vars)}")
 
 
 if __name__ == "__main__":

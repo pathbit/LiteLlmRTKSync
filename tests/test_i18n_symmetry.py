@@ -25,8 +25,8 @@ class TestSymmetricCatalogs(unittest.TestCase):
             with self.subTest(language=language):
                 missing_vars = sorted(reference - set(TRANSLATIONS[language]))
                 extra_vars = sorted(set(TRANSLATIONS[language]) - reference)
-                self.assertEqual(missing_vars, [], f"chaves ausentes em {language}")
-                self.assertEqual(extra_vars, [], f"chaves só em {language}")
+                self.assertEqual(missing_vars, [], f"keys missing in {language}")
+                self.assertEqual(extra_vars, [], f"keys only in {language}")
 
     def test_every_translation_keeps_the_same_placeholders(self):
         for key, text in TRANSLATIONS[DEFAULT_LANGUAGE].items():
@@ -38,7 +38,7 @@ class TestSymmetricCatalogs(unittest.TestCase):
                     self.assertEqual(
                         set(RX_PLACEHOLDER.findall(TRANSLATIONS[language][key])),
                         expected_value,
-                        f"marcadores diferentes em {language}:{key}",
+                        f"different markers in {language}:{key}",
                     )
 
 

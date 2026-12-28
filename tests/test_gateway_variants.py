@@ -50,11 +50,11 @@ KEY_REFUSED = (
 PROXY_PYTHON = {
     "/health/liveliness": (200, ALIVE_BODY),
     "/key/list": (200, json.dumps({
-        "keys": [{"key_alias": "chave-ok", "team_id": "t1", "rpm_limit": 5}],
+        "keys": [{"key_alias": "key-ok", "team_id": "t1", "rpm_limit": 5}],
         "total_count": 1, "current_page": 1, "total_pages": 1,
     }).encode()),
     "/team/list": (200, json.dumps(
-        [{"team_id": "t1", "team_alias": "time-apertado", "rpm_limit": 10}]
+        [{"team_id": "t1", "team_alias": "team-tight", "rpm_limit": 10}]
     ).encode()),
     "/model/info": (200, json.dumps({"data": [
         {"model_name": "fake-bom", "litellm_params": {"model": "openai/fake-model"},
@@ -105,14 +105,14 @@ def opener_for(variant):
         if status >= 400:
             # The client does not read the body of an error; the measured body really does
             # travel on the command line path, through the loopback server.
-            raise urllib.error.HTTPError(request.full_url, status, "erro", {}, None)
+            raise urllib.error.HTTPError(request.full_url, status, "error", {}, None)
         return FakeResponse(body)
 
     return open_url
 
 
 def client_for(variant):
-    return GatewayClient("http://proxy:4000", "sk-master-falsa", opener=opener_for(variant))
+    return GatewayClient("http://proxy:4000", "sk-master-fake", opener=opener_for(variant))
 
 
 class TestClientPerVariant(unittest.TestCase):
@@ -126,13 +126,13 @@ class TestClientPerVariant(unittest.TestCase):
                 self.assertEqual(ctx.exception.status, status)
                 self.assertIn(route, message)
                 self.assertIn(f"HTTP {status}", message)
-                self.assertIn("não expõe a API administrativa", message)
+                self.assertIn("does not expose the LiteLLM management API", message)
                 self.assertIn("LITELLM_URL", message)
-                self.assertIn("backend (porta 4001)", message)
+                self.assertIn("backend (port 4001)", message)
                 self.assertIn("litellm-gateway", message)
-                self.assertIn("não são suportados", message)
+                self.assertIn("are not supported", message)
                 # The server answered: "unreachable" would send someone to look at the network.
-                self.assertNotIn("inacessível", message)
+                self.assertNotIn("unreachable", message)
         self.assertFalse(client.health())
         return client
 
@@ -144,16 +144,16 @@ class TestClientPerVariant(unittest.TestCase):
                     reader()
                 message = str(ctx.exception)
                 self.assertIn(route, message)
-                self.assertIn("sem o formato da API administrativa", message)
+                self.assertIn("not in the shape of the LiteLLM management API", message)
                 self.assertIn("LITELLM_URL", message)
-                self.assertNotIn("inacessível", message)
+                self.assertNotIn("unreachable", message)
         self.assertFalse(client.health())
 
     def test_the_python_proxy_envelope_works(self):
         client = client_for(PROXY_PYTHON)
         self.assertTrue(client.health())
-        self.assertEqual([k["key_alias"] for k in client.list_keys()], ["chave-ok"])
-        self.assertEqual([t["team_alias"] for t in client.list_teams()], ["time-apertado"])
+        self.assertEqual([k["key_alias"] for k in client.list_keys()], ["key-ok"])
+        self.assertEqual([t["team_alias"] for t in client.list_teams()], ["team-tight"])
         self.assertEqual([m["model_name"] for m in client.list_models()], ["fake-bom"])
         self.assertTrue(client.health())
 
@@ -197,8 +197,8 @@ class TestClientPerVariant(unittest.TestCase):
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         self.assertEqual(ctx.exception.status, 401)
-        self.assertIn("master key recusada", str(ctx.exception))
-        self.assertNotIn("sk-master-falsa", str(ctx.exception))
+        self.assertIn("master key refused", str(ctx.exception))
+        self.assertNotIn("sk-master-fake", str(ctx.exception))
         self.assertFalse(client.health())
 
     def test_a_non_json_answer_on_an_administrative_route_turns_health_false(self):
@@ -206,7 +206,7 @@ class TestClientPerVariant(unittest.TestCase):
         client = client_for(page)
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
-        self.assertIn("não é JSON", str(ctx.exception))
+        self.assertIn("not JSON", str(ctx.exception))
         self.assertEqual(ctx.exception.status, 200)
         self.assertFalse(client.health())
 
@@ -240,7 +240,7 @@ class TestHealthFollowsLastAdminRead(unittest.TestCase):
         # The key was fixed: each route comes back when ITS read succeeds.
         variant.update(PROXY_PYTHON)
         client.list_keys()
-        self.assertFalse(client.health(), "/team/list ainda não foi relida")
+        self.assertFalse(client.health(), "/team/list has not been read again yet")
         client.list_teams()
         self.assertTrue(client.health())
 
@@ -264,13 +264,13 @@ class TestHealthFollowsLastAdminRead(unittest.TestCase):
 
     def test_a_connection_failure_is_still_reported_as_unreachable(self):
         def open_url(request, timeout=None):
-            raise urllib.error.URLError("conexao recusada")
+            raise urllib.error.URLError("connection refused")
 
-        client = GatewayClient("http://proxy:4000", "sk-master-falsa", opener=open_url)
+        client = GatewayClient("http://proxy:4000", "sk-master-fake", opener=open_url)
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         self.assertIsNone(ctx.exception.status)
-        self.assertIn("inacessível", str(ctx.exception))
+        self.assertIn("unreachable", str(ctx.exception))
         self.assertFalse(client.health())
 
     def test_a_failed_liveliness_still_means_unhealthy(self):
@@ -286,7 +286,7 @@ class TestCyclePerVariant(unittest.TestCase):
     """The cycle fails instead of reporting zero keys with everything green."""
 
     def cycle(self, variant):
-        settings = Settings(litellm_url="http://proxy:4000", master_key="sk-master-falsa")
+        settings = Settings(litellm_url="http://proxy:4000", master_key="sk-master-fake")
         engine = SyncEngine(settings, client=client_for(variant))
         return engine, engine.sync_all()
 
@@ -298,19 +298,19 @@ class TestCyclePerVariant(unittest.TestCase):
 
     def test_every_other_variant_fails_the_cycle_and_turns_health_false(self):
         for name, variant in (
-            ("componente gateway", GATEWAY_COMPONENT),
-            ("rust sozinho", RUST_ONLY),
+            ("gateway component", GATEWAY_COMPONENT),
+            ("rust alone", RUST_ONLY),
             ("litellm-rs", LITELLM_RS),
-            ("200 vazio", EMPTY_200),
-            ("json generico", GENERIC_JSON),
-            ("master key errada", WRONG_MASTER_KEY),
+            ("empty 200", EMPTY_200),
+            ("generic json", GENERIC_JSON),
+            ("wrong master key", WRONG_MASTER_KEY),
         ):
             with self.subTest(variant=name):
                 engine, digest = self.cycle(variant)
                 self.assertFalse(digest["success"])
-                self.assertTrue(any(e.startswith("chaves: /key/list") for e in digest["errors"]),
+                self.assertTrue(any(e.startswith("keys: /key/list") for e in digest["errors"]),
                                 digest["errors"])
-                self.assertTrue(any(e.startswith("times: /team/list") for e in digest["errors"]),
+                self.assertTrue(any(e.startswith("teams: /team/list") for e in digest["errors"]),
                                 digest["errors"])
                 self.assertFalse(engine.client.health())
 
@@ -345,7 +345,7 @@ class TestCliPerVariant(unittest.TestCase):
                 env = {
                     "DATA_DIR": data,
                     "LITELLM_URL": f"http://127.0.0.1:{proxy.server_port}",
-                    "LITELLM_MASTER_KEY": "sk-master-falsa",
+                    "LITELLM_MASTER_KEY": "sk-master-fake",
                 }
                 with patch.dict(os.environ, env, clear=True), \
                         patch("sys.argv", ["litellmrtksync", command]):
@@ -361,14 +361,14 @@ class TestCliPerVariant(unittest.TestCase):
     def test_status_and_once_pass_on_the_python_proxy(self):
         code, output, error = self.run_case(PROXY_PYTHON, "--status")
         self.assertEqual((code, error), (0, ""))
-        self.assertIn("chave-ok", output)
+        self.assertIn("key-ok", output)
         code, output, _ = self.run_case(PROXY_PYTHON, "--once")
         self.assertEqual(code, 0, output)
 
     def test_status_names_the_missing_administrative_api(self):
         for name, variant, status in (
-            ("componente gateway", GATEWAY_COMPONENT, 404),
-            ("rust sozinho", RUST_ONLY, 501),
+            ("gateway component", GATEWAY_COMPONENT, 404),
+            ("rust alone", RUST_ONLY, 501),
             ("litellm-rs", LITELLM_RS, 404),
         ):
             with self.subTest(variant=name):
@@ -376,42 +376,42 @@ class TestCliPerVariant(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
                 self.assertIn(f"HTTP {status}", error)
-                self.assertIn("não expõe a API administrativa", error)
-                self.assertNotIn("inacessível", error)
+                self.assertIn("does not expose the LiteLLM management API", error)
+                self.assertNotIn("unreachable", error)
                 self.assertNotIn("Traceback", error)
-                self.assertNotIn("sk-master-falsa", error)
+                self.assertNotIn("sk-master-fake", error)
 
     def test_status_refuses_an_answer_without_the_administrative_format(self):
-        for name, variant in (("200 vazio", EMPTY_200), ("json generico", GENERIC_JSON)):
+        for name, variant in (("empty 200", EMPTY_200), ("generic json", GENERIC_JSON)):
             with self.subTest(variant=name):
                 code, output, error = self.run_case(variant, "--status")
                 self.assertEqual(code, 2)
                 self.assertEqual(output, "")
-                self.assertIn("sem o formato da API administrativa", error)
+                self.assertIn("not in the shape of the LiteLLM management API", error)
                 self.assertNotIn("Traceback", error)
 
     def test_status_reports_a_wrong_master_key(self):
         code, output, error = self.run_case(WRONG_MASTER_KEY, "--status")
         self.assertEqual(code, 2)
         self.assertEqual(output, "")
-        self.assertIn("master key recusada", error)
-        self.assertNotIn("sk-master-falsa", error)
+        self.assertIn("master key refused", error)
+        self.assertNotIn("sk-master-fake", error)
 
     def test_once_exits_one_on_every_failing_variant(self):
         for name, variant, snippet in (
-            ("componente gateway", GATEWAY_COMPONENT, "não expõe a API administrativa"),
-            ("rust sozinho", RUST_ONLY, "não expõe a API administrativa"),
-            ("litellm-rs", LITELLM_RS, "não expõe a API administrativa"),
-            ("200 vazio", EMPTY_200, "sem o formato da API administrativa"),
-            ("json generico", GENERIC_JSON, "sem o formato da API administrativa"),
-            ("master key errada", WRONG_MASTER_KEY, "master key recusada"),
+            ("gateway component", GATEWAY_COMPONENT, "does not expose the LiteLLM management API"),
+            ("rust alone", RUST_ONLY, "does not expose the LiteLLM management API"),
+            ("litellm-rs", LITELLM_RS, "does not expose the LiteLLM management API"),
+            ("empty 200", EMPTY_200, "not in the shape of the LiteLLM management API"),
+            ("generic json", GENERIC_JSON, "not in the shape of the LiteLLM management API"),
+            ("wrong master key", WRONG_MASTER_KEY, "master key refused"),
         ):
             with self.subTest(variant=name):
                 code, output, error = self.run_case(variant, "--once")
                 self.assertEqual(code, 1, output)
                 self.assertIn(snippet, output)
                 self.assertNotIn("Traceback", output + error)
-                self.assertNotIn("sk-master-falsa", output + error)
+                self.assertNotIn("sk-master-fake", output + error)
 
 
 if __name__ == "__main__":

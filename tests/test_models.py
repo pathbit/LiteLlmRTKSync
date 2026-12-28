@@ -38,7 +38,7 @@ class TestInstantParsing(unittest.TestCase):
     def test_a_numeric_epoch_written_as_text(self):
         """The shape that gave rise to this whole family of projects."""
         instant = parse_instant("1789226422362")
-        self.assertIsNotNone(instant, "epoch em texto nao pode virar None")
+        self.assertIsNotNone(instant, "an epoch in text cannot become None")
         self.assertEqual(instant.year, 2026)
 
     def test_seconds_and_milliseconds_land_on_the_same_moment(self):
@@ -48,7 +48,7 @@ class TestInstantParsing(unittest.TestCase):
         self.assertEqual(parse_instant("2026-09-12T15:20:22").tzinfo, timezone.utc)
 
     def test_nonsense_is_none_and_never_raises(self):
-        for value in (None, "", "amanhã", [], {}):
+        for value in (None, "", "tomorrow", [], {}):
             self.assertIsNone(parse_instant(value))
 
 
@@ -84,7 +84,7 @@ class TestKeyHealth(unittest.TestCase):
         self.assertIsNone(key.remaining_seconds)
         projection = str(key.to_dict()).lower()
         self.assertNotIn("unlimited", projection)
-        self.assertNotIn("ilimitad", projection)
+        self.assertNotIn("unlimit", projection)
 
     def test_a_zero_budget_is_a_budget_of_zero_and_the_key_is_over_it(self):
         # This test used to pin the opposite. Measured on gateway 1.115.0: with
@@ -129,17 +129,17 @@ class TestKeyHealth(unittest.TestCase):
 
 class TestKeyIdentification(unittest.TestCase):
     def test_the_alias_wins_when_there_is_one(self):
-        self.assertEqual(VirtualKeyRecord({"key_alias": "producao"}).alias, "producao")
+        self.assertEqual(VirtualKeyRecord({"key_alias": "production"}).alias, "production")
 
     def test_without_an_alias_the_token_is_masked(self):
-        key = VirtualKeyRecord({"token": "sk-SEGREDO-QUE-NAO-PODE-VAZAR-123456"})
-        self.assertNotIn("SEGREDO", key.alias)
+        key = VirtualKeyRecord({"token": "sk-SECRET-THAT-MUST-NOT-LEAK-123456"})
+        self.assertNotIn("SECRET", key.alias)
         self.assertTrue(key.alias.endswith("123456"))
 
     def test_the_projection_never_carries_the_token(self):
-        key = VirtualKeyRecord({"token": "sk-SEGREDO-QUE-NAO-PODE-VAZAR-123456",
+        key = VirtualKeyRecord({"token": "sk-SECRET-THAT-MUST-NOT-LEAK-123456",
                             "expires": from_now(days=1)})
-        self.assertNotIn("SEGREDO", str(key.to_dict()))
+        self.assertNotIn("SECRET", str(key.to_dict()))
 
 
 class TestRegisteredModel(unittest.TestCase):
@@ -152,17 +152,17 @@ class TestRegisteredModel(unittest.TestCase):
         self.assertTrue(m.key_is_env_reference)
 
     def test_the_projection_says_whether_there_is_a_key_never_which(self):
-        m = RegisteredModelRecord({"model_name": "x", "litellm_params": {"api_key": "sk-SEGREDO-INTEIRO-AQUI"}})
+        m = RegisteredModelRecord({"model_name": "x", "litellm_params": {"api_key": "sk-WHOLE-SECRET-HERE"}})
         projected = m.to_dict()
         self.assertTrue(projected["hasApiKey"])
-        self.assertNotIn("SEGREDO", str(projected))
+        self.assertNotIn("SECRET", str(projected))
 
     def test_a_named_credential_is_detected(self):
         m = RegisteredModelRecord({"model_name": "x", "litellm_params": {"litellm_credential_name": "azure-prod"}})
         self.assertTrue(m.uses_named_credential)
 
     def test_malformed_params_never_raise(self):
-        m = RegisteredModelRecord({"model_name": "x", "litellm_params": "isto-nao-e-um-dicionario"})
+        m = RegisteredModelRecord({"model_name": "x", "litellm_params": "this-is-not-a-dictionary"})
         self.assertEqual(m.params, {})
         self.assertEqual(m.provider, "")
         self.assertFalse(m.to_dict()["hasApiKey"])

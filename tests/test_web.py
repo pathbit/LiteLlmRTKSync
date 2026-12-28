@@ -23,7 +23,7 @@ from litellm_rtksync.models import VirtualKeyRecord
 from litellm_rtksync.render import render_keys_table
 from litellm_rtksync.web import DashboardHandler, start_web
 
-SECRET_TOKEN = "sk-SEGREDO-DE-CHAVE-QUE-NAO-PODE-VAZAR"
+SECRET_TOKEN = "sk-KEY-SECRET-THAT-MUST-NOT-LEAK"
 
 
 class NoFollowRedirects(urllib.request.HTTPRedirectHandler):
@@ -39,12 +39,12 @@ class FakeClient:
 
     def list_keys(self):
         return [
-            {"key_alias": "producao", "team_id": "t1", "rpm_limit": 600, "spend": 1.5},
+            {"key_alias": "production", "team_id": "t1", "rpm_limit": 600, "spend": 1.5},
             {"token": SECRET_TOKEN, "team_id": "t1", "rpm_limit": 10},
         ]
 
     def list_teams(self):
-        return [{"team_id": "t1", "team_alias": "time-restrito", "rpm_limit": 60}]
+        return [{"team_id": "t1", "team_alias": "team-restricted", "rpm_limit": 60}]
 
     def list_models(self):
         return [{"model_name": "gpt-4o", "litellm_params": {"model": "openai/gpt-4o",
@@ -137,7 +137,7 @@ class TestDashboard(unittest.TestCase):
         self.assertNotIn(self.recovery, body)
 
     def test_a_wrong_password_is_rejected(self):
-        status, _, _ = self.fetch("/", cred="admin:errada-x9")
+        status, _, _ = self.fetch("/", cred="admin:wrong-x9")
         self.assertEqual(status, 401)
 
     def test_the_recovery_credential_opens_the_panel(self):
@@ -166,12 +166,12 @@ class TestDashboard(unittest.TestCase):
             with self.subTest(path=path, authenticated=authenticated):
                 _, _, headers = self.fetch(path, authenticated=authenticated)
                 for name in self.REQUIRED_HEADERS:
-                    self.assertIsNotNone(headers.get(name), f"{name} ausente em {path}")
+                    self.assertIsNotNone(headers.get(name), f"{name} missing in {path}")
 
     def test_no_header_is_emitted_twice(self):
         _, _, headers = self.fetch("/")
         for name in self.REQUIRED_HEADERS:
-            self.assertEqual(len(headers.get_all(name) or []), 1, f"{name} duplicado")
+            self.assertEqual(len(headers.get_all(name) or []), 1, f"{name} duplicated")
 
     def test_the_policy_allows_only_what_the_page_loads(self):
         _, _, headers = self.fetch("/")
@@ -187,7 +187,7 @@ class TestDashboard(unittest.TestCase):
     def test_a_cross_origin_post_is_refused_with_a_notice_not_a_bare_403(self):
         status, target = self.post(
             "/actions/refresh",
-            headers={"Origin": "https://exemplo-malicioso.invalid",
+            headers={"Origin": "https://malicious-example.invalid",
                         "Sec-Fetch-Site": "cross-site"},
         )
         self.assertEqual(status, 303)
@@ -204,7 +204,7 @@ class TestDashboard(unittest.TestCase):
         """An unexpected Sec-Fetch-Site value cannot refuse a legitimate POST."""
         status, target = self.post(
             "/actions/refresh",
-            headers={"Origin": self.base_url, "Sec-Fetch-Site": "valor-que-nao-conhecemos"},
+            headers={"Origin": self.base_url, "Sec-Fetch-Site": "value-we-do-not-know"},
         )
         self.assertEqual(status, 303)
         self.assertNotIn("tone=danger", target)
@@ -236,13 +236,13 @@ class TestDashboard(unittest.TestCase):
     def test_the_page_never_claims_an_unlimited_validity(self):
         _, body, _ = self.fetch("/")
         self.assertNotIn("unlimited", body.lower())
-        self.assertNotIn("ilimitad", body.lower())
+        self.assertNotIn("unlimit", body.lower())
 
     def test_the_page_uses_icon_fonts_and_no_emoji(self):
         _, body, _ = self.fetch("/")
         self.assertIn("bootstrap-icons", body)
         emojis = re.findall(r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF]", body)
-        self.assertEqual(emojis, [], f"emojis na página: {emojis}")
+        self.assertEqual(emojis, [], f"emojis on the page: {emojis}")
 
     # -- scheduler actions --------------------------------------------------
 
@@ -258,11 +258,11 @@ class TestDashboard(unittest.TestCase):
         _, body, _ = self.fetch("/")
         for action in ("/actions/language", "/actions/cron", "/logout",
                      "/actions/test-gateway", "/actions/credentials"):
-            self.assertIn(f'action="{action}"', body, f"{action} não está na página")
+            self.assertIn(f'action="{action}"', body, f"{action} is not on the page")
         self.assertNotIn(
             'action="/actions/refresh"',
             body,
-            "recarregar virou parte do próprio Sync now",
+            "reloading became part of Sync now itself",
         )
 
     def test_there_is_only_one_route_that_runs_a_cycle(self):
@@ -325,8 +325,8 @@ class TestDashboard(unittest.TestCase):
         """Same pattern as the siblings: narrow column with (i), detail spelled out."""
         _, body, _ = self.fetch("/")
         for target in ("key-detail-0", "model-detail-0"):
-            self.assertIn(f'data-bs-target="#{target}"', body, f"botão (i) de {target} ausente")
-            self.assertIn(f'id="{target}"', body, f"modal {target} ausente")
+            self.assertIn(f'data-bs-target="#{target}"', body, f"(i) button of {target} missing")
+            self.assertIn(f'id="{target}"', body, f"modal {target} missing")
 
     def test_no_detail_modal_is_nested_inside_a_table(self):
         """A `<div>` inside `<tbody>` is invalid HTML, and the browser moves it on its own.
@@ -336,7 +336,7 @@ class TestDashboard(unittest.TestCase):
         """
         _, body, _ = self.fetch("/")
         for table_html in re.findall(r"<table\b.*?</table>", body, re.S):
-            self.assertNotIn("modal fade", table_html, "modal declarado dentro da tabela")
+            self.assertNotIn("modal fade", table_html, "modal declared inside the table")
 
     def test_the_detail_modal_never_carries_a_key_or_a_token(self):
         _, body, _ = self.fetch("/")
@@ -345,7 +345,7 @@ class TestDashboard(unittest.TestCase):
 
     def test_the_limit_finding_reaches_the_screen(self):
         _, body, _ = self.fetch("/")
-        self.assertIn("acima do teto", body)
+        self.assertIn("above the cap", body)
 
     def test_a_key_without_an_alias_is_shown_masked(self):
         _, body, _ = self.fetch("/")
@@ -355,9 +355,9 @@ class TestDashboard(unittest.TestCase):
         # The limit finding already mentioned 'team-restricted'; the table next to it
         # showed 't1'. Same data, two names on the same screen.
         _, body, _ = self.fetch("/")
-        self.assertIn("time-restrito", body)
+        self.assertIn("team-restricted", body)
         self.assertIn('title="t1"', body,
-                      "o id precisa continuar acessível para casar tela e API")
+                      "the id has to remain accessible to match screen and API")
 
     def test_login_cookie_with_x_forwarded_proto_includes_secure(self):
         """When behind an HTTPS reverse proxy (X-Forwarded-Proto: https), cookies must be Secure."""
@@ -405,15 +405,15 @@ class TestTeamLabel(unittest.TestCase):
                 for i, t in enumerate(team_ids)]
 
     def test_the_alias_replaces_the_id_when_the_map_has_it(self):
-        html = render_keys_table(self.keys("t1"), 900, "en", {"t1": "time-restrito"})
-        self.assertIn("time-restrito", html)
+        html = render_keys_table(self.keys("t1"), 900, "en", {"t1": "team-restricted"})
+        self.assertIn("team-restricted", html)
         self.assertIn('title="t1"', html)
 
     def test_an_unknown_team_falls_back_to_the_id(self):
         # Key of a team that /team/list did not return: showing the id is right,
         # inventing a label is not.
-        html = render_keys_table(self.keys("t-fantasma"), 900, "en", {"t1": "time-restrito"})
-        self.assertIn("t-fantasma", html)
+        html = render_keys_table(self.keys("t-ghost"), 900, "en", {"t1": "team-restricted"})
+        self.assertIn("t-ghost", html)
 
     def test_no_map_at_all_keeps_the_previous_behaviour(self):
         html = render_keys_table(self.keys("t1"), 900, "en")
@@ -424,9 +424,9 @@ class TestTeamLabel(unittest.TestCase):
         self.assertIn("Not declared", html)
 
     def test_the_alias_also_reaches_the_detail_modal(self):
-        html = render_keys_table(self.keys("t1"), 900, "en", {"t1": "time-restrito"})
+        html = render_keys_table(self.keys("t1"), 900, "en", {"t1": "team-restricted"})
         modal = html[html.find('id="key-detail-0"'):]
-        self.assertIn("time-restrito", modal)
+        self.assertIn("team-restricted", modal)
 
     def build_state(self, client):
         """Calls `collect_dashboard_state` with a minimal object in place of the handler.
@@ -434,13 +434,13 @@ class TestTeamLabel(unittest.TestCase):
         The handler is a `BaseHTTPRequestHandler`: really instantiating it would require
         a socket. The method only uses these attributes, so offering them is enough.
         """
-        engine = type("Motor", (), {"client": client})()
+        engine = type("Engine", (), {"client": client})()
         stub = type("Stub", (), {
             "engine": engine,
             "settings": None,
             "cron_scheduler": None,
             "run_cycle": lambda self: {"details": []},
-            "gateway_url": lambda self: "http://gateway.invalido:4000",
+            "gateway_url": lambda self: "http://gateway.invalid:4000",
             "probe_gateway": lambda self: True,
         })()
         previous = DashboardHandler.last_cycle
@@ -452,7 +452,7 @@ class TestTeamLabel(unittest.TestCase):
 
     def test_the_panel_builds_the_map_from_team_list(self):
         state = self.build_state(FakeClient())
-        self.assertEqual(state["team_aliases"], {"t1": "time-restrito"})
+        self.assertEqual(state["team_aliases"], {"t1": "team-restricted"})
 
     def test_a_team_without_an_alias_maps_to_its_own_id(self):
         class WithoutAlias(FakeClient):
@@ -465,11 +465,11 @@ class TestTeamLabel(unittest.TestCase):
         # A proxy version without /team/list cannot erase the keys table.
         class BrokenRoute(FakeClient):
             def list_teams(self):
-                raise RuntimeError("/team/list indisponível")
+                raise RuntimeError("/team/list unavailable")
 
         state = self.build_state(BrokenRoute())
         self.assertEqual(state["team_aliases"], {})
-        self.assertTrue(state["keys"], "as chaves precisam sobreviver à rota quebrada")
+        self.assertTrue(state["keys"], "the keys need to survive the broken route")
 
 
 if __name__ == "__main__":

@@ -81,13 +81,13 @@ def documented_vars():
 
 class TestEnvDocumentation(unittest.TestCase):
     def test_the_example_file_exists(self):
-        self.assertTrue(ENV_EXAMPLE.is_file(), f"esperado em {ENV_EXAMPLE}")
+        self.assertTrue(ENV_EXAMPLE.is_file(), f"expected in {ENV_EXAMPLE}")
 
     def test_every_variable_the_code_reads_is_documented(self):
         missing_vars = sorted(read_vars() - documented_vars())
         self.assertEqual(
             missing_vars, [],
-            "variaveis lidas pelo codigo e ausentes do .env.example: " + ", ".join(missing_vars),
+            "variables read by the code and missing from .env.example: " + ", ".join(missing_vars),
         )
 
     def test_the_example_documents_nothing_the_code_ignores(self):
@@ -97,7 +97,7 @@ class TestEnvDocumentation(unittest.TestCase):
         )
         self.assertEqual(
             extra_vars, [],
-            "variaveis no .env.example que programa nenhum le: " + ", ".join(extra_vars),
+            "variables in .env.example that no program reads: " + ", ".join(extra_vars),
         )
 
     def test_the_example_carries_no_credential_value(self):
@@ -117,7 +117,7 @@ class TestEnvDocumentation(unittest.TestCase):
             for name, value in suspects
             if value.strip() and value.strip().lower() not in SWITCHES
         ]
-        self.assertEqual(with_value, [], "campo de segredo preenchido no exemplo: " + ", ".join(with_value))
+        self.assertEqual(with_value, [], "secret field filled in the example: " + ", ".join(with_value))
 
 
 if __name__ == "__main__":

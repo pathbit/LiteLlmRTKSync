@@ -27,8 +27,8 @@ from urllib.parse import urlencode
 
 from litellm_rtksync import config, logs, prefs, protection, session, sso, web
 
-PASSWORD = "Senha-Certa-9!"
-NEW_PASSWORD = "Outra-Senha-7#"
+PASSWORD = "Right-Password-9!"
+NEW_PASSWORD = "Other-Password-7#"
 # LiteLlmRTKSync starts differently and has no JSON route for changing the password.
 OWN_STARTUP = hasattr(web, "start_web")
 HAS_JSON_ROUTE = hasattr(web.DashboardHandler, "handle_change_password")
@@ -51,7 +51,7 @@ class _Dashboard(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
-        env = mock.patch.dict(os.environ, {"DATA_DIR": self.folder, "OIDC_CLIENT_SECRET": "segredo"})
+        env = mock.patch.dict(os.environ, {"DATA_DIR": self.folder, "OIDC_CLIENT_SECRET": "secret"})
         env.start()
         self.addCleanup(env.stop)
         for name in ("SSO_DISABLED", "TRUSTED_PROXIES", "ALLOWED_HOSTS"):
@@ -82,7 +82,7 @@ class _Dashboard(unittest.TestCase):
             self.settings = config.Settings(
                 db_path=os.path.join(self.folder, "data.sqlite"), web_host="127.0.0.1", web_port=0, **extras
             )
-        self.assertTrue(self.settings.update_auth_credentials("operador", PASSWORD))
+        self.assertTrue(self.settings.update_auth_credentials("operator", PASSWORD))
         self.recovery = self.settings.ensure_recovery_hash()[0]
         if OWN_STARTUP:
             self.server = web.start_web(self.settings, None)
@@ -106,10 +106,10 @@ class _Dashboard(unittest.TestCase):
             sso.KEY_PROVIDER: "oidc",
             sso.KEY_OIDC_ENABLED: "1",
             sso.KEY_PASSWORD_ENABLED: "1" if local_password else "0",
-            sso.KEY_BASE_URL: "https://painel.publico.exemplo",
-            sso.KEY_OIDC_ISSUER: "https://idp.exemplo",
-            sso.KEY_OIDC_CLIENT_ID: "painel",
-            sso.KEY_ALLOWED_EMAILS: "fica@empresa.exemplo",
+            sso.KEY_BASE_URL: "https://dashboard.public.example",
+            sso.KEY_OIDC_ISSUER: "https://idp.example",
+            sso.KEY_OIDC_CLIENT_ID: "dashboard",
+            sso.KEY_ALLOWED_EMAILS: "stays@company.example",
         }))
 
     def request_page(self, method, route, body=None, headers=None):
@@ -138,13 +138,13 @@ class _Dashboard(unittest.TestCase):
         )
         return status, (headers.get("Set-Cookie") or "").split(";")[0]
 
-    def session(self, user: str = "operador", password: str = PASSWORD) -> str:
+    def session(self, user: str = "operator", password: str = PASSWORD) -> str:
         status, cookie = self.sign_in(user, password)
         self.assertEqual(status, 302)
         return cookie
 
     def swap(self, headers: dict, current_password=None):
-        fields = {"user": "operador", "password": NEW_PASSWORD}
+        fields = {"user": "operator", "password": NEW_PASSWORD}
         if current_password is not None:
             fields["current_password"] = current_password
         status, response, _ = self.request_page("POST", "/actions/credentials", urlencode(fields), headers)
@@ -152,7 +152,7 @@ class _Dashboard(unittest.TestCase):
 
     def password_in_force(self) -> str:
         for password in (PASSWORD, NEW_PASSWORD):
-            if self.settings.verify_credentials("operador", password):
+            if self.settings.verify_credentials("operator", password):
                 return password
         return ""
 
@@ -160,7 +160,7 @@ class _Dashboard(unittest.TestCase):
 class TestCurrentPassword(_Dashboard):
     def test_a_local_session_only_changes_it_with_the_current_password(self):
         cookie = self.session()
-        for current_password in (None, "", "Senha-Errada-1!"):
+        for current_password in (None, "", "Wrong-Password-1!"):
             with self.subTest(current_password=current_password):
                 status, target = self.swap(self.browser(cookie), current_password)
                 self.assertEqual(status, 303)
@@ -176,7 +176,7 @@ class TestCurrentPassword(_Dashboard):
 
     def test_a_federated_session_uses_the_local_dashboard_password(self):
         self.enable_sso()
-        headers = self.browser(f"{session.SESSION_COOKIE_NAME}={session.issue_session('sso:fica@empresa.exemplo')}")
+        headers = self.browser(f"{session.SESSION_COOKIE_NAME}={session.issue_session('sso:stays@company.example')}")
         self.swap(headers)
         self.assertEqual(self.password_in_force(), PASSWORD)
         self.assertEqual(self.swap(headers, PASSWORD), (303, "/credentials-updated"))
@@ -194,7 +194,7 @@ class TestCurrentPassword(_Dashboard):
         self.assertEqual(self.password_in_force(), PASSWORD)
 
     def test_the_field_only_shows_to_whoever_needs_it(self):
-        for user, password, appears in (("operador", PASSWORD, True), ("admin", self.recovery, False)):
+        for user, password, appears in (("operator", PASSWORD, True), ("admin", self.recovery, False)):
             with self.subTest(user=user):
                 status, _, page = self.request_page("GET", "/", headers={"Cookie": self.session(user, password)})
                 self.assertEqual(status, 200)
@@ -205,17 +205,17 @@ class TestCurrentPassword(_Dashboard):
     def test_a_wrong_current_password_spends_the_cap(self):
         cookie = self.session()
         for _ in range(protection.ATTEMPTS_PER_WINDOW):
-            self.swap(self.browser(cookie), "Senha-Errada-1!")
+            self.swap(self.browser(cookie), "Wrong-Password-1!")
         status, _ = self.swap(self.browser(cookie), PASSWORD)
         self.assertEqual(status, 429)
         self.assertEqual(self.password_in_force(), PASSWORD)
 
-    @unittest.skipUnless(HAS_JSON_ROUTE, "este painel não tem /api/change-password")
+    @unittest.skipUnless(HAS_JSON_ROUTE, "this dashboard has no /api/change-password")
     def test_the_json_route_asks_for_the_current_password(self):
         headers = dict(self.browser(self.session()), **{"Content-Type": "application/json"})
-        for current, expected_value in ((None, 403), ("Senha-Errada-1!", 403), (PASSWORD, 200)):
+        for current, expected_value in ((None, 403), ("Wrong-Password-1!", 403), (PASSWORD, 200)):
             with self.subTest(current=current):
-                body = {"newUser": "operador", "newPassword": NEW_PASSWORD}
+                body = {"newUser": "operator", "newPassword": NEW_PASSWORD}
                 if current:
                     body["currentPassword"] = current
                 status, _, text = self.request_page("POST", "/api/change-password", json.dumps(body), headers)
@@ -236,7 +236,7 @@ class TestCurrentPassword(_Dashboard):
         self.assertEqual(self.password_in_force(), PASSWORD)
 
     def test_over_basic_the_request_credential_is_already_the_proof(self):
-        headers = dict(basic("operador", PASSWORD), **{"Content-Type": "application/x-www-form-urlencoded"})
+        headers = dict(basic("operator", PASSWORD), **{"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual(self.swap(headers), (303, "/credentials-updated"))
 
 
@@ -256,12 +256,12 @@ class TestRequestOrigin(_Dashboard):
         self.assertEqual(headers["Referrer-Policy"], "same-origin")
 
     def test_a_login_from_another_site_is_refused_without_spending_the_cap(self):
-        for extra in ({"Origin": "https://outro.exemplo"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}):
+        for extra in ({"Origin": "https://other.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}):
             headers = dict({"Content-Type": "application/x-www-form-urlencoded"}, **extra)
             for _ in range(protection.ATTEMPTS_PER_WINDOW + 1):
                 status = self.request_page("POST", "/login", "username=x&password=y", headers)[0]
                 self.assertEqual(status, 403, extra)
-        self.assertEqual(self.sign_in("operador", PASSWORD)[0], 302)
+        self.assertEqual(self.sign_in("operator", PASSWORD)[0], 302)
 
 
 class TestSignOut(_Dashboard):
@@ -273,7 +273,7 @@ class TestSignOut(_Dashboard):
 
     def test_an_invalid_cookie_takes_no_slot_in_the_list(self):
         before_check = len(session._closed_sessions)
-        for value in ("x.y", session.issue_session("operador", now=0)):
+        for value in ("x.y", session.issue_session("operator", now=0)):
             self.request_page("POST", "/logout", "", {"Cookie": f"{session.SESSION_COOKIE_NAME}={value}"})
         self.assertEqual(len(session._closed_sessions), before_check)
 
@@ -283,56 +283,56 @@ class TestBasicDoorWithLocalLoginDisabled(_Dashboard):
         return self.request_page("GET", "/api/status", headers=basic(user, password))[0]
 
     def test_only_recovery_gets_in(self):
-        self.assertEqual(self.status("operador", PASSWORD), 200)
+        self.assertEqual(self.status("operator", PASSWORD), 200)
         self.enable_sso(local_password=False)
-        self.assertEqual(self.status("operador", PASSWORD), 401)
+        self.assertEqual(self.status("operator", PASSWORD), 401)
         self.assertEqual(self.status("admin", self.recovery), 200)
 
 
 class TestTwoDoorsAndChallenge(_Dashboard):
     def basic_status(self, password: str) -> int:
-        return self.request_page("GET", "/api/status", headers=basic("operador", password))[0]
+        return self.request_page("GET", "/api/status", headers=basic("operator", password))[0]
 
     def test_a_script_with_the_old_password_does_not_lock_the_form(self):
         for _ in range(protection.ATTEMPTS_PER_WINDOW + 1):
-            self.basic_status("Senha-Errada-1!")
+            self.basic_status("Wrong-Password-1!")
         self.assertEqual(self.basic_status(PASSWORD), 429)
-        self.assertEqual(self.sign_in("operador", PASSWORD)[0], 302)
+        self.assertEqual(self.sign_in("operator", PASSWORD)[0], 302)
 
     def test_a_locked_form_does_not_break_monitoring(self):
         for _ in range(protection.ATTEMPTS_PER_WINDOW + 1):
-            self.sign_in("operador", "Senha-Errada-1!")
-        self.assertEqual(self.sign_in("operador", PASSWORD)[0], 429)
+            self.sign_in("operator", "Wrong-Password-1!")
+        self.assertEqual(self.sign_in("operator", PASSWORD)[0], 429)
         self.assertEqual(self.basic_status(PASSWORD), 200)
 
     def test_opening_the_screen_many_times_drops_nobodys_challenge(self):
         for _ in range(protection.FAILURES_BEFORE_CHALLENGE):
-            self.sign_in("operador", "Senha-Errada-1!")
+            self.sign_in("operator", "Wrong-Password-1!")
         challenge = re.search(r'name="challenge" value="([^"]+)"', self.request_page("GET", "/login")[2]).group(1)
         for _ in range(60):
             self.request_page("GET", "/login")
         details = protection.challenge_details(challenge)
         self.assertIsNotNone(details)
-        fields = {"username": "operador", "password": PASSWORD, "challenge": challenge, "answer": details["target"]}
+        fields = {"username": "operator", "password": PASSWORD, "challenge": challenge, "answer": details["target"]}
         self.assertEqual(self.request_page("POST", "/login", urlencode(fields), self.browser())[0], 302)
 
 
 class TestBehindAProxy(_Dashboard):
     def lock_out(self, visitor: str) -> None:
         for _ in range(protection.ATTEMPTS_PER_WINDOW + 1):
-            self.sign_in("operador", "Senha-Errada-1!", **{"X-Forwarded-For": visitor})
+            self.sign_in("operator", "Wrong-Password-1!", **{"X-Forwarded-For": visitor})
 
     def test_without_a_listed_proxy_the_header_does_not_count(self):
         self.lock_out("203.0.113.1")
-        self.assertEqual(self.sign_in("operador", PASSWORD, **{"X-Forwarded-For": "203.0.113.2"})[0], 429)
+        self.assertEqual(self.sign_in("operator", PASSWORD, **{"X-Forwarded-For": "203.0.113.2"})[0], 429)
 
     def test_with_the_proxy_listed_each_visitor_has_its_own_window(self):
         self.start_server(trusted_proxies=module("boundary").parse_trusted_proxies("127.0.0.1"))
         self.lock_out("203.0.113.1")
-        self.assertEqual(self.sign_in("operador", PASSWORD, **{"X-Forwarded-For": "203.0.113.2"})[0], 302)
+        self.assertEqual(self.sign_in("operator", PASSWORD, **{"X-Forwarded-For": "203.0.113.2"})[0], 302)
         # What the visitor writes on the left does not change who they are.
         forged_cookie = {"X-Forwarded-For": "203.0.113.9, 203.0.113.1"}
-        self.assertEqual(self.sign_in("operador", PASSWORD, **forged_cookie)[0], 429)
+        self.assertEqual(self.sign_in("operator", PASSWORD, **forged_cookie)[0], 429)
 
     def test_the_address_that_counts(self):
         boundary = module("boundary")
@@ -343,7 +343,7 @@ class TestBehindAProxy(_Dashboard):
             ("10.1.2.3", ["6.6.6.6, 203.0.113.1, 10.9.9.9"], "203.0.113.1"),
             ("10.1.2.3", ["203.0.113.1", "10.9.9.9"], "203.0.113.1"),
             ("::ffff:127.0.0.1", ["203.0.113.1"], "203.0.113.1"),
-            ("127.0.0.1", ["203.0.113.1, lixo"], "127.0.0.1"),
+            ("127.0.0.1", ["203.0.113.1, junk"], "127.0.0.1"),
             ("127.0.0.1", ["203.0.113.1:4000"], "127.0.0.1"),
             ("127.0.0.1", ["10.0.0.1"], "127.0.0.1"),
             ("127.0.0.1", None, "127.0.0.1"),
@@ -352,11 +352,11 @@ class TestBehindAProxy(_Dashboard):
                 self.assertEqual(boundary.client_ip(peer, forwarded, proxies), expected_value)
 
     def test_trusted_proxies_come_from_the_environment_and_refuse_garbage(self):
-        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "172.18.0.0/16", "ALLOWED_HOSTS": "A.exemplo, b:9090"}):
+        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "172.18.0.0/16", "ALLOWED_HOSTS": "A.example, b:9090"}):
             read_value = config.Settings.from_env()
         self.assertEqual([str(network) for network in read_value.trusted_proxies], ["172.18.0.0/16"])
-        self.assertEqual(read_value.allowed_hosts, ("a.exemplo", "b"))
-        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "meu-proxy"}):
+        self.assertEqual(read_value.allowed_hosts, ("a.example", "b"))
+        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "my-proxy"}):
             with self.assertRaisesRegex(ValueError, "TRUSTED_PROXIES"):
                 config.Settings.from_env()
 
@@ -367,26 +367,26 @@ class TestServedHostNames(_Dashboard):
 
     def test_an_unknown_host_name_gets_421(self):
         for host in ("127.0.0.1:9", "[::1]:9090", "192.168.1.20:9091", "localhost:9090",
-                     "painel-sync:9090", "painel.localhost"):
+                     "dashboard-sync:9090", "dashboard.localhost"):
             with self.subTest(host=host):
                 self.assertEqual(self.status(host), 200)
-        for host in ("rebind.atacante.exemplo:9090", "atacante.exemplo", "[:"):
+        for host in ("rebind.attacker.example:9090", "attacker.example", "[:"):
             with self.subTest(host=host):
                 self.assertEqual(self.status(host), 421)
         # The health probe gives nothing away, and its caller does not always pick the name.
-        self.assertNotEqual(self.status("atacante.exemplo", "/healthz"), 421)
+        self.assertNotEqual(self.status("attacker.example", "/healthz"), 421)
 
     def test_the_public_sso_host_and_the_listed_ones_are_served(self):
-        self.assertEqual(self.status("painel.publico.exemplo"), 421)
+        self.assertEqual(self.status("dashboard.public.example"), 421)
         self.enable_sso()
-        self.assertEqual(self.status("painel.publico.exemplo"), 200)
-        self.start_server(allowed_hosts=module("boundary").parse_allowed_hosts("painel.empresa.exemplo"))
-        self.assertEqual(self.status("Painel.Empresa.exemplo:8443"), 200)
+        self.assertEqual(self.status("dashboard.public.example"), 200)
+        self.start_server(allowed_hosts=module("boundary").parse_allowed_hosts("dashboard.company.example"))
+        self.assertEqual(self.status("Dashboard.Company.example:8443"), 200)
 
     def test_not_even_basic_auth_acts_for_an_unknown_host(self):
-        headers = dict(basic("operador", PASSWORD), **{
-            "Host": "rebind.atacante.exemplo",
-            "Origin": "http://rebind.atacante.exemplo",
+        headers = dict(basic("operator", PASSWORD), **{
+            "Host": "rebind.attacker.example",
+            "Origin": "http://rebind.attacker.example",
             "Content-Type": "application/x-www-form-urlencoded",
         })
         self.assertEqual(self.swap(headers)[0], 421)
@@ -432,7 +432,7 @@ class TestConnectionsAndDeadline(_Dashboard):
 
     def test_the_whole_request_has_a_deadline(self):
         with mock.patch.object(web.DashboardHandler, "REQUEST_DEADLINE", 1.0, create=True):
-            self.assertTrue(self.drip_feed(b"GET /robots.txt HTTP/1.1\r\nX-Gota: "))
+            self.assertTrue(self.drip_feed(b"GET /robots.txt HTTP/1.1\r\nX-Drip: "))
             self.assertTrue(self.drip_feed(
                 b"POST /login HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4000\r\n\r\n"
             ))
@@ -446,7 +446,7 @@ class TestWhatThePageRuns(_Dashboard):
         yield self.request_page("GET", "/", headers={"Cookie": cookie})
         yield self.request_page("GET", "/credentials-updated")
         for _ in range(protection.FAILURES_BEFORE_CHALLENGE):
-            self.sign_in("operador", "Senha-Errada-1!")
+            self.sign_in("operator", "Wrong-Password-1!")
         yield self.request_page("GET", "/login")
 
     def test_every_script_is_in_the_policy_and_the_cdn_has_integrity(self):
@@ -477,17 +477,17 @@ class TestLogLines(_Dashboard):
     def test_reaching_the_cap_leaves_a_single_line(self):
         with self.assertLogs(logs.get_logger(), level="WARNING") as captured:
             for _ in range(protection.ATTEMPTS_PER_WINDOW + 4):
-                self.sign_in("operador", "Senha-Errada-1!")
+                self.sign_in("operator", "Wrong-Password-1!")
             for _ in range(protection.ATTEMPTS_PER_WINDOW + 4):
-                self.request_page("GET", "/api/status", headers=basic("operador", "Senha-Errada-1!"))
-        self.assertEqual(len(self.lines(captured, "teto de tentativas atingido, de 127.0.0.1")), 1)
-        self.assertEqual(len(self.lines(captured, "teto de tentativas atingido na porta Basic")), 1)
+                self.request_page("GET", "/api/status", headers=basic("operator", "Wrong-Password-1!"))
+        self.assertEqual(len(self.lines(captured, "attempt cap reached, from 127.0.0.1")), 1)
+        self.assertEqual(len(self.lines(captured, "attempt cap reached at the Basic door")), 1)
 
     def test_a_refused_challenge_leaves_a_log_line(self):
         with self.assertLogs(logs.get_logger(), level="WARNING") as captured:
             for _ in range(protection.FAILURES_BEFORE_CHALLENGE + 1):
-                self.sign_in("operador", "Senha-Errada-1!")
-        self.assertEqual(len(self.lines(captured, "desafio recusado")), 1)
+                self.sign_in("operator", "Wrong-Password-1!")
+        self.assertEqual(len(self.lines(captured, "challenge refused")), 1)
 
 
 class TestOwnerOnlyFiles(unittest.TestCase):
@@ -518,12 +518,12 @@ class TestOwnerOnlyFiles(unittest.TestCase):
 
     def test_the_preference_db_does_not_change_the_target_of_a_link(self):
         with tempfile.TemporaryDirectory() as folder:
-            target, link = os.path.join(folder, "alheio"), os.path.join(folder, prefs.PREFS_FILE_NAME)
+            target, link = os.path.join(folder, "someone-elses"), os.path.join(folder, prefs.PREFS_FILE_NAME)
             with open(target, "w", encoding="utf-8"):
                 pass
             os.chmod(target, 0o644)
             os.symlink(target, link)
-            prefs.get_preference(link, "qualquer")
+            prefs.get_preference(link, "anything")
             self.assertEqual(self.mode(target), 0o644)
 
 
@@ -536,7 +536,7 @@ class TestDiscoveryDoesNotLoopBack(unittest.TestCase):
 
         for target in ("http://127.0.0.1:9/x", "http://localhost/x", "https://127.0.0.1/x"):
             with self.subTest(target=target):
-                self.assertIsNone(follow("https://idp.exemplo/.well-known/openid-configuration", target))
+                self.assertIsNone(follow("https://idp.example/.well-known/openid-configuration", target))
         self.assertIsNotNone(follow("http://127.0.0.1:8/a", "http://127.0.0.1:9/b"))
 
 
@@ -554,7 +554,7 @@ class TestSsoHasItsOwnWindow(_Dashboard):
         embedded = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Dest": "image"}
         for _ in range(protection.ATTEMPTS_PER_WINDOW * 2):
             self.request_page("GET", "/sso/oidc/callback?code=x&state=y", headers=embedded)
-        self.assertEqual(self.sign_in("operador", PASSWORD)[0], 302)
+        self.assertEqual(self.sign_in("operator", PASSWORD)[0], 302)
 
 
     def test_another_site_cannot_spend_the_sso_ceiling_through_the_return_routes(self):

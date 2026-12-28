@@ -10,6 +10,7 @@ from .gateway import COUNTERS, DETAIL_LIMIT, GatewayError, SyncEngine, log_msg
 from .identity import GATEWAY_NAME, PRODUCT_NAME
 from .gateway import SEVERITY_INCOHERENT, SEVERITY_UNCAPPED, evaluate
 from .logs import setup_logging
+from .prefs import settle_language
 
 
 def print_status(settings: Settings) -> int:
@@ -25,7 +26,7 @@ def print_status(settings: Settings) -> int:
             if error.status is not None:
                 print(f"[ERROR] {GATEWAY_NAME}: {error}", file=sys.stderr)
                 return 2
-        print(f"[ERROR] Proxy {GATEWAY_NAME} inacessível em {settings.litellm_url}", file=sys.stderr)
+        print(f"[ERROR] Proxy {GATEWAY_NAME} unreachable at {settings.litellm_url}", file=sys.stderr)
         return 2
 
     try:
@@ -38,7 +39,7 @@ def print_status(settings: Settings) -> int:
 
     width = 78
     print("\n" + "=" * width)
-    print("[*] LITELLMRTKSYNC · ESTADO DO PROXY LITELLM")
+    print("[*] LITELLMRTKSYNC · LITELLM PROXY STATUS")
     print(f"   Proxy: {settings.litellm_url}")
     print("=" * width)
 
@@ -48,33 +49,33 @@ def print_status(settings: Settings) -> int:
     # The findings below call teams by their alias: the table has to as well.
     team_names = {t.get("team_id"): t.get("team_alias") for t in teams if isinstance(t, dict)}
     digest = summarize(virtual_keys, settings.refresh_margin)
-    print(f"\n[*] Chaves virtuais ({len(virtual_keys)}):")
-    print(f"  {'APELIDO':<26} {'TIME':<18} {'ESTADO':<14} {'VALIDADE'}")
+    print(f"\n[*] Virtual keys ({len(virtual_keys)}):")
+    print(f"  {'ALIAS':<26} {'TEAM':<18} {'STATUS':<14} {'EXPIRY'}")
     print("  " + "-" * (width - 4))
     for key in virtual_keys:
         remaining = key.remaining_seconds
         if key.expiry_unreadable:
-            expiry = "validade ilegível"
+            expiry = "unreadable expiry"
         elif remaining is None:
-            expiry = "sem validade declarada"
+            expiry = "no declared expiry"
         elif remaining <= 0:
-            expiry = "vencida"
+            expiry = "expired"
         else:
             expiry = f"{remaining // 3600}h {(remaining % 3600) // 60}min"
         team = team_names.get(key.team_id) or key.team_id or "-"
         print(f"  {key.alias[:25]:<26} {str(team)[:17]:<18} "
               f"{key.health_status(settings.refresh_margin):<14} {expiry}")
 
-    print("\n[*] Resumo: " + ", ".join(f"{v} {k}" for k, v in digest.items() if v))
-    print(f"[*] Times: {len(teams)}   Modelos cadastrados: {len(models)}")
+    print("\n[*] Summary: " + ", ".join(f"{v} {k}" for k, v in digest.items() if v))
+    print(f"[*] Teams: {len(teams)}   Registered models: {len(models)}")
 
     report = evaluate(keys, teams, settings.platform_caps())
     incoherences = report.by_severity(SEVERITY_INCOHERENT)
     uncapped = report.by_severity(SEVERITY_UNCAPPED)
 
-    print(f"\n[*] Coerência dos limites ({report.keys_checked} chave(s) avaliada(s)):")
+    print(f"\n[*] Limit coherence ({report.keys_checked} key(s) evaluated):")
     if not incoherences and not uncapped:
-        print("  Nenhuma incoerência: todo limite respeita o nível acima.")
+        print("  No incoherence: every limit respects the level above.")
     for finding in incoherences:
         print(f"  [INCOHERENT] {finding.message}")
     for finding in uncapped:
@@ -90,7 +91,7 @@ def run_daemon(settings: Settings) -> None:
 
     def on_signal(marker, frame):
         nonlocal running
-        print(f"\n[!] Sinal {marker} recebido. Encerrando o {PRODUCT_NAME}...", flush=True)
+        print(f"\n[!] Signal {marker} received. Shutting down {PRODUCT_NAME}...", flush=True)
         running = False
 
     signal.signal(signal.SIGINT, on_signal)
@@ -101,8 +102,8 @@ def run_daemon(settings: Settings) -> None:
     print(f"   Proxy:     {settings.litellm_url}", flush=True)
     # Both intervals show up because who drives the cycle changes: with the
     # dashboard up and CRON_ENABLED=1, the real cadence is the scheduler's.
-    print(f"   Intervalo: {settings.sync_interval}s · Cron: {settings.cron_interval}s "
-          f"· Margem: {settings.refresh_margin}s", flush=True)
+    print(f"   Interval: {settings.sync_interval}s · Cron: {settings.cron_interval}s "
+          f"· Margin: {settings.refresh_margin}s", flush=True)
     print("=" * 70, flush=True)
 
     server = None
@@ -153,14 +154,14 @@ def recovery_notice(file_path: str, value: str) -> str:
         saved = False
     if saved:
         return (
-            "[AUTH] Credencial de recuperação gerada para o usuário 'admin'. Leia com: "
-            "docker exec <container> cat %s  (ou fixe a sua com DASHBOARD_RECOVERY_HASH)"
+            "[AUTH] Recovery credential generated for user 'admin'. Read it with: "
+            "docker exec <container> cat %s  (or set your own with DASHBOARD_RECOVERY_HASH)"
         )
     return (
-        "[AUTH] Credencial de recuperação gerada para o usuário 'admin', mas não foi possível "
-        "gravá-la em %s (este processo não consegue escrever ali): ela vale só até este "
-        "processo terminar e não pode ser lida. Aponte DATA_DIR para uma pasta em que este "
-        "processo escreva, ou fixe a sua com DASHBOARD_RECOVERY_HASH"
+        "[AUTH] Recovery credential generated for user 'admin', but it could not be "
+        "written to %s (this process cannot write there): it is only valid until this "
+        "process ends and cannot be read. Point DATA_DIR at a folder this "
+        "process can write to, or set your own with DASHBOARD_RECOVERY_HASH"
     )
 
 
@@ -168,20 +169,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         prog=PRODUCT_NAME.lower(),
         description=(
-            f"{PRODUCT_NAME} · inspeção de chaves virtuais, "
-            f"credenciais e limites do {GATEWAY_NAME}"
+            f"{PRODUCT_NAME} · inspection of virtual keys, "
+            f"credentials and limits of {GATEWAY_NAME}"
         ),
     )
     parser.add_argument(
-        "--url", help=f"Endereço do proxy {GATEWAY_NAME} (padrão: LITELLM_URL)"
+        "--url", help=f"Address of the {GATEWAY_NAME} proxy (default: LITELLM_URL)"
     )
-    parser.add_argument("--status", action="store_true", help="Imprime o estado e sai")
-    parser.add_argument("--once", action="store_true", help="Executa um ciclo e sai")
-    parser.add_argument("--daemon", action="store_true", help="Modo contínuo (padrão)")
-    parser.add_argument("--interval", type=int, help="Intervalo entre ciclos, em segundos")
-    parser.add_argument("--margin", type=int, help="Margem de aviso de vencimento, em segundos")
-    parser.add_argument("--no-web", action="store_true", help="Desliga o painel embutido")
-    parser.add_argument("--port", type=int, help="Porta do painel embutido")
+    parser.add_argument("--status", action="store_true", help="Print the status and exit")
+    parser.add_argument("--once", action="store_true", help="Run one cycle and exit")
+    parser.add_argument("--daemon", action="store_true", help="Continuous mode (default)")
+    parser.add_argument("--interval", type=int, help="Interval between cycles, in seconds")
+    parser.add_argument("--margin", type=int, help="Expiry warning margin, in seconds")
+    parser.add_argument("--no-web", action="store_true", help="Disable the built-in dashboard")
+    parser.add_argument("--port", type=int, help="Port of the built-in dashboard")
 
     args = parser.parse_args()
     try:
@@ -189,7 +190,7 @@ def main() -> None:
     except ValueError as error:
         # An environment value that cannot be used: one line saying which one, instead
         # of a traceback at startup.
-        print(f"[ERROR] Configuração inválida: {error}", file=sys.stderr)
+        print(f"[ERROR] Invalid configuration: {error}", file=sys.stderr)
         sys.exit(2)
 
     # Options are applied BEFORE persistent state is resolved: with a different data
@@ -200,7 +201,7 @@ def main() -> None:
     if args.interval is not None:
         if args.interval <= 0:
             # Zero or negative would turn into a loop hammering the proxy with no pause.
-            parser.error(f"--interval {args.interval}: precisa ser maior que zero (segundos entre ciclos)")
+            parser.error(f"--interval {args.interval}: must be greater than zero (seconds between cycles)")
         settings.sync_interval = args.interval
         # The scheduler reads cron_interval, derived from the environment before this.
         settings.cron_interval = args.interval
@@ -219,7 +220,7 @@ def main() -> None:
             # a malformed payload from the proxy is an operational error, exit 2.
             detail = " ".join(str(error).split())[:DETAIL_LIMIT]
             print(
-                f"[ERROR] {GATEWAY_NAME}: erro inesperado ({type(error).__name__}): {detail}",
+                f"[ERROR] {GATEWAY_NAME}: unexpected error ({type(error).__name__}): {detail}",
                 file=sys.stderr,
             )
             code = 2
@@ -227,6 +228,8 @@ def main() -> None:
 
     logger = setup_logging(settings.get_log_dir())
 
+    # Before anything writes to the data folder or opens the preference database.
+    settle_language(settings.get_prefs_path(), settings.get_recovery_file_path())
     value, generated = settings.ensure_recovery_hash()
     if generated and value:
         # The value does NOT go to the log: it is a working credential, and the
@@ -241,8 +244,8 @@ def main() -> None:
         count = {name: "?" if name in result.get("unknown", ()) else result[name] for name in COUNTERS}
         log_msg(
             "INFO",
-            f"Ciclo concluído: {count['keys']} chave(s), {count['models']} modelo(s), "
-            f"{count['expiring']} vencendo, {count['limit_findings']} incoerência(s) de limite.",
+            f"Cycle finished: {count['keys']} key(s), {count['models']} model(s), "
+            f"{count['expiring']} expiring, {count['limit_findings']} limit incoherence(s).",
         )
         # Zero only when keys, teams and models were read with no fatal error; a cycle
         # with any lost read, or an interrupted one, exits with 1.

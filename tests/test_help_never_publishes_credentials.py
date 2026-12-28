@@ -64,7 +64,7 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
         self.assertEqual(
             finding_count,
             [],
-            "texto de ajuda anunciando credencial:\n  " + "\n  ".join(finding_count),
+            "help text announcing a credential:\n  " + "\n  ".join(finding_count),
         )
 
     def test_the_default_password_in_code_stays_empty(self):
@@ -73,7 +73,7 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
         self.assertRegex(
             config,
             r'dashboard_password:\s*str\s*=\s*""',
-            "o padrão tem de ser vazio: qualquer valor aqui é credencial de fábrica",
+            "the default has to be empty: any value here is a factory credential",
         )
 
 
@@ -87,7 +87,7 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
 
         passwords = real_passwords_of_this_install()
         if not passwords:
-            self.skipTest("sem .env nesta máquina: nada a comparar")
+            self.skipTest("no .env on this machine: nothing to compare")
 
         try:
             output = subprocess.run(
@@ -101,7 +101,7 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
             # tracked, the scan would measure the disk -- where .env lives on purpose -- and
             # would accuse exactly the file that is supposed to hold the password. Skipping
             # is more honest than measuring the wrong thing.
-            self.skipTest("git indisponível: não dá para saber o que é versionado")
+            self.skipTest("git unavailable: there is no way to know what is versioned")
         tracked = output.stdout.split()
 
         finding_count = []
@@ -113,8 +113,8 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
                 continue
             for password in passwords:
                 if password in text:
-                    finding_count.append(f"{relative}: contém uma credencial do .env")
-        self.assertEqual(finding_count, [], "credencial real em arquivo versionado:\n  " + "\n  ".join(finding_count))
+                    finding_count.append(f"{relative}: contains a credential from .env")
+        self.assertEqual(finding_count, [], "real credential in a versioned file:\n  " + "\n  ".join(finding_count))
 
 
 if __name__ == "__main__":

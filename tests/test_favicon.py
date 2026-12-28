@@ -39,7 +39,7 @@ class EveryPageHasAnIcon(unittest.TestCase):
         # only match at the first character of the file.
         self.assertIsNotNone(
             re.search(r'^FAVICON = \(\n\s+"data:image/svg\+xml,', self.source, re.M),
-            "o ícone tem de ser uma constante no topo do módulo",
+            "the icon has to be a constant at the top of the module",
         )
 
     def test_every_served_document_declares_the_icon(self):
@@ -49,8 +49,8 @@ class EveryPageHasAnIcon(unittest.TestCase):
         self.assertEqual(
             icons,
             heads,
-            f"{heads} documentos servidos e {icons} declarações de ícone: "
-            "a aba de algum deles fica com o ícone genérico",
+            f"{heads} documents served and {icons} icon declarations: "
+            "the tab of one of them is left with the generic icon",
         )
 
     def test_the_icon_needs_no_request(self):
@@ -58,7 +58,7 @@ class EveryPageHasAnIcon(unittest.TestCase):
         module = importlib.import_module(f"{PACKAGE_DIR.name}.render")
         self.assertTrue(
             module.FAVICON.startswith("data:"),
-            "o ícone precisa ser data URI: qualquer URL seria buscada e levaria 401",
+            "the icon has to be a data URI: any URL would be fetched and get a 401",
         )
 
 

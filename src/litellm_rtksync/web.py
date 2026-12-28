@@ -206,9 +206,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             # counting the ones that succeed would make monitoring use up the window.
             protection.register_attempt(key)
             now_full = protection.window_exhausted(key)[0]
-        get_logger().warning("[LOGIN] credencial recusada na porta Basic, de %s", address)
+        get_logger().warning("[LOGIN] credential refused at the Basic door, from %s", address)
         if now_full:
-            get_logger().warning("[LOGIN] teto de tentativas atingido na porta Basic, de %s", address)
+            get_logger().warning("[LOGIN] attempt cap reached at the Basic door, from %s", address)
         return False
 
     def check_basic(self, user: str, password: str) -> bool:
@@ -376,7 +376,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return False
         if boundary.should_warn(header):
             get_logger().warning(
-                "[DASHBOARD] pedido recusado: o Host %s não está em ALLOWED_HOSTS", header
+                "[DASHBOARD] request refused: the Host %s is not in ALLOWED_HOSTS", header
             )
         lang = self.resolve_language()
         self.respond_html(
@@ -782,7 +782,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 challenge, answer, protection.difficulty_for(address)
             ):
                 protection.record_failure(address)
-                get_logger().warning("[LOGIN] desafio recusado no formulário, de %s", address)
+                get_logger().warning("[LOGIN] challenge refused on the form, from %s", address)
                 self.serve_login_page(translate("auth.challenge_failed", self.resolve_language()))
                 return
 
@@ -803,7 +803,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             # A single message for wrong user and wrong password: telling them apart tells
             # whoever is trying which half they already got right.
             protection.record_failure(address)
-            get_logger().warning("[LOGIN] credencial recusada no formulário, de %s", address)
+            get_logger().warning("[LOGIN] credential refused on the form, from %s", address)
             self.serve_login_page(translate("auth.login_failed", self.resolve_language()))
             return
 
@@ -824,14 +824,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if allowed:
             return True
         if protection.just_went_over_the_cap(address):
-            get_logger().warning("[LOGIN] teto de tentativas atingido, de %s", address)
+            get_logger().warning("[LOGIN] attempt cap reached, from %s", address)
         self.send_429(retry_after)
         return False
 
     def handle_logout(self) -> None:
         """Ends the session on the server and erases the cookie. Basic Auth has no equivalent."""
         if not boundary.sign_out_allowed(self.command, self.headers):
-            self.send_error(HTTPStatus.FORBIDDEN, "Sign-out refused: use the panel's button")
+            self.send_error(HTTPStatus.FORBIDDEN, "Sign-out refused: use the dashboard's button")
             return
         session.end_session(session.session_from_header(self.headers.get("Cookie", "")))
         self.authenticated_user = ""
@@ -868,7 +868,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         Nothing that passes through here carries a credential: neither the `code`, nor
         the tokens, nor the client secret. What is recorded is the step that failed.
         """
-        get_logger().warning("[SSO] fluxo recusado: %s", reason)
+        get_logger().warning("[SSO] flow refused: %s", reason)
 
     def refuse_sso(self) -> None:
         """A SINGLE message for every failure of the federated flow.
@@ -905,7 +905,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
         body = self.landing_page(lang)
         # The "sso:" prefix marks in the footer and the log who came in through the
         # federated door, without inventing a second form of session: it is the same cookie.
-        get_logger().info("[SSO] sessão emitida para uma identidade federada")
+        get_logger().info("[SSO] session issued for a federated identity")
         self.send_response(HTTPStatus.OK)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -1043,17 +1043,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 session.state_from_header(self.headers.get("Cookie", ""))
             )
             if not stored:
-                raise sso.SSOFailure("volta sem cookie de estado íntegro")
+                raise sso.SSOFailure("return without an intact state cookie")
             # Single use, and consumed BEFORE any other check.
             if sso.state_already_used(stored["state"]):
-                raise sso.SSOFailure("estado já gasto: volta repetida")
+                raise sso.SSOFailure("state already spent: repeated return")
             if not sso.same_text((query.get("state") or [""])[0], stored["state"]):
-                raise sso.SSOFailure("state da query difere do state do cookie")
+                raise sso.SSOFailure("query state differs from the cookie state")
             if query.get("error"):
-                raise sso.SSOFailure("o provedor devolveu erro na volta")
+                raise sso.SSOFailure("the provider returned an error on the way back")
             code = (query.get("code") or [""])[0]
             if not code:
-                raise sso.SSOFailure("volta sem code")
+                raise sso.SSOFailure("return without code")
 
             document = sso.discover(cfg_obj.issuer)
             secret, _ = sso.read_secret(self.settings.get_sso_secret_path())
@@ -1063,7 +1063,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             userinfo = sso.fetch_userinfo(document, tokens["access_token"])
             email = sso.email_from_userinfo(userinfo, payload)
             if not sso.email_allowed(email, cfg_obj):
-                raise sso.SSOFailure("e-mail fora da lista de autorizados")
+                raise sso.SSOFailure("email not on the allowed list")
         except sso.SSOFailure as error:
             self.record_sso_failure(error)
             self.refuse_sso()
@@ -1126,13 +1126,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
         try:
             saml_response = (fields.get("SAMLResponse") or [""])[0]
             if not saml_response:
-                raise sso.SSOFailure("POST no ACS sem SAMLResponse")
+                raise sso.SSOFailure("POST to the ACS without SAMLResponse")
             identifier = sso.in_response_to(saml_response)
             if not sso.consume_pending(identifier):
-                raise sso.SSOFailure("InResponseTo desconhecido, gasto ou fora do prazo")
+                raise sso.SSOFailure("InResponseTo unknown, spent or expired")
             email = sso.process_saml_response(cfg_obj, saml_response, identifier)
             if not sso.email_allowed(email, cfg_obj):
-                raise sso.SSOFailure("e-mail fora da lista de autorizados")
+                raise sso.SSOFailure("email not on the allowed list")
         except sso.SSOFailure as error:
             self.record_sso_failure(error)
             self.refuse_sso()
@@ -1295,7 +1295,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         sso.clear_discovery_cache()
         self._sso_config_cache = None
-        get_logger().info("[SSO] configuração atualizada")
+        get_logger().info("[SSO] configuration updated")
         self.redirect_to_dashboard("success", translate("sso.saved", lang))
 
     def handle_sso_test_oidc(self, body: bytes) -> None:
@@ -1509,7 +1509,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
             protection.clear_after_success(address)
             return True
         protection.record_failure(address)
-        get_logger().warning("[LOGIN] senha atual errada na troca de senha, de %s", address)
+        get_logger().warning("[LOGIN] wrong current password on password change, from %s", address)
         refusal()
         return False
 

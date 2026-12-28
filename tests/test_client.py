@@ -38,9 +38,9 @@ def opener_for(mapping, record=None):
         for prefix, response in mapping.items():
             if path.startswith(prefix.lstrip("/")) or path.startswith(prefix):
                 if isinstance(response, int):
-                    raise urllib.error.HTTPError(request.full_url, response, "erro", {}, None)
+                    raise urllib.error.HTTPError(request.full_url, response, "error", {}, None)
                 return FakeResponse(json.dumps(response).encode())
-        raise urllib.error.HTTPError(request.full_url, 404, "nao encontrado", {}, None)
+        raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, None)
 
     return open_url
 
@@ -80,7 +80,7 @@ class TestPagination(unittest.TestCase):
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         self.assertEqual(len(requested), 3)
-        self.assertIn("a leitura foi interrompida", str(ctx.exception))
+        self.assertIn("the read was stopped", str(ctx.exception))
         self.assertEqual(ctx.exception.status, 200)
         self.assertGreaterEqual(cap, 10_000)
         # Liveliness answers, and still the key read does not complete.
@@ -100,7 +100,7 @@ class TestPagination(unittest.TestCase):
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         self.assertEqual(len(requested), 2)
-        self.assertIn("as mesmas chaves da página anterior", str(ctx.exception))
+        self.assertIn("the same keys as on the page before", str(ctx.exception))
         self.assertEqual(ctx.exception.status, 200)
         self.assertFalse(client.health())
 
@@ -116,7 +116,7 @@ class TestPagination(unittest.TestCase):
                 client = GatewayClient("http://proxy:4000", "mk", opener=open_url)
                 with self.assertRaises(GatewayError) as ctx:
                     client.list_keys()
-                self.assertIn(f"total_pages que não é um número de páginas ({type(total).__name__})", str(ctx.exception))
+                self.assertIn(f"total_pages that is not a number of pages ({type(total).__name__})", str(ctx.exception))
                 self.assertEqual(ctx.exception.status, 200)
                 self.assertFalse(client.health())
 
@@ -152,17 +152,17 @@ class TestPagination(unittest.TestCase):
         client = GatewayClient(
             "http://proxy:4000", "mk",
             opener=opener_for({
-                "/key/list": {"keys": ["hash-falso-um", "hash-falso-dois"], "total_pages": 1},
+                "/key/list": {"keys": ["fake-hash-one", "fake-hash-two"], "total_pages": 1},
                 "/health/liveliness": "I'm alive!",
             }),
         )
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         message = str(ctx.exception)
-        self.assertIn("2 chave(s) só como identificador", message)
+        self.assertIn("2 key(s) as identifiers only", message)
         self.assertIn("return_full_object", message)
         # A key identifier is not log text.
-        self.assertNotIn("hash-falso", message)
+        self.assertNotIn("fake-hash", message)
         self.assertEqual(ctx.exception.status, 200)
         # Like every 200 response that does not serve the read, it disproves `health()`.
         self.assertFalse(client.health())
@@ -170,7 +170,7 @@ class TestPagination(unittest.TestCase):
 
 class TestErrors(unittest.TestCase):
     def test_a_rejected_master_key_says_so(self):
-        client = GatewayClient("http://proxy:4000", "errada", opener=opener_for({"/key/list": 401}))
+        client = GatewayClient("http://proxy:4000", "wrong", opener=opener_for({"/key/list": 401}))
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         self.assertIn("master key", str(ctx.exception))
@@ -178,16 +178,16 @@ class TestErrors(unittest.TestCase):
 
     def test_an_unreachable_proxy_is_reported_as_such(self):
         def open_url(request, timeout=None):
-            raise urllib.error.URLError("conexao recusada")
+            raise urllib.error.URLError("connection refused")
 
         client = GatewayClient("http://proxy:4000", "mk", opener=open_url)
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
-        self.assertIn("inacessível", str(ctx.exception))
+        self.assertIn("unreachable", str(ctx.exception))
 
     def test_health_answers_false_instead_of_raising(self):
         def open_url(request, timeout=None):
-            raise urllib.error.URLError("fora do ar")
+            raise urllib.error.URLError("down")
 
         self.assertFalse(GatewayClient("http://proxy:4000", opener=open_url).health())
 
@@ -205,7 +205,7 @@ class TestErrors(unittest.TestCase):
                 with self.assertRaises(GatewayError) as ctx:
                     client.list_keys()
                 message = str(ctx.exception)
-                self.assertIn(f"resposta que não é HTTP: {type(error).__name__}", message)
+                self.assertIn(f"the answer is not HTTP: {type(error).__name__}", message)
                 self.assertIsNone(ctx.exception.status)
                 # The error text is whatever the other side sent: it does not go to the log.
                 self.assertNotIn("SSH-2.0", message)
@@ -220,9 +220,9 @@ class TestErrors(unittest.TestCase):
                 with self.assertRaises(GatewayError) as ctx:
                     client.list_keys()
                 message = str(ctx.exception)
-                self.assertIn(f"a requisição não pôde ser montada ({kind})", message)
+                self.assertIn(f"the request could not be built ({kind})", message)
                 self.assertIn("LITELLM_URL", message)
-                self.assertNotIn("resposta que não é HTTP", message)
+                self.assertNotIn("the answer is not HTTP", message)
                 self.assertIsNone(ctx.exception.status)
 
     def test_an_older_version_without_the_credentials_route_returns_empty(self):
@@ -237,7 +237,7 @@ class TestErrors(unittest.TestCase):
         client = GatewayClient("http://proxy:4000", "mk", opener=open_url)
         with self.assertRaises(GatewayError) as ctx:
             client.list_teams()
-        self.assertIn("não é JSON", str(ctx.exception))
+        self.assertIn("not JSON", str(ctx.exception))
 
 
 class TestRedirects(unittest.TestCase):
@@ -246,7 +246,7 @@ class TestRedirects(unittest.TestCase):
     def test_a_redirect_is_reported_with_its_destination_and_what_to_do(self):
         def open_url(request, timeout=None):
             raise urllib.error.HTTPError(
-                request.full_url, 302, "Found", {"Location": "https://outro.invalid/login"}, None
+                request.full_url, 302, "Found", {"Location": "https://other.invalid/login"}, None
             )
 
         client = GatewayClient("http://proxy:4000", "sk-master-secreta", opener=open_url)
@@ -254,11 +254,11 @@ class TestRedirects(unittest.TestCase):
             client.list_keys()
         message = str(ctx.exception)
         self.assertEqual(ctx.exception.status, 302)
-        self.assertIn("/key/list: LITELLM_URL redirecionou para https://outro.invalid/login", message)
+        self.assertIn("/key/list: LITELLM_URL redirected to https://other.invalid/login", message)
         self.assertIn("HTTP 302", message)
-        self.assertIn("apontar direto para o proxy", message)
+        self.assertIn("point straight at the proxy", message)
         self.assertNotIn("sk-master-secreta", message)
-        self.assertNotIn("inacessível", message)
+        self.assertNotIn("unreachable", message)
         self.assertFalse(client.health())
 
     def test_a_redirect_without_a_location_is_still_an_error(self):
@@ -268,11 +268,11 @@ class TestRedirects(unittest.TestCase):
         client = GatewayClient("http://proxy:4000", "mk", opener=open_url)
         with self.assertRaises(GatewayError) as ctx:
             client.list_teams()
-        self.assertIn("redirecionou para destino não informado", str(ctx.exception))
+        self.assertIn("redirected to an unnamed destination", str(ctx.exception))
 
     def test_the_destination_reaches_the_log_as_one_harmless_line(self):
         """The `Location` comes from whoever answered: no line break, no terminal escape, no unbounded size."""
-        forged_cookie = "https://outro.invalid/\r\n [2026-01-01 00:00:00] [INFO] tudo certo\x1b[2K" + "a" * 500
+        forged_cookie = "https://other.invalid/\r\n [2026-01-01 00:00:00] [INFO] all good\x1b[2K" + "a" * 500
 
         def open_url(request, timeout=None):
             raise urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": forged_cookie}, None)
@@ -281,7 +281,7 @@ class TestRedirects(unittest.TestCase):
         with self.assertRaises(GatewayError) as ctx:
             client.list_keys()
         message = str(ctx.exception)
-        self.assertIn("redirecionou para https://outro.invalid/", message)
+        self.assertIn("redirected to https://other.invalid/", message)
         self.assertTrue(message.isprintable(), repr(message))
         # The destination is cut at 160 characters; the rest of the sentence is still there.
         self.assertLess(len(message), 300)
@@ -334,7 +334,7 @@ class TestRedirects(unittest.TestCase):
                             with self.assertRaises(GatewayError) as ctx:
                                 client.list_teams()
                             self.assertEqual(ctx.exception.status, code)
-                            self.assertIn(f"redirecionou para {redirect_url}/team/list", str(ctx.exception))
+                            self.assertIn(f"redirected to {redirect_url}/team/list", str(ctx.exception))
                     self.assertFalse(client.health())
                 finally:
                     for s in (target_server, origin):
@@ -342,7 +342,7 @@ class TestRedirects(unittest.TestCase):
                     for t in threads:
                         t.join()
 
-        self.assertEqual(received_at_target, [], "o destino do redirecionamento foi contatado")
+        self.assertEqual(received_at_target, [], "the redirect destination was contacted")
         self.assertEqual(received_at_origin, ["/team/list"] * 5)
 
 

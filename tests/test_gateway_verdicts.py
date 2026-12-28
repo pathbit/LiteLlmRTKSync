@@ -95,10 +95,10 @@ class PlatformCeiling(unittest.TestCase):
         findings = evaluate([], [{"team_id": "t", "team_alias": "roomy", "rpm_limit": 250}],
                            {"rpm_limit": 100}).by_severity(SEVERITY_INCOHERENT)
         message = findings[0].message
-        # Portuguese in the log and in `--status`, like the rest of the report;
+        # English in the log and in `--status`, like the rest of the report;
         # the page asks for its own language.
-        self.assertIn("o time 'roomy'", message)
-        self.assertIn("O gateway não o aplica", message)
+        self.assertIn("team 'roomy'", message)
+        self.assertIn("The gateway does not apply it", message)
         english = message.in_language("en")
         self.assertIn("team 'roomy'", english)
         self.assertIn("does not apply it", english)

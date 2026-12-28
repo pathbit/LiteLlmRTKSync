@@ -27,17 +27,17 @@ SIBLINGS = ("9RTKSync", "OmniRTKSync", "LiteLlmRTKSync")
 # that some explicit request created go in here -- so the test also documents
 # why each one exists.
 REQUIRED_ROUTES = {
-    "/": "a tela inicial",
-    "/login": "o formulário próprio, que substituiu o Basic Auth",
-    "/logout": "sair de verdade, limpando a sessão",
-    "/healthz": "a sonda que o compose usa",
-    "/robots.txt": "inibir indexação",
-    "/favicon.ico": "o ícone da aba -- responde 204, porque o ícone real é\n                     um data URI embutido no HTML",
-    "/sso/oidc/start": "a ida ao provedor OIDC",
-    "/sso/oidc/callback": "a volta do provedor OIDC",
-    "/sso/saml/start": "a ida ao provedor SAML2",
-    "/sso/saml/acs": "o Assertion Consumer Service, a volta do SAML2",
-    "/sso/saml/metadata": "o metadata que o provedor SAML2 consome",
+    "/": "the home screen",
+    "/login": "the form of our own, which replaced Basic Auth",
+    "/logout": "really sign out, clearing the session",
+    "/healthz": "the probe that compose uses",
+    "/robots.txt": "prevent indexing",
+    "/favicon.ico": "the tab icon -- answers 204, because the real icon is\n                     a data URI embedded in the HTML",
+    "/sso/oidc/start": "the trip to the OIDC provider",
+    "/sso/oidc/callback": "the return from the OIDC provider",
+    "/sso/saml/start": "the trip to the SAML2 provider",
+    "/sso/saml/acs": "the Assertion Consumer Service, the SAML2 return",
+    "/sso/saml/metadata": "the metadata that the SAML2 provider consumes",
 }
 
 
@@ -88,7 +88,7 @@ def covered_by_prefix(route, routes):
 class AllThreeServeTheSameRoutes(unittest.TestCase):
     def setUp(self):
         self.my_package = package_of(ROOT)
-        self.assertIsNotNone(self.my_package, "este repositório não tem src/<pacote>/identity.py")
+        self.assertIsNotNone(self.my_package, "this repository has no src/<package>/identity.py")
         self.my_routes = routes_of(self.my_package / "web.py")
 
     def test_serves_every_required_route(self):
@@ -96,10 +96,10 @@ class AllThreeServeTheSameRoutes(unittest.TestCase):
             with self.subTest(route=route):
                 self.assertTrue(
                     route in self.my_routes or covered_by_prefix(route, self.my_routes),
-                    f"{route} não é servida aqui -- ela existe para {reason}. Se o "
-                    f"código por trás dela já está no repositório e só falta a "
-                    f"rota, o produto tem a funcionalidade e nenhuma porta para "
-                    f"ela: foi o que aconteceu com o SAML2.",
+                    f"{route} is not served here -- it exists for: {reason}. If the "
+                    f"code behind it is already in the repository and only the "
+                    f"route is missing, the product has the feature and no door to "
+                    f"it: that is what happened with SAML2.",
                 )
 
     def test_no_sibling_serves_a_route_others_lack(self):
@@ -117,11 +117,11 @@ class AllThreeServeTheSameRoutes(unittest.TestCase):
                 only_theirs = sorted(theirs - self.my_routes)
                 self.assertEqual(
                     (only_mine, only_theirs), ([], []),
-                    f"as rotas divergem de {sibling}.\n"
-                    f"  só em {ROOT.name}: {only_mine}\n"
-                    f"  só em {sibling}: {only_theirs}\n"
-                    "Rota que existe num e não no outro separa os produtos sem "
-                    "quebrar nada -- é assim que a simetria some sem ninguém ver.",
+                    f"the routes diverge from {sibling}.\n"
+                    f"  only in {ROOT.name}: {only_mine}\n"
+                    f"  only in {sibling}: {only_theirs}\n"
+                    "A route that exists in one and not in the other separates the products without "
+                    "breaking anything -- that is how symmetry disappears without anyone seeing.",
                 )
 
 

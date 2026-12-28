@@ -31,7 +31,7 @@ from litellm_rtksync.config import Settings
 from litellm_rtksync.gateway import GatewayClient, GatewayError, SyncEngine
 from litellm_rtksync.logs import get_logger
 
-SECRET = "sk-FALSA-0123456789abcdef"
+SECRET = "sk-FAKE-0123456789abcdef"
 
 
 class FakeProxy(BaseHTTPRequestHandler):
@@ -94,7 +94,7 @@ class TestClientWithKeyThatDoesNotFitAHeader(unittest.TestCase):
         self.assertNotIn(SECRET, "\n".join(record.output))
         # It is a read that failed with its cause stated, not an "unexpected" error.
         self.assertTrue(any("LITELLM_MASTER_KEY" in error for error in digest["errors"]), digest["errors"])
-        self.assertNotIn("erro inesperado", "\n".join(record.output))
+        self.assertNotIn("unexpected error", "\n".join(record.output))
         # No request went out with the broken header.
         self.assertEqual(FakeProxy.received, [])
 
@@ -136,7 +136,7 @@ class TestStartupWithKeyContainingLineBreak(unittest.TestCase):
                     engine.assert_not_called()
                     self.assertEqual(os.listdir(data), [])
                 self.assertEqual(result.exception.code, 2)
-                self.assertIn("[ERROR] Configuração inválida: LITELLM_MASTER_KEY", error.getvalue())
+                self.assertIn("[ERROR] Invalid configuration: LITELLM_MASTER_KEY", error.getvalue())
                 self.assertNotIn(SECRET, output.getvalue() + error.getvalue())
                 self.assertNotIn("Traceback", error.getvalue())
 

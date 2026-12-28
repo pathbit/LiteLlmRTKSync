@@ -120,7 +120,7 @@ class FakeProxyClient:
             # Returning a fixed expiry here would hide exactly what the bench has to
             # prove: that the ephemeral key is born inside the margin.
             self.keys.append({**body, "expires": expires_of(body.get("duration"))})
-            return {"key": "sk-nao-usado"}
+            return {"key": "sk-not-used"}
         if path == "/credentials":
             self.credentials.append(body)
             return {}
@@ -145,7 +145,7 @@ class FakeProxyClient:
             name = path.rsplit("/", 1)[1]
             self.credentials = [c for c in self.credentials if c["credential_name"] != name]
             return {}
-        raise urllib.error.HTTPError(path, 404, "nao encontrado", {}, None)
+        raise urllib.error.HTTPError(path, 404, "not found", {}, None)
 
 
 def popular(proxy, api):
@@ -167,7 +167,7 @@ class TestIdempotentBench(unittest.TestCase):
         # The bench only creates a model for a provider whose key is in the environment.
         self._env_original = {p["env_var"]: os.environ.get(p["env_var"]) for p in PROVIDERS}
         for p in PROVIDERS:
-            os.environ[p["env_var"]] = "chave-de-teste"
+            os.environ[p["env_var"]] = "test-key"
 
     def tearDown(self):
         for name, value in self._env_original.items():
@@ -179,12 +179,12 @@ class TestIdempotentBench(unittest.TestCase):
     def test_running_twice_creates_nothing_the_second_time(self):
         popular(self.proxy, self.api)
         first_page = len(self.proxy.writes)
-        self.assertGreater(first_page, 0, "a primeira execução precisa criar alguma coisa")
+        self.assertGreater(first_page, 0, "the first run has to create something")
 
         popular(self.proxy, self.api)
         self.assertEqual(
             len(self.proxy.writes), first_page,
-            "a segunda execução escreveu de novo: a bancada não é idempotente",
+            "the second run wrote again: the bench is not idempotent",
         )
         self.assertEqual(len(self.proxy.teams), len(TEAMS))
         self.assertEqual(len(self.proxy.keys), len(KEYS))
@@ -200,7 +200,7 @@ class TestIdempotentBench(unittest.TestCase):
         """
         popular(self.proxy, self.api)
         ephemeral = [d["key_alias"] for d in KEYS if d.get("ephemeral")]
-        self.assertTrue(ephemeral, "a bancada precisa de ao menos uma chave efêmera")
+        self.assertTrue(ephemeral, "the bench needs at least one ephemeral key")
 
         # Ages the ephemeral key in the fake proxy, as the clock would.
         expired_row = datetime.now(timezone.utc) - timedelta(minutes=1)
@@ -213,13 +213,13 @@ class TestIdempotentBench(unittest.TestCase):
         fresh = self.proxy.writes[before_check:]
 
         self.assertIn(("POST", "/key/delete", {"key_aliases": ephemeral[:1]}), fresh,
-                      "a chave vencida não foi removida para rearmar")
+                      "the expired key was not removed to be re-armed")
         regenerated = [c["key_alias"] for m, cam, c in fresh if cam == "/key/generate"]
-        self.assertEqual(regenerated, ephemeral, "a chave efêmera não foi recriada")
-        self.assertEqual(len(self.proxy.keys), len(KEYS), "rearmar duplicou a chave")
+        self.assertEqual(regenerated, ephemeral, "the ephemeral key was not recreated")
+        self.assertEqual(len(self.proxy.keys), len(KEYS), "re-arming duplicated the key")
         # And the new key is again born inside the window.
         alive = next(k for k in self.proxy.keys if k["key_alias"] in ephemeral)
-        self.assertFalse(needs_rearm(alive), "a chave rearmada já nasceu fora da margem")
+        self.assertFalse(needs_rearm(alive), "the re-armed key was already born outside the margin")
 
     def test_a_healthy_ephemeral_key_is_left_alone(self):
         """Re-arming is for a decayed key; touching a good key is a pointless write.
@@ -243,7 +243,7 @@ class TestIdempotentBench(unittest.TestCase):
                     popular(self.proxy, self.api)
                     self.assertEqual(
                         len(self.proxy.writes), before_check,
-                        "rearmou uma chave que ainda estava dentro da margem",
+                        "re-armed a key that was still inside the margin",
                     )
                 finally:
                     if previous is None:
@@ -308,7 +308,7 @@ class TestIdempotentBench(unittest.TestCase):
         self.assertEqual(len(created_keys), len(KEYS))
         for key in created_keys:
             self.assertTrue(key.get("duration"),
-                            f"chave '{key.get('key_alias')}' criada sem duration")
+                            f"key '{key.get('key_alias')}' created without duration")
 
     def test_every_model_is_bound_to_a_named_credential(self):
         # A key declared directly on the model is removed from the `/model/info`
@@ -317,7 +317,7 @@ class TestIdempotentBench(unittest.TestCase):
         for model in self.proxy.models:
             self.assertTrue(
                 model["litellm_params"].get("litellm_credential_name"),
-                f"modelo '{model['model_name']}' sem credencial nomeada",
+                f"model '{model['model_name']}' without a named credential",
             )
 
     def test_no_secret_is_written_in_the_script_file(self):
@@ -337,7 +337,7 @@ class TestIdempotentBench(unittest.TestCase):
         found = key_shapes.search(source)
         self.assertIsNone(
             found,
-            f"o script da bancada tem algo com forma de segredo: {found.group()[:12] if found else ''}…",
+            f"the bench script has something shaped like a secret: {found.group()[:12] if found else ''}…",
         )
         # And the read has to come from the environment, naming the variable — never an
         # embedded value.
@@ -345,24 +345,24 @@ class TestIdempotentBench(unittest.TestCase):
             self.assertIn(provider["env_var"], source)
 
     def test_the_credential_value_comes_from_the_environment(self):
-        os.environ["GROQ_API_KEY"] = "valor-vindo-do-ambiente"
-        self.assertEqual(credential_value("GROQ_API_KEY", False), "valor-vindo-do-ambiente")
+        os.environ["GROQ_API_KEY"] = "value-from-env"
+        self.assertEqual(credential_value("GROQ_API_KEY", False), "value-from-env")
         self.assertEqual(credential_value("GROQ_API_KEY", True), "os.environ/GROQ_API_KEY")
 
     def test_cleanup_only_touches_the_bench_prefix(self):
         popular(self.proxy, self.api)
         # Someone else's object, without the prefix, in the way.
-        self.proxy.keys.append({"key_alias": "chave-do-operador", "expires": None})
-        self.proxy.teams.append({"team_alias": "time-do-operador", "team_id": "id-alheio"})
-        self.proxy.models.append({"model_name": "modelo-do-operador",
-                                  "litellm_params": {}, "model_info": {"id": "id-alheio"}})
+        self.proxy.keys.append({"key_alias": "operator-key", "expires": None})
+        self.proxy.teams.append({"team_alias": "operator-team", "team_id": "foreign-id"})
+        self.proxy.models.append({"model_name": "operator-model",
+                                  "litellm_params": {}, "model_info": {"id": "foreign-id"}})
 
         with contextlib.redirect_stdout(io.StringIO()):
             cleanup(self.api)
 
-        self.assertEqual([k["key_alias"] for k in self.proxy.keys], ["chave-do-operador"])
-        self.assertEqual([t["team_alias"] for t in self.proxy.teams], ["time-do-operador"])
-        self.assertEqual([m["model_name"] for m in self.proxy.models], ["modelo-do-operador"])
+        self.assertEqual([k["key_alias"] for k in self.proxy.keys], ["operator-key"])
+        self.assertEqual([t["team_alias"] for t in self.proxy.teams], ["operator-team"])
+        self.assertEqual([m["model_name"] for m in self.proxy.models], ["operator-model"])
 
     def test_the_legacy_demo_is_named_not_guessed(self):
         # Retiring the hand-made demo deletes objects this script did not create; that
@@ -379,7 +379,7 @@ class TestGatewayVerdict(unittest.TestCase):
             path = "/" + request.full_url.split("://", 1)[1].split("/", 1)[1]
             if path.startswith("/health"):
                 return FakeResponse(json.dumps(health).encode())
-            raise urllib.error.HTTPError(path, 404, "nao encontrado", {}, None)
+            raise urllib.error.HTTPError(path, 404, "not found", {}, None)
 
         settings = Settings(litellm_url="http://proxy:4000", master_key="mk",
                             validate_credentials=True, validation_timeout=2.0)
@@ -417,7 +417,7 @@ class TestGatewayVerdict(unittest.TestCase):
     def test_a_model_the_gateway_did_not_judge_stays_not_checked(self):
         # With no verdict from anyone, making one up would be worse than admitting the gap.
         digest = self._engine(
-            {"healthy_endpoints": [{"model_id": "outro"}], "unhealthy_endpoints": []},
+            {"healthy_endpoints": [{"model_id": "other"}], "unhealthy_endpoints": []},
             [self._model_record("groq-oss", "m1")],
         )
         self.assertEqual(digest["details"][0]["status"], "not_checked")
@@ -428,7 +428,7 @@ class TestGatewayVerdict(unittest.TestCase):
         digest = self._engine(
             {"healthy_endpoints": [{"model_id": "m1"}],
              "unhealthy_endpoints": [{"model_id": "m2", "error": "AuthenticationError"}]},
-            [self._model_record("mesmo-nome", "m1"), self._model_record("mesmo-nome", "m2")],
+            [self._model_record("same-name", "m1"), self._model_record("same-name", "m2")],
         )
         statuses = [d["status"] for d in digest["details"]]
         self.assertEqual(statuses, ["valid", "invalid"])
@@ -456,7 +456,7 @@ class TestGatewayErrorClassification(unittest.TestCase):
             ("litellm.RateLimitError: 429 too many requests", "rate_limited"),
             ("litellm.APIConnectionError: connection refused", "unreachable"),
             ("litellm.Timeout: request timed out", "unreachable"),
-            ("algo completamente diferente", "unknown"),
+            ("something completely different", "unknown"),
             (None, "unknown"),
         ]
         for error, expected_value in cases:
@@ -476,10 +476,10 @@ class TestGatewayErrorClassification(unittest.TestCase):
         self.assertEqual(_classify_gateway_error(error)["state"], "unknown")
 
     def test_only_the_first_line_of_the_stack_trace_reaches_the_screen(self):
-        error = "litellm.AuthenticationError: chave recusada\n\nstack trace:\n  File ...\n  File ..."
+        error = "litellm.AuthenticationError: key refused\n\nstack trace:\n  File ...\n  File ..."
         detail = _classify_gateway_error(error)["detail"]
         self.assertNotIn("\n", detail)
-        self.assertIn("chave recusada", detail)
+        self.assertIn("key refused", detail)
 
 
 if __name__ == "__main__":
