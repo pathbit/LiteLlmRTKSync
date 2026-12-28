@@ -77,6 +77,7 @@ class ServidorComTeto(ThreadingHTTPServer):
                 b"Content-Length: 0\r\nConnection: close\r\n\r\n"
             )
         except OSError:
+            # O cliente pode ter saído antes do 503. Ainda precisamos fechar o soquete.
             pass
         self.shutdown_request(request)
 

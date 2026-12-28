@@ -114,6 +114,7 @@ def _abre_so_para_o_dono(caminho: str, sinalizadores: int) -> int:
         try:
             os.fchmod(descritor, 0o600)
         except OSError:
+            # Mantém o registro ativo se o sistema de arquivos recusar a mudança de permissões.
             pass
     return descritor
 

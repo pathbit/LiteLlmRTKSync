@@ -14,10 +14,9 @@ import sys
 import tempfile
 import threading
 import types
-import unittest
+import unittest.mock
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from unittest import mock
 
 from litellm_rtksync import protecao, sessao, sso
 from litellm_rtksync.config import Settings
@@ -126,8 +125,8 @@ class UnreadableSamlResponse(_Panel):
             "onelogin.saml2": types.ModuleType("onelogin.saml2"),
             "onelogin.saml2.auth": fake,
         }
-        with mock.patch.dict(sys.modules, modules), \
-                mock.patch.object(sso, "saml_disponivel", return_value=True):
+        with unittest.mock.patch.dict(sys.modules, modules), \
+                unittest.mock.patch.object(sso, "saml_disponivel", return_value=True):
             self.turn_saml_on()
             self.assert_refused(*self.deliver('<Response InResponseTo="%s"/>'))
 
@@ -157,7 +156,7 @@ class AcsFollowsTheSsoSwitch(_Panel):
         self.assertEqual(status, 404)
 
     def test_it_is_not_found_when_the_environment_switches_sso_off(self):
-        with mock.patch.object(sso, "saml_disponivel", return_value=True):
+        with unittest.mock.patch.object(sso, "saml_disponivel", return_value=True):
             self.turn_saml_on()
             os.environ["SSO_DISABLED"] = "1"
             status, _, _ = self.post("/sso/saml/acs", "SAMLResponse=eA%3D%3D", FORM)
@@ -248,7 +247,7 @@ class ConnectionTestLanguage(_Panel):
         self.assertEqual(len(set(answers)), len(LANGUAGES), answers)
 
     def test_oidc_refusals_and_success(self):
-        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": self.issuers})
+        origins = unittest.mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": self.issuers})
         origins.start()
         self.addCleanup(origins.stop)
         with socket.socket() as probe:

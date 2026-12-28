@@ -17,9 +17,8 @@ o segundo anota o que recebeu. Nada é simulado no caminho da requisição.
 import json
 import os
 import threading
-import unittest
+import unittest.mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from unittest import mock
 
 from litellm_rtksync import credential_check, sso
 
@@ -168,7 +167,7 @@ class TestConferenciaDeCredencial(_ComDoisServidores):
 class TestSingleSignOn(_ComDoisServidores):
     def setUp(self):
         super().setUp()
-        origins = mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": f"{self.configurado.base},{self.outro.base}"})
+        origins = unittest.mock.patch.dict(os.environ, {"OIDC_PRIVATE_ORIGINS": f"{self.configurado.base},{self.outro.base}"})
         origins.start()
         self.addCleanup(origins.stop)
 

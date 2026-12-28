@@ -463,6 +463,7 @@ def _pedir(url: str, dados: Optional[bytes] = None,
         try:
             erro.close()
         except Exception:
+            # Uma falha ao fechar a resposta não deve ocultar o erro HTTP do provedor.
             pass
         if 300 <= erro.code < 400:
             raise FalhaDeSSO(

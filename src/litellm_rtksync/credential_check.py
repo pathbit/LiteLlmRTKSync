@@ -158,6 +158,7 @@ def _close_quietly(response: Any) -> None:
     try:
         response.close()
     except Exception:
+        # Uma falha ao fechar a resposta não deve ocultar o resultado da verificação.
         pass
 
 

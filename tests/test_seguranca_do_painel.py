@@ -20,9 +20,8 @@ import stat
 import tempfile
 import threading
 import time
-import unittest
+import unittest.mock
 from html.parser import HTMLParser
-from unittest import mock
 from urllib.parse import urlencode, urlsplit
 
 from litellm_rtksync import config, logs, prefs, protecao, sessao, sso, web
@@ -51,13 +50,13 @@ class _Painel(unittest.TestCase):
         pasta = tempfile.TemporaryDirectory()
         self.addCleanup(pasta.cleanup)
         self.pasta = pasta.name
-        ambiente = mock.patch.dict(os.environ, {"DATA_DIR": self.pasta, "OIDC_CLIENT_SECRET": "segredo"})
+        ambiente = unittest.mock.patch.dict(os.environ, {"DATA_DIR": self.pasta, "OIDC_CLIENT_SECRET": "segredo"})
         ambiente.start()
         self.addCleanup(ambiente.stop)
         for nome in ("SSO_DISABLED", "TRUSTED_PROXIES", "ALLOWED_HOSTS"):
             os.environ.pop(nome, None)
         # A espera que cresce é de outro teste; aqui ela só atrasaria.
-        sem_espera = mock.patch.object(protecao, "ESPERA_INICIAL_EM_SEGUNDOS", 0)
+        sem_espera = unittest.mock.patch.object(protecao, "ESPERA_INICIAL_EM_SEGUNDOS", 0)
         sem_espera.start()
         self.addCleanup(sem_espera.stop)
         self.esquece_tentativas()
@@ -352,11 +351,11 @@ class TestAtrasDeUmProxy(_Painel):
                 self.assertEqual(fronteira.endereco_do_cliente(par, encaminhados, proxies), esperado)
 
     def test_trusted_proxies_vem_do_ambiente_e_recusa_lixo(self):
-        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "172.18.0.0/16", "ALLOWED_HOSTS": "A.exemplo, b:9090"}):
+        with unittest.mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "172.18.0.0/16", "ALLOWED_HOSTS": "A.exemplo, b:9090"}):
             lido = config.Settings.from_env()
         self.assertEqual([str(rede) for rede in lido.trusted_proxies], ["172.18.0.0/16"])
         self.assertEqual(lido.allowed_hosts, ("a.exemplo", "b"))
-        with mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "meu-proxy"}):
+        with unittest.mock.patch.dict(os.environ, {"TRUSTED_PROXIES": "meu-proxy"}):
             with self.assertRaisesRegex(ValueError, "TRUSTED_PROXIES"):
                 config.Settings.from_env()
 
@@ -430,7 +429,7 @@ class TestConexoesEPrazo(_Painel):
         return False
 
     def test_o_pedido_inteiro_tem_prazo(self):
-        with mock.patch.object(web.DashboardHandler, "PRAZO_DO_PEDIDO", 1.0, create=True):
+        with unittest.mock.patch.object(web.DashboardHandler, "PRAZO_DO_PEDIDO", 1.0, create=True):
             self.assertTrue(self.gota_a_gota(b"GET /robots.txt HTTP/1.1\r\nX-Gota: "))
             self.assertTrue(self.gota_a_gota(
                 b"POST /login HTTP/1.1\r\nHost: localhost\r\nContent-Length: 4000\r\n\r\n"
@@ -556,8 +555,8 @@ class TestArquivosSoDoDono(unittest.TestCase):
                     with open(caminho, "w", encoding="utf-8"):
                         pass
                     os.chmod(caminho, 0o644)
-                with mock.patch.object(logs, "_logger", None), \
-                        mock.patch.dict(os.environ, {"LOG_DIR": pasta, "LOG_TO_STDOUT": "0"}):
+                with unittest.mock.patch.object(logs, "_logger", None), \
+                        unittest.mock.patch.dict(os.environ, {"LOG_DIR": pasta, "LOG_TO_STDOUT": "0"}):
                     logs.setup_logging()
                 try:
                     self.assertEqual(self.modo(caminho), 0o600)
