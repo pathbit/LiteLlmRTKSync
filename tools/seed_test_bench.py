@@ -535,7 +535,9 @@ def ensure_credentials_and_models(api: AdminAPI, env_reference: bool,
 # but only when asked, and naming each one: guessing which objects someone else
 # created and deleting them is not a script's job.
 LEGACY_DEMO_NAMES = {
+    # legacy-name: these objects already exist on proxies under these names
     "key_aliases": ["chave-incoerente-rpm600", "chave-coerente-rpm30"],
+    # legacy-name: same
     "team_aliases": ["time-demo-teto60"],
     "model_names": ["mistral-small", "groq-gpt-oss-120b", "gemini-3.6-flash"],
 }

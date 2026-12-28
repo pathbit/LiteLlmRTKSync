@@ -31,7 +31,8 @@ from litellm_rtksync.i18n import translate
 
 PACKAGE = pathlib.Path(web_server.__file__).resolve().parent
 
-# What only a Portuguese sentence has. Spanish shares "vence" and "bloqueada".
+# What only a Portuguese sentence has. Spanish shares some Portuguese words, so
+# those are only listed for the English page.
 NOT_SPANISH = r"[ãõç]|\bchave|recusad|\bERRO\b|provedor|orçamento|\bteto\b|inacess"
 NOT_ENGLISH = NOT_SPANISH + r"|bloquead|\bvence\b|\bciclo\b|\bmodelos\b"
 

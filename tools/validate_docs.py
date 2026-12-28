@@ -30,6 +30,7 @@ from typing import Dict, Iterable, List, Set, Tuple
 # them afterwards against a list of terms that are not variables (HTTP, JSON, ...).
 RX_ENV = re.compile(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)\b")
 RX_FLAG = re.compile(r"(?<![\w-])(--[a-z][a-z0-9-]+)")
+# legacy-name: the old /acoes/ routes still answer, so pages may cite them
 RX_ROUTE = re.compile(r"[`\"'\s(](/(?:healthz|api|acoes|actions|index|static)[a-z0-9/_.-]*)")
 RX_PORT = re.compile(r"(?<![\w.:])(\d{4,5})(?![\w.])")
 
@@ -220,6 +221,7 @@ def code_flags(source: str) -> Set[str]:
 
 
 def code_routes(source: str) -> Set[str]:
+    # legacy-name: the old /acoes/ routes
     routes = set(re.findall(r"['\"](/(?:healthz|api|acoes|actions|index|static)[a-z0-9/_.-]*)['\"]", source))
     # startswith("/api/") and equivalent comparisons
     routes |= set(re.findall(r"startswith\(\s*['\"](/[a-z0-9/_.-]+)['\"]", source))

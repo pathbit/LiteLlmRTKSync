@@ -1,0 +1,283 @@
+{
+  "_about": "Planted cases shared by test_language.py and check-language.test.mjs. Both programs must give these verdicts.",
+
+  "names": {
+    "fail": [
+      "chave_mestra", "obterToken", "ChaveAPI", "XMLChave", "CHAVES", "getUsuarioPorId", "usuario_id", "operador",
+      "visitante", "configuracao", "configuração", "relatorios", "buscar_usuario", "agendar_tarefa", "custo_total",
+      "gerarRelatorio", "atualizado_em", "tempo_limite", "valor_total", "rota", "porta", "tipo", "ler_env",
+      "listaDeModelos", "enviando_mensagem", "bloqueado_ate", "url_do_acs", "email_do_userinfo", "sub_do_token",
+      "sub_do_userinfo", "metadata_do_sp", "DO_COMPOSE", "userDoToken", "state_da_query", "sem_host", "por_id",
+      "por_time", "com_utc", "COM_AES", "login_com_google", "conta.do_grupo_x", "protecao", "lerSessao",
+      "check_senha", "rede-de-inferencia", "test_o_painel_abre", "ESTADO", "configuracao_tecnica", "variante",
+      "outro_schema", "revisor", "url2_do_acs", "buscar_sem_cache", "tem_allowlist", "sso_tem_segredo", "IDusuario",
+      "APIchave", "status_do_gateway", "class_do_provider", "gateway_com_token", "login_por_sso", "SenhaLocal1",
+      "containerizacao", "tokenizacao_url", "sair"
+    ],
+    "pass": [
+      "portal", "PortalView", "data", "dataset", "data_dir", "as_dict", "no_cache", "no_op", "base_url", "database",
+      "basename", "modem", "do_something", "do_GET", "do_POST", "to_do_list", "should_do_retry", "maybe_do_update",
+      "test_do_GET_returns_404", "mock_do_request", "onDoClick", "sem_wait", "sem_post", "sem_id", "com_port",
+      "open_com_port", "com_android_settings", "com_crashlytics_export_strings", "Java_com_example_MainActivity",
+      "example_com_url", "por_reset", "leonardo_da_vinci", "ftp_dele", "total", "item", "items", "rate_limit",
+      "refresh_token", "expires_at", "max_parallel", "model_catalog", "resumes", "removes", "defines", "compare",
+      "configure", "execute", "resolver", "registrar", "converter", "principal", "classes", "local", "cobertura",
+      "valid_contexto", "pt-BR", "Português (Brasil)", "Español", "João", "Gregório", "São Paulo", "protection",
+      "session_cookie", "check_egress", "total_pages", "media_type", "use_default", "max_delay_seconds",
+      "intro_to_data", "fim_model", "volta_home", "modulo", "page_connections", "SemVer", "parseSemVer", "ComSpec",
+      "preventDoS", "ReDoS", "enableDoH", "SSL_do_handshake", "sem_cache", "SEM_FAILCRITICALERRORS", "com_utils",
+      "com_dll", "b488da8b9", "d1af9d04da9p", "test_dele", "tem", "item_tem",
+      "PSNativeCommandUseErrorActionPreference", "IPrepareInfo", "Win32_System_Com_CallObj", "OPENSSL_EXPORTed",
+      "McCabe", "users_do_not", "c5eea05751aba577db8f08e081f344dcff940aa7", "0xfeedfacecafebeef", "Rio_Branco",
+      "devolves", "agendas", "DO_SUPPORTS_TRANSACTIONS"
+    ]
+  },
+
+  "lines": {
+    "fail": [
+      "# Senha", "# configuração", "# Salvar arquivo", "o provedor responde", "Lista de chaves do time",
+      "a classe base", "Gera o relatorio", "falha ao salvar", "Token inválido", "senha errada",
+      "echo 'Configurando ambiente'", "# TODO: revisar depois", "Aguarde um momento.", "# não", "Opção",
+      "# limpa o cache antes de ler", "Configure a senha do painel antes de subir o contêiner",
+      "Não foi possível preparar o ambiente", "# Uso: verificar-configuracao [--preparacao].",
+      "Grava a chave no cofre do gateway", "Usuario: %s", "Erro %s ao abrir", "Senha: {}", "Sair",
+      "turnos unicos (dedup por message.id)"
+    ],
+    "pass": [
+      "The data is written as a base64 string to the portal.", "Do not retry: there is no token.",
+      "As a rule, no data is sent to the modem.", "Set do_GET to serve the base path.",
+      "See https://example.com/configuracao for details.", "Português (Brasil) and Español are the translations.",
+      "João and Gregório maintain it in São Paulo.", "Lorem ipsum velit esse cillum dolore eu fugiat.",
+      "Write a Cobertura XML report.", "The resolver compares the registrar and the principal classes.",
+      "Run make todo to list every TODO comment.", "Sign in with Microsoft Entra ID in the USA.",
+      "A façade over the queue.", "Fold [ãõç] and [ÃÕÇ] before comparing.",
+      "Do not use a base64 value as the total; no data is sent to the server.",
+      "The media type is set, and the sidecar does a dry run on port 9093.",
+      "On a new install, see the FAQ: use --no-cache or par value.",
+      "A responder mocks the FIM model and returns num results.",
+      "Gregório da Silva <contato@example.com> Copyright (c) 2026",
+      "English | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md)",
+      "The session cookie is per process; see https://example.com/conta/senha",
+      "Tom, please review the plan for the Rota group and the vale.", "Error %s: {0} of $total",
+      "The device devolves into several paragraphs.", "The table tr/[àáâãäåæçèé]/ lists Latin-1 letters.",
+      "0xb311cada, 0xfcdade8a", "Rio_Branco and America/Porto_Velho are time zones."
+    ]
+  },
+
+  "literals": {
+    "fail": [
+      "arquivo.txt", "../segredo.md", "docs/guias/uso.md", "/acoes/entrar", "https://localhost:8080/painel/chaves",
+      "x-chave-interna", "data-aviso", "--sem-cache", "--skip-verificacao", ".cartao", "#menu-usuario"
+    ],
+    "pass": [
+      "empresa.com", "suporte@empresa.com.br", "application/json", "node_modules/.bin", "src/portal/data.json",
+      "docs/pt-BR/README.md", "no-cache", "do-not-track", "git@github.com:isaacs/common-ancestor-path",
+      "ssh://git@github.com/acme/tools.git", "--no-cache", "--sem-version", "#fff"
+    ]
+  },
+
+  "config": {
+    "legacy_names": ["/acoes/sso", "pag_*"]
+  },
+
+  "files": [
+    {
+      "path": "src/app.py",
+      "lines": [
+        "import os", "# Lista as chaves antes de salvar", "def obter_chave(usuario):",
+        "    return os.environ[\"PORTAL_DATA\"]",
+        "MESSAGES = {\"pt\": \"Senha inválida\", \"en\": \"Invalid password\"}", "url = f\"/painel/{usuario}\"",
+        "msg = f\"Token {x:>10} não encontrado\""
+      ],
+      "expect": ["2 text", "3 name obter_chave", "3 name usuario", "6 text", "6 name usuario", "7 text"]
+    },
+    {
+      "path": "web/app.mjs",
+      "lines": [
+        "// Envia o relatorio", "const i18n = { pt: { title: 'Configurações' }, es: { title: 'Ajustes' } };",
+        "const route = '/acoes/sair';", "const re = /senha incorreta/;", "const t = `Chave ${chaveAtiva} inválida`;",
+        "async function getUsuario() {}", "const half = total / 2 / count; // the ratio"
+      ],
+      "expect": ["1 text", "3 text", "4 text", "5 text", "5 name chaveAtiva", "6 name getUsuario"]
+    },
+    {
+      "path": "skills/review/SKILL.md",
+      "lines": [
+        "---", "name: revisar-codigo", "description: Revisa o codigo.", "---", "# Guide",
+        "[English](README.md) | [Español](README.es.md)", "Run the `obter_token` helper.",
+        "The `/acoes/sso` route was removed.", "See [the guide](docs/instalacao.md).", "<div class=\"painel\">",
+        "The old `pag_chaves` page stays."
+      ],
+      "expect": ["2 text", "3 text", "7 name obter_token", "9 name docs/instalacao.md", "10 name painel"]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "lines": [
+        "name: CI", "jobs:", "  verificar:", "    runs-on: ubuntu-latest", "    env:",
+        "      PORTA_PAINEL: \"8080\"", "      DATA_DIR: /var/data"
+      ],
+      "expect": ["3 text", "3 name verificar", "6 text", "6 name PORTA_PAINEL"]
+    },
+    {
+      "path": "Makefile",
+      "lines": [".PHONY: testar build", "testar: build", "\t@echo ok", "NOME_DO_GATEWAY = 9router"],
+      "expect": ["1 name testar", "2 text", "2 name testar", "4 text", "4 name NOME_DO_GATEWAY"]
+    },
+    {
+      "path": "tools/up.sh",
+      "lines": ["#!/bin/sh", "# Sobe o proxy", "subir_proxy() { echo ok; }", "export CHAVE_MESTRA=\"$1\""],
+      "expect": ["2 text", "3 text", "3 name subir_proxy", "4 text", "4 name CHAVE_MESTRA"]
+    },
+    {
+      "path": ".env.example",
+      "lines": ["# Chave mestra do painel", "DASHBOARD_PASSWORD=", "SENHA_PAINEL="],
+      "expect": ["1 text", "3 text", "3 name SENHA_PAINEL"]
+    },
+    {
+      "path": "src/upgrade.py",
+      "lines": ["# legacy-name", "OLD = \"senha_antiga\"", "NEW = \"senha_antiga\""],
+      "expect": ["3 text"]
+    },
+    {
+      "path": "data.settings.json",
+      "lines": [
+        "{", "  \"rotulo\": \"Chave de API\",", "  \"pt\": {\"x\": \"Senha\"},",
+        "  \"path\": \"modelos/lista.json\"", "}"
+      ],
+      "expect": ["2 text", "2 name rotulo", "4 text"]
+    },
+    {
+      "path": "app.toml",
+      "lines": ["[servidor]", "porta = 8080"],
+      "expect": ["1 text", "1 name servidor", "2 name porta"]
+    },
+    {
+      "path": "web/index.html",
+      "lines": ["<main class=\"painel\">", "<a href=\"/portal/data\">Home</a>", "<p>Configure the portal.</p>"],
+      "expect": ["1 name painel"]
+    },
+    {
+      "path": "Dockerfile",
+      "lines": ["FROM python:3.12-slim AS construcao"],
+      "expect": ["1 text", "1 name construcao"]
+    },
+    {"path": "run.ps1", "lines": ["$chaveMestra = 1"], "expect": ["1 text", "1 name chaveMestra"]},
+    {
+      "path": "src/clean.py",
+      "lines": [
+        "\"\"\"Reads the data from the portal.\"\"\"", "import base64", "", "class PortalHandler:",
+        "    def do_GET(self):", "        # As a fallback, do not cache the modem data.",
+        "        return {\"no_cache\": True, \"base\": base64.b64encode(b\"data\")}"
+      ],
+      "expect": []
+    },
+    {
+      "path": "src/pragma.py",
+      "lines": ["import legacy_names  # see legacy-names.py", "senha = 1", "# legacy-name", "senha = 2"],
+      "expect": ["2 name senha"]
+    },
+    {
+      "path": "conf/app.yml",
+      "lines": ["key: value  # usuario", "image: nginx  # relatorio", "port: 80  # port"],
+      "expect": ["1 text", "2 text"]
+    },
+    {
+      "path": "web/theme.css",
+      "lines": [".cartao { color: red; }", "a { } /* sair */", "b { color: #fff; }"],
+      "expect": ["1 name .cartao", "2 text"]
+    },
+    {
+      "path": "docs/notes.md",
+      "lines": [
+        "Read url_usuario or call getUsuario() first.", "Run it with --skip-verificacao.",
+        "Set {NOME_DO_GATEWAY} and ${PORTA} first.", "Status `paras` devolves here."
+      ],
+      "expect": ["1 name getUsuario", "1 name url_usuario", "2 name --skip-verificacao", "3 text"]
+    },
+    {
+      "path": "tools/read.sh",
+      "lines": ["read -r senha", "local usuario", "for arquivo in *; do :; done", "echo done  # pronto"],
+      "expect": ["1 name senha", "2 name usuario", "3 name arquivo", "3 text"]
+    },
+    {
+      "path": "db/schema.sql",
+      "lines": ["SELECT * FROM chaves;", "x INT, -- relatorio"],
+      "expect": ["1 name chaves", "2 text"]
+    },
+    {
+      "path": "web/page.html",
+      "lines": ["<p>Sair</p>", "<input placeholder=\"Senha\">", "<p>Exit</p>"],
+      "expect": ["1 text", "2 text"]
+    },
+    {
+      "path": "src/format.py",
+      "lines": ["a = \"Usuario: %s\"", "b = \"Erro %s\"", "c = \"Error %s\""],
+      "expect": ["1 text", "2 text"]
+    },
+    {
+      "path": "src/hash.json",
+      "lines": ["{\"commit\": \"c5eea05751aba577db8f08e081f344dcff940aa7\", \"id\": \"0xfeedfacecafebeef\"}"],
+      "expect": []
+    },
+    {
+      "path": "web/menu.css",
+      "lines": ["#menuIDusuario { color: red; }", "/* IDusuario */"],
+      "expect": ["1 name #menuIDusuario", "2 name IDusuario"]
+    },
+    {
+      "path": "src/win32.py",
+      "lines": [
+        "from win32 import PSNativeCommandUseErrorActionPreference, IPrepareInfo  # Win32_System_Com",
+        "value = OPENSSL_EXPORTed"
+      ],
+      "expect": []
+    }
+  ],
+
+  "repository": {
+    "config": {"vendored": ["vendor/**"], "legacy_files": ["src/pkg/legacy.py", "tests/fixtures/legacy/**"]},
+    "files": {
+      "README.md": "# Tool\n\nThe old `/acoes/sso` route still redirects.\n\n## Usage\n\n```sh\nrun\n```\n",
+      "README.pt-BR.md": "# Ferramenta\n\nA rota antiga `/acoes/sso` ainda redireciona.\n\n## Uso\n\n```sh\nrun\n```\n",
+      "README.es.md": "# Herramienta\n\nLa ruta antigua `/acoes/sso` todavía redirige.\n\n## Uso\n\n```sh\nrun\n```\n",
+      "LICENSE": "Direitos reservados ao autor.\n",
+      "docs/guide.md": "# Guide\n",
+      "docs/guide.pt-BR.md": "# Guia\n",
+      "docs/api.md": "# API\n\nText.\n",
+      "docs/api.pt-BR.md": "# API\n\nText.\n",
+      "docs/api.es.md": "## API\n\nTexto.\n",
+      "docs/orphan.es.md": "# Uno\n",
+      "docs/old.en.md": "# Old\n",
+      "docs/wiki/_Sidebar.md": "- [Home](Home)\n",
+      "src/portal.py": "VALUE = \"data\"\n",
+      "src/pkg/legacy.py": "OLD_ROUTE = \"/acoes/sso\"\n",
+      "src/crlf.py": "x = 1\r\n# Configuração do painel\r\n",
+      "tests/fixtures/legacy/state.json": "{\"senha\": \"x\"}\n",
+      "vendor/thing.py": "# configuração\n",
+      "locales/pt-BR.json": "{\"title\": \"Configurações\"}\n",
+      "assets/blob.bin": "\u0000 senha não\n",
+      ".gitignore": "scratch/\n",
+      "scratch/senha.py": "# senha\n",
+      "notes/senha.txt": "ok\n",
+      "ferramentas/run.sh": "echo ok\n",
+      "docs/faq.md": "# FAQ\n\nText.\n",
+      "docs/faq.pt-BR.md": "# FAQ\n\nTexto.\n",
+      "docs/faq.es.md": "",
+      "src/pkg/locales/en.json": "{\"title\": \"Gateway {NOME}\"}\n",
+      "src/pkg/locales/pt.json": "{\"title\": \"Senha do painel\"}\n"
+    },
+    "utf16": {"docs/wide.txt": "# Senha\n"},
+    "tracked": ["README.md", "README.pt-BR.md", "README.es.md", "src/portal.py", "vendor/thing.py"],
+    "expect": [
+      "docs/api.es.md:1: [parity] structure differs from docs/api.md: item 1 is h2, the source has h1",
+      "docs/api.pt-BR.md:1: [parity] identical to docs/api.md, so not translated",
+      "docs/faq.es.md:1: [parity] empty translation of docs/faq.md",
+      "docs/guide.md:1: [parity] no es translation, expected docs/guide.es.md",
+      "docs/old.en.md:1: [parity] obsolete English copy, English belongs in the unsuffixed file",
+      "docs/orphan.es.md:1: [parity] translation without a source", "docs/wide.txt:1: [text] senha alone: # Senha",
+      "ferramentas/:1: [path] ferramentas: ferramentas", "notes/senha.txt:1: [path] senha: senha.txt",
+      "src/crlf.py:2: [text] accented letter: # Configuração do painel",
+      "src/pkg/locales/en.json:1: [name] nome: NOME"
+    ]
+  }
+}

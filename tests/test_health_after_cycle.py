@@ -90,7 +90,7 @@ class TestHealthAfterCycle(unittest.TestCase):
 
     def start_server(self, variant):
         settings = Settings(
-            litellm_url="http://proxy-do-teste:4000",
+            litellm_url="http://test-proxy:4000",
             master_key="sk-master-fake",
             data_dir=self.tmp.name,
             web_host="127.0.0.1",
@@ -137,7 +137,7 @@ class TestHealthAfterCycle(unittest.TestCase):
 
 class TestHealthRechecksAfterLiveliness(unittest.TestCase):
     def test_a_refusal_that_arrives_while_liveliness_answers_wins(self):
-        client = GatewayClient("http://proxy-do-teste:4000", "sk-master-fake", opener=None)
+        client = GatewayClient("http://test-proxy:4000", "sk-master-fake", opener=None)
 
         def slow_liveliness(path, *a, **k):
             # While liveliness is "in flight", the cycle records the refused read.

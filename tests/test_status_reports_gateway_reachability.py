@@ -68,7 +68,7 @@ class TestStatusSaysWhetherGatewayAnswers(unittest.TestCase):
 
     def _status(self, respond: bool) -> dict:
         settings = Settings(
-            litellm_url="http://proxy-do-teste:4000",
+            litellm_url="http://test-proxy:4000",
             data_dir=self.tmp.name,
             web_host="127.0.0.1",
             web_port=0,
