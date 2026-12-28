@@ -487,6 +487,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         # sempre, e ele não depende dela -- a autenticidade vem da assinatura
         # XML e do InResponseTo, não do cabeçalho Origin.
         if request_path == "/sso/saml/acs":
+            # Public only while single sign-on is on, like the other /sso/ routes.
+            if self.refuse_unknown_route(request_path):
+                return
             self.receive_saml()
             return
 
@@ -1308,7 +1311,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         issuer = str(data.get("issuer") or "").strip()
         client_id = str(data.get("client_id") or "").strip()
         base_url = str(data.get("base_url") or "").strip()
-        ok, msg = sso.check_oidc_connection(issuer, client_id, base_url=base_url)
+        ok, msg = sso.check_oidc_connection(
+            issuer, client_id, base_url=base_url, lang=self.resolve_language()
+        )
         self.respond_json(
             json.dumps(legacy.connection_result(ok, msg), ensure_ascii=False).encode("utf-8")
         )
@@ -1324,7 +1329,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
         sso_url = str(data.get("saml_idp_sso_url") or data.get("idp_sso_url") or "").strip()
         cert = str(data.get("saml_idp_cert") or data.get("idp_cert") or "").strip()
         base_url = str(data.get("base_url") or "").strip()
-        ok, msg = sso.check_saml_connection(entity_id, sso_url, cert, base_url=base_url)
+        ok, msg = sso.check_saml_connection(
+            entity_id, sso_url, cert, base_url=base_url, lang=self.resolve_language()
+        )
         self.respond_json(
             json.dumps(legacy.connection_result(ok, msg), ensure_ascii=False).encode("utf-8")
         )

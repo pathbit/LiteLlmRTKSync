@@ -34,6 +34,7 @@ from litellm_rtksync import logs
 from litellm_rtksync.cli import main
 from litellm_rtksync.config import Settings
 from litellm_rtksync.gateway import GatewayClient, GatewayError, SyncEngine
+from litellm_rtksync.i18n import translate
 
 ALIVE_BODY = b'"I\'m alive!"'
 NOT_FOUND = b'{"detail":"Not Found"}'
@@ -209,6 +210,22 @@ class TestClientPerVariant(unittest.TestCase):
         self.assertIn("não é JSON", str(ctx.exception))
         self.assertEqual(ctx.exception.status, 200)
         self.assertFalse(client.health())
+
+    def test_a_web_page_answer_says_the_address_is_probably_wrong(self):
+        page = {"/health/liveliness": (200, ALIVE_BODY), "*": (200, b"<!DOCTYPE html><html></html>")}
+        client = client_for(page)
+        for read in (client.list_keys, client.list_teams, client.list_models):
+            with self.subTest(read=read.__name__):
+                with self.assertRaises(GatewayError) as ctx:
+                    read()
+                self.assertIn("LITELLM_URL", str(ctx.exception))
+                # A placeholder nobody fills leaves the whole text unformatted.
+                self.assertNotIn("{", str(ctx.exception))
+        for lang in ("pt", "en", "es"):
+            with self.subTest(lang=lang):
+                text = translate("engine.not_json", lang, path="/key/list", error="x")
+                self.assertIn("LITELLM_URL", text)
+                self.assertNotIn("{", text)
 
 
 class TestHealthFollowsLastAdminRead(unittest.TestCase):

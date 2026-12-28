@@ -1547,6 +1547,13 @@ def render_sso_modal(
         else ""
     )
 
+    test_labels = (
+        f' data-testing="{esc(translate("sso.testing", lang))}"'
+        f' data-failed="{esc(translate("sso.test_failed", lang))}"'
+        f' data-bad-response="{esc(translate("sso.test_bad_response", lang))}"'
+        f' data-network-error="{esc(translate("sso.test_network_error", lang))}"'
+    )
+
     oidc_tab = f"""
               {callback_block}
               {_text_field("issuer", translate("sso.issuer", lang),
@@ -1569,7 +1576,7 @@ def render_sso_modal(
                   <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{esc(translate("sso.test_oidc", lang))}
                 </button>
               </div>
-              <div id="oidcTestResult" class="mt-2" style="display:none"></div>"""
+              <div id="oidcTestResult" class="mt-2" style="display:none"{test_labels}></div>"""
 
     if saml_ok:
         base = base_url.rstrip("/") if base_url else ""
@@ -1590,10 +1597,15 @@ def render_sso_modal(
             if base
             else ""
         )
+        saml_state = (
+            translate("sso.saml_active_help", lang)
+            if saml_on and not disabled_by_env
+            else translate("sso.saml_off_help", lang)
+        )
         saml_notice = f"""
               <div class="alert alert-secondary d-flex align-items-start gap-2" role="note">
                 <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
-                <div>{esc(translate("sso.saml_active_help", lang))}</div>
+                <div>{esc(saml_state)}</div>
               </div>"""
     else:
         saml_endpoints_block = ""
@@ -1617,7 +1629,7 @@ def render_sso_modal(
                   <i class="bi bi-broadcast me-1" aria-hidden="true"></i>{esc(translate("sso.test_saml", lang))}
                 </button>
               </div>
-              <div id="samlTestResult" class="mt-2" style="display:none"></div>"""
+              <div id="samlTestResult" class="mt-2" style="display:none"{test_labels}></div>"""
 
     return f"""
           {env_notice}
