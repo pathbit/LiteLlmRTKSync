@@ -6,26 +6,26 @@ from http.cookies import SimpleCookie
 from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 
-from litellm_rtksync import protecao, sessao, sso
+from litellm_rtksync import protection, session, sso
 from litellm_rtksync.i18n import DEFAULT_LANGUAGE, LANGUAGES, normalize_language
 from litellm_rtksync.web import DashboardHandler
 
 
 class CookieHeaders(unittest.TestCase):
     def test_only_cookie_safe_values_reach_the_header(self):
-        for emit in (sessao.cabecalho_para_gravar, sessao.cabecalho_para_gravar_estado, sessao.language_cookie_header):
+        for emit in (session.set_cookie_header, session.set_state_cookie_header, session.language_cookie_header):
             for value in ("a\r", "a\n", "a\x00", "a;b", 'a"b', "a,b", "a b", "a%0d"):
                 with self.subTest(emit=emit.__name__, value=value), self.assertRaises(ValueError):
                     emit(value)
         with self.assertRaises(ValueError):
-            sessao.language_cookie_header("not-a-catalog-key")
+            session.language_cookie_header("not-a-catalog-key")
 
     def test_signed_values_keep_their_padding_and_cookie_flags(self):
         for user in ("a", "ab", "abc", "one|two", "Ren\u00e9"):
-            token = sessao.emitir(user)
-            header = sessao.cabecalho_para_gravar(token, True)
-            self.assertEqual(sessao.ler_do_cabecalho(header), token)
-            self.assertEqual(sessao.usuario_da_sessao(token), user)
+            token = session.issue_session(user)
+            header = session.set_cookie_header(token, True)
+            self.assertEqual(session.session_from_header(header), token)
+            self.assertEqual(session.session_user(token), user)
             cookie, = SimpleCookie(header).values()
             self.assertEqual(cookie.value, token)
             self.assertEqual(cookie["samesite"], "Strict")
@@ -39,7 +39,7 @@ class CookieHeaders(unittest.TestCase):
         h.send_response = Mock()
         h.send_header = Mock()
         h.end_headers = Mock()
-        h.eh_conexao_segura = lambda: True
+        h.is_secure_connection = lambda: True
         for raw, expected in (("PT_br", "pt"), ("es-AR", "es"), ("en\r\n", "en"),
                               ("pt;other", DEFAULT_LANGUAGE), ("x\n", DEFAULT_LANGUAGE)):
             canonical = next(key for key in LANGUAGES if key == expected)
@@ -73,12 +73,12 @@ class CookieHeaders(unittest.TestCase):
         h.prefs_path = lambda: ""
         h.sso_base_dir = lambda: ""
         address = "192.0.2.219"
-        h.endereco_do_cliente = lambda: address
-        self.addCleanup(protecao.limpa_apos_sucesso, address)
-        with patch.object(sso, "carregar"):
+        h.client_ip = lambda: address
+        self.addCleanup(protection.clear_after_success, address)
+        with patch.object(sso, "load"):
             for name, recovery in (("operator", False), ("admin", True), ("old-account", False)):
-                body = urlencode({"usuario": name, "senha": "fixture"})
-                h.le_o_corpo = Mock(return_value=body.encode())
+                body = urlencode({"username": name, "password": "fixture"})
+                h.read_body = Mock(return_value=body.encode())
                 h.settings.is_recovery_credential.return_value = recovery
                 h.send_header.reset_mock()
                 h.handle_login()
@@ -89,5 +89,5 @@ class CookieHeaders(unittest.TestCase):
                     h.serve_login_page.assert_called_once()
                 else:
                     header, = headers
-                    opened = sessao.ler_sessao(sessao.ler_do_cabecalho(header))
-                    self.assertEqual((opened.usuario, opened.recuperacao), (name, recovery))
+                    opened = session.read_session(session.session_from_header(header))
+                    self.assertEqual((opened.user, opened.recovery), (name, recovery))

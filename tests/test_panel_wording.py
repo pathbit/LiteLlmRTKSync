@@ -1,4 +1,4 @@
-"""The panel says what happened, in the words of this gateway."""
+"""The dashboard says what happened, in the words of this gateway."""
 
 import unittest
 

@@ -1,23 +1,22 @@
-"""Autenticação do dashboard com credencial de recuperação (break-glass).
+"""Dashboard authentication with a recovery credential (break-glass).
 
-Regra de validação, nesta ordem:
+Validation rule, in this order:
 
-1. Se existem credenciais salvas (trocadas pela tela), elas são a fonte de verdade:
-   usuário e senha precisam bater exatamente com o que está salvo.
-2. Se nada foi salvo ainda, valem as credenciais de fábrica (padrão ou vindas do
-   ambiente) — é o estado de primeiro acesso do container.
-3. Independente do que existe salvo, o usuário `admin` com a senha igual ao
-   *hash de recuperação* sempre entra. É a saída de emergência para quem esqueceu
-   a senha, sem precisar apagar o volume do container.
-4. Qualquer outra combinação é inválida.
+1. If there are saved credentials (changed from the screen), they are the source
+   of truth: username and password must match what is saved exactly.
+2. If nothing has been saved yet, the factory credentials apply (default or from
+   the environment) — this is the container's first-access state.
+3. Regardless of what is saved, user `admin` with a password equal to the
+   *recovery hash* always gets in. It is the emergency exit for whoever forgot
+   the password, with no need to delete the container volume.
+4. Any other combination is invalid.
 
-O hash de recuperação vem de DASHBOARD_RECOVERY_HASH. Quando a variável não é
-definida, um hash aleatório é gerado no primeiro boot e gravado em disco com
-permissão 0600. O valor nunca vai para o log: o log diz só onde o arquivo está, e
-é no arquivo que o operador vai buscá-lo.
+The recovery hash comes from DASHBOARD_RECOVERY_HASH. When the variable is not
+set, a random hash is generated on first boot and written to disk with
+permission 0600. The value never goes to the log: the log only says where the
+file is, and the file is where the operator goes to get it.
 
-Todas as comparações usam hmac.compare_digest para não vazar informação por tempo
-de resposta.
+All comparisons use hmac.compare_digest so response time leaks no information.
 """
 
 import hashlib
@@ -30,19 +29,19 @@ from typing import Optional, Tuple
 RECOVERY_FILE_NAME = ".dashboard_recovery"
 RECOVERY_USER = "admin"
 
-# Politica de senha do painel. Exigida sempre que a senha for definida ou
-# trocada pela tela; o ambiente headless nao passa por aqui porque quem opera
-# DASHBOARD_PASSWORD ja controla o segredo por fora.
+# Dashboard password policy. Enforced whenever the password is set or changed
+# from the screen; headless setups do not go through here because whoever
+# operates DASHBOARD_PASSWORD already controls the secret from outside.
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 20
 SPECIAL_CHARACTERS = "!@#$%^&*()-_=+[]{};:,.<>?/\\|`~\"'"
 
 
 def validate_password_strength(password: str) -> list:
-    """Devolve as chaves de traducao das regras que a senha nao cumpre.
+    """Returns the translation keys of the rules the password does not meet.
 
-    Lista vazia significa senha aceita. Devolver todas as falhas de uma vez
-    evita o vaivem de corrigir um requisito por tentativa.
+    An empty list means the password is accepted. Returning all failures at once
+    avoids the back and forth of fixing one requirement per attempt.
     """
     problems = []
     pwd = password or ""
@@ -63,37 +62,37 @@ def validate_password_strength(password: str) -> list:
 
 
 def constant_time_equals(a: str, b: str) -> bool:
-    """Compara duas strings em tempo constante."""
+    """Compares two strings in constant time."""
     return hmac.compare_digest(str(a or "").encode("utf-8"), str(b or "").encode("utf-8"))
 
 
 def derive_recovery_hash(secret: str) -> str:
-    """Deriva o hash de recuperação exibido ao operador a partir de um segredo."""
+    """Derives from a secret the recovery hash shown to the operator."""
     return hashlib.sha256(str(secret).encode("utf-8")).hexdigest()
 
 
-# --- Armazenamento da senha -------------------------------------------------
+# --- Password storage -------------------------------------------------------
 #
-# A senha do painel passa a viver no SQLite do sincronizador como hash PBKDF2,
-# nunca em texto puro. O formato carrega os proprios parametros, entao aumentar
-# o custo no futuro nao invalida o que ja esta gravado.
+# The dashboard password lives in the synchronizer's SQLite as a PBKDF2 hash,
+# never in plain text. The format carries its own parameters, so raising the
+# cost later does not invalidate what is already stored.
 PBKDF2_ITERATIONS = 240_000
 PBKDF2_PREFIX = "pbkdf2_sha256"
 
 
 def hash_password(password: str, *, salt: Optional[bytes] = None,
                   iterations: int = PBKDF2_ITERATIONS) -> str:
-    """Deriva o hash armazenavel de uma senha."""
+    """Derives the storable hash of a password."""
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), salt, iterations)
     return f"{PBKDF2_PREFIX}${iterations}${salt.hex()}${digest.hex()}"
 
 
 def password_matches(stored: str, candidate: str) -> bool:
-    """Compara uma senha com o valor gravado.
+    """Compares a password with the stored value.
 
-    Aceita tambem o texto puro herdado do .dashboard_auth.json antigo, para que
-    uma instalacao existente continue entrando enquanto nao troca a senha.
+    Also accepts the plain text inherited from the old .dashboard_auth.json, so an
+    existing install can keep signing in until it changes the password.
     """
     if not stored:
         return False
@@ -112,37 +111,37 @@ def password_matches(stored: str, candidate: str) -> bool:
 
 
 def read_stored_credentials(auth_file: str) -> Optional[Tuple[str, str]]:
-    """Lê as credenciais gravadas pela tela. Devolve None quando ainda não houve troca."""
+    """Reads the credentials written from the screen. Returns None if never changed."""
     if not auth_file or not os.path.exists(auth_file):
         return None
     try:
         with open(auth_file, "r", encoding="utf-8") as f:
             data = json.load(f)
         if not isinstance(data, dict):
-            # Arquivo sintaticamente valido mas com forma errada -- "[]", um
-            # numero, uma string. Sem esta guarda o .get abaixo levantava
-            # AttributeError, que subia ate o handler HTTP e trancava para fora
-            # tanto a credencial configurada quanto a de recuperacao.
+            # Syntactically valid file with the wrong shape -- "[]", a number, a
+            # string. Without this guard the .get below raised AttributeError, which
+            # bubbled up to the HTTP handler and locked out both the configured
+            # credential and the recovery one.
             return None
         user = data.get("user")
         password = data.get("password")
         if user and password:
             return str(user), str(password)
     except (OSError, ValueError):
-        # Arquivo ausente, ilegivel ou com JSON quebrado equivale a "sem
-        # credencial gravada": quem chama cai para o ambiente ou para a
-        # credencial de recuperacao.
+        # A missing, unreadable or broken-JSON file is the same as "no stored
+        # credential": the caller falls back to the environment or to the
+        # recovery credential.
         pass
     return None
 
 
-# Chaves de credencial no banco de preferencias do painel.
+# Credential keys in the dashboard preferences database.
 AUTH_USER_KEY = "auth.user"
 AUTH_PASSWORD_KEY = "auth.password_hash"
 
 
 def read_db_credentials(prefs_path: str) -> Optional[Tuple[str, str]]:
-    """Credenciais gravadas no SQLite do painel, ou None se nunca definidas."""
+    """Credentials stored in the dashboard SQLite, or None if never set."""
     from .prefs import get_preference
 
     user = get_preference(prefs_path, AUTH_USER_KEY)
@@ -153,14 +152,14 @@ def read_db_credentials(prefs_path: str) -> Optional[Tuple[str, str]]:
 
 
 def write_db_credentials(prefs_path: str, user: str, password: str) -> bool:
-    """Grava usuario e hash da senha no SQLite do painel."""
+    """Writes the username and the password hash to the dashboard SQLite."""
     from .prefs import set_preferences
 
     return set_preferences(prefs_path, {AUTH_USER_KEY: user, AUTH_PASSWORD_KEY: hash_password(password)})
 
 
 def resolve_recovery_hash(recovery_file: str) -> str:
-    """Obtém o hash de recuperação: ambiente primeiro, senão o gerado/salvo localmente."""
+    """Gets the recovery hash: environment first, else the one generated/saved locally."""
     from_env = os.environ.get("DASHBOARD_RECOVERY_HASH", "").strip()
     if from_env:
         return from_env
@@ -172,16 +171,16 @@ def resolve_recovery_hash(recovery_file: str) -> str:
             if saved:
                 return saved
         except OSError:
-            # Disco cheio, permissao negada, arquivo removido no meio do
-            # caminho: tratado como "nao ha credencial de recuperacao", que e
-            # exatamente o estado em que a autenticacao normal decide sozinha.
+            # Disk full, permission denied, file removed along the way: treated as
+            # "there is no recovery credential", which is exactly the state in which
+            # normal authentication decides on its own.
             pass
 
     return ""
 
 
 def ensure_recovery_hash(recovery_file: str) -> Tuple[str, bool]:
-    """Garante que existe um hash de recuperação. Devolve (hash, foi_gerado_agora)."""
+    """Ensures a recovery hash exists. Returns (hash, was_just_generated)."""
     existing = resolve_recovery_hash(recovery_file)
     if existing:
         return existing, False
@@ -190,19 +189,19 @@ def ensure_recovery_hash(recovery_file: str) -> Tuple[str, bool]:
     if recovery_file:
         try:
             os.makedirs(os.path.dirname(recovery_file) or ".", exist_ok=True)
-            # 0600: apenas o dono do processo lê o segredo de emergência.
+            # 0600: only the process owner reads the emergency secret.
             fd = os.open(recovery_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(generated)
         except OSError:
-            # Sem disco gravável o hash vira efêmero (válido só nesta execução),
-            # mas o serviço continua subindo.
+            # Without a writable disk the hash is ephemeral (valid for this run only),
+            # but the service still starts.
             pass
     return generated, True
 
 
 def is_recovery_credential(user: str, password: str, recovery_hash: str) -> bool:
-    """A credencial de recuperação: `admin` com o hash de recuperação como senha."""
+    """The recovery credential: `admin` with the recovery hash as the password."""
     return bool(
         recovery_hash
         and password
@@ -220,27 +219,27 @@ def verify_credentials(
     factory_password: str,
     recovery_hash: str = "",
 ) -> bool:
-    """Aplica a regra de validação descrita no topo do módulo."""
+    """Applies the validation rule described at the top of the module."""
     if not user or not password:
         return False
 
-    # 3. Saída de emergência: admin + hash de recuperação entra sempre.
+    # 3. Emergency exit: admin + recovery hash always gets in.
     if is_recovery_credential(user, password, recovery_hash):
         return True
 
     if stored is not None:
-        # 1. Já houve troca de senha: só as credenciais salvas valem.
-        # password_matches entende tanto o hash PBKDF2 gravado no SQLite quanto
-        # o texto puro herdado do arquivo antigo.
+        # 1. The password has been changed: only the saved credentials count.
+        # password_matches understands both the PBKDF2 hash stored in SQLite and
+        # the plain text inherited from the old file.
         stored_user, stored_password = stored
-        # As duas metades são sempre calculadas. Com um `and` direto, o usuário
-        # errado pulava a derivação da senha e a resposta voltava dezenas de
-        # vezes mais rápido: o tempo dizia se o nome de usuário existe.
-        usuario_confere = constant_time_equals(user, stored_user)
-        senha_confere = password_matches(stored_password, password)
-        return usuario_confere and senha_confere
+        # Both halves are always computed. With a plain `and`, a wrong user skipped
+        # the password derivation and the response came back dozens of times
+        # faster: the timing told whether the username exists.
+        user_ok = constant_time_equals(user, stored_user)
+        password_ok = password_matches(stored_password, password)
+        return user_ok and password_ok
 
-    # 2. Primeiro acesso: valem as credenciais de fábrica.
-    usuario_confere = constant_time_equals(user, factory_user)
-    senha_confere = constant_time_equals(password, factory_password)
-    return usuario_confere and senha_confere
+    # 2. First access: the factory credentials apply.
+    user_ok = constant_time_equals(user, factory_user)
+    password_ok = constant_time_equals(password, factory_password)
+    return user_ok and password_ok

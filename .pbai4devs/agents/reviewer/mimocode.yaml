@@ -1,0 +1,10 @@
+---
+description: Reviews changes and acceptance criteria in read-only mode.
+mode: subagent
+permission:
+  "*": deny
+  read: allow
+  glob: allow
+  grep: allow
+  skill: allow
+---

@@ -1,0 +1,8 @@
+---
+name: security-auditor
+description: Reviews risks, interprets local scanners, and validates security controls.
+tools: [view_file, grep_search, run_command]
+mainAgent: false
+subagent: true
+commandExecutionPolicy: "sandbox"
+---

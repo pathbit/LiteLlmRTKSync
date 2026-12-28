@@ -1,46 +1,47 @@
 ---
-description: Casos de uso para acionar skills, scripts e ferramentas compartilhadas.
+description: Use cases that trigger shared skills, scripts, and tools.
 ---
 
-# Comandos
+# Commands
 
-Escolha o primeiro comando pelo resultado no [guia de uso](../INSTRUCTIONS.md).
-As etapas seguintes e o que repassar ficam no próprio caso de uso.
+In the [usage guide](../INSTRUCTIONS.md), choose the first command by the result
+you want. Each use case says which steps come next and what to hand over.
 
-Cada `<nome>/COMMAND.md` é a entrada de um caso de uso: informa entrada,
-pré-requisitos, execução e saída. A skill orienta as decisões; o script executa
-a automação; a ferramenta fornece a capacidade. Referencie-os sem copiar suas
-instruções ou implementação. Pastas indicam onde ler ou salvar arquivos.
+Each `<name>/COMMAND.md` is the entry point of a use case: it states input,
+prerequisites, execution, and output. The skill guides decisions; the script runs
+the automation; the tool provides the capability. Reference them without copying
+their instructions or implementation. Folders show where to read or save files.
 
-- [diagnosticar](diagnosticar/COMMAND.md): identificar ambiente e projeto.
-- [preparar-dev](preparar-dev/COMMAND.md): preparar ou reparar a máquina.
-- [instalar-ferramentas](instalar-ferramentas/COMMAND.md): conferir Node/npm,
-  instalar e validar ferramentas em um fluxo.
-- [atualizar-ferramentas](atualizar-ferramentas/COMMAND.md): atualizar ferramentas.
-- [sincronizar](sincronizar/COMMAND.md): manter os apontamentos dos agentes.
-- [verificar-agentes](verificar-agentes/COMMAND.md): conferir recursos e testes.
-- [revisar-entrega](revisar-entrega/COMMAND.md): fechar documentação e provas.
-- [testar-navegador](testar-navegador/COMMAND.md): provar um fluxo web real.
-- [status-roadmap](status-roadmap/COMMAND.md): consultar o andamento.
-- [proximos-passos](proximos-passos/COMMAND.md): orientar a próxima ação útil.
+- [diagnose](diagnose/COMMAND.md): identify the environment and project.
+- [prepare-dev](prepare-dev/COMMAND.md): prepare or repair the machine.
+- [install-tools](install-tools/COMMAND.md): check Node/npm,
+  install, and validate tools in one flow.
+- [update-tools](update-tools/COMMAND.md): update tools.
+- [sync](sync/COMMAND.md): maintain the agent pointers.
+- [check-agents](check-agents/COMMAND.md): check resources and tests.
+- [review-delivery](review-delivery/COMMAND.md): close out documentation and proof.
+- [test-browser](test-browser/COMMAND.md): prove a real web flow.
+- [roadmap-status](roadmap-status/COMMAND.md): check progress.
+- [next-steps](next-steps/COMMAND.md): guide the next useful action.
 
-## Fluxos de entrega e segurança
+## Delivery and security flows
 
-- [planejar-entrega](planejar-entrega/COMMAND.md): reunir dúvidas e planejar.
-- [implementar-entrega](implementar-entrega/COMMAND.md): executar o plano aprovado.
-- [validar-entrega](validar-entrega/COMMAND.md): produzir provas por critério.
-- [atualizar-documentacao](atualizar-documentacao/COMMAND.md): manter os guias.
-- [preparar-seguranca](preparar-seguranca/COMMAND.md): preparar scanners e bases.
-- [auditar-seguranca](auditar-seguranca/COMMAND.md): executar e triar a análise.
-- [verificar-segredos](verificar-segredos/COMMAND.md): limitar a busca a segredos.
-- [verificar-dependencias](verificar-dependencias/COMMAND.md): conferir pacotes.
+- [plan-delivery](plan-delivery/COMMAND.md): gather questions and plan.
+- [implement-delivery](implement-delivery/COMMAND.md): carry out the approved plan.
+- [validate-delivery](validate-delivery/COMMAND.md): produce proof for each criterion.
+- [update-documentation](update-documentation/COMMAND.md): maintain the guides.
+- [prepare-security](prepare-security/COMMAND.md): prepare scanners and databases.
+- [audit-security](audit-security/COMMAND.md): run and triage the analysis.
+- [check-secrets](check-secrets/COMMAND.md): limit the search to secrets.
+- [check-dependencies](check-dependencies/COMMAND.md): check packages.
 
-Use `criar-comando` e o [modelo](../templates/comando/TEMPLATE.md) para novos
-casos. Para automações, use [executar-script](../skills/projeto/executar-script/SKILL.md)
-com o nome do script e seus argumentos, conforme o [guia](../scripts/README.md).
-Argumentos vêm do usuário; `$ARGUMENTS` só existe quando a ferramenta o oferece.
+Use `create-command` and the [template](../templates/command/TEMPLATE.md) for new
+use cases. For automations, use [run-script](../skills/project/run-script/SKILL.md)
+with the script name and its arguments, following the
+[guide](../scripts/README.md). Arguments come from the user; `$ARGUMENTS` exists
+only when the tool provides it.
 
-O Markdown orienta o agente; não executa scripts sozinho. Peça a leitura pelo
-caminho ou use o atalho nativo quando descoberto pela ferramenta.
-Cada comando tem entrada e saída; não precisa corresponder a uma skill nova.
-Um fluxo pode combinar vários perfis e procedimentos sem duplicar conteúdo.
+Markdown guides the agent; it does not run scripts by itself. Ask the agent to
+read it by its path, or use the native shortcut when the tool has discovered it.
+Each command has an input and an output; it does not need a matching new skill.
+A flow can combine several profiles and procedures without duplicating content.

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import { parseClaudePaths, serializeClaudePaths } from './claude-rule-scope.mjs';
+import { legacyMarkers, legacyNames, legacyReference } from './legacy-names.mjs';
 
 // Prints of the grouped notes produced by the package npm 0.0.21.
 // Also require project registration: bytes published do not prove property.
@@ -17,11 +18,19 @@ const publishedLegacy = new Map([
 export const legacyClaudeGitTarget = '.claude/rules/git/RULE.md';
 export const legacyClaudeGitSource = '.pbai4devs/rules/git/RULE.md';
 
+// The pointer as written now and as written by earlier versions.
+const wordings = [
+  { marker: '<!-- generated: sync-agents -->', follow: 'Read and follow', label: 'source' },
+  { marker: legacyMarkers.markdown, follow: legacyReference.follow, label: legacyReference.label },
+];
+const pointerPatterns = wordings.map(({ marker, follow, label }) => new RegExp(
+  `^(---\\n(description|paths): ([^\\r\\n]+)\\n---\\n)\\n# [^\\r\\n]+\\n\\n${marker}\\n${follow} \\[${label}\\]\\(([^)\\r\\n]+)\\)\\.\\n$`));
+
 function modernReference(target, bytes) {
   if (!Buffer.isBuffer(bytes) || bytes.length > 1024 * 1024) return null;
   const text = bytes.toString('utf8');
   if (!Buffer.from(text).equals(bytes)) return null;
-  const match = /^(---\n(description|paths): ([^\r\n]+)\n---\n)\n# [^\r\n]+\n\n<!-- gerado: sincronizar-agentes -->\nLeia e siga \[origem\]\(([^)\r\n]+)\)\.\n$/.exec(text);
+  const match = pointerPatterns.map(pattern => pattern.exec(text)).find(Boolean);
   if (!match || match[0] !== text) return null;
   const [, header, type, value, href] = match;
   try {
@@ -52,13 +61,15 @@ export function canMigrateClaudeReference({ target, current, replacement, record
   if (!next) return false;
   const name = /^\.claude\/rules\/([a-z0-9-]+)\/RULE\.md$/.exec(target)?.[1];
   if (name && name !== 'git' && publishedLegacy.get(name) === digest) {
-    return next.source === `.pbai4devs/rules/${name}/RULE.md` && next.scope === 'global';
+    // A published pointer keeps the earlier rule name; its source may have the current one.
+    return [name, legacyNames.rules[name]].some(rule => rule && next.source === `.pbai4devs/rules/${rule}/RULE.md`)
+      && next.scope === 'global';
   }
   const prior = modernReference(target, current);
   return Boolean(prior && prior.source === next.source && prior.scope === next.scope);
 }
 
-// Conservative subset: two keys, ordem/espacos/LF fixed and description YAML
+// Conservative subset: two keys, fixed order, spaces and LF, and description YAML
 // Just restricted. Don't try to recognize YAML It doesn't even show authorship.
 export function isLegacyExact(sourceBytes, wrapperBytes, generatedBytes, name) {
   if (!Buffer.isBuffer(sourceBytes) || !Buffer.isBuffer(wrapperBytes) || !Buffer.isBuffer(generatedBytes) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) return false;
@@ -70,8 +81,9 @@ export function isLegacyExact(sourceBytes, wrapperBytes, generatedBytes, name) {
   if(description!==description.trim() || /^(?:null|true|false|yes|no|on|off|y|n)$/i.test(description)) return false;
   const title=source.match(/^# [^\r\n]+$/m)?.[0];
   if(!title)return false;
-  const body=`\n${title}\n\n<!-- gerado: sincronizar-agentes -->\nLeia e siga [origem](../../../.pbai4devs/rules/${name}/RULE.md).\n`;
-  const old=Buffer.from(match[0]+body);
-  const current=Buffer.from(`---\ndescription: ${JSON.stringify(description)}\n---\n`+body);
-  return wrapperBytes.equals(old) && generatedBytes.equals(current);
+  // The published wrapper used the earlier wording; the current generator may use either.
+  const [now, published] = wordings.map(({ marker, follow, label }) => `\n${title}\n\n${marker}\n${follow} [${label}](../../../.pbai4devs/rules/${name}/RULE.md).\n`);
+  const old=Buffer.from(match[0]+published);
+  const header=`---\ndescription: ${JSON.stringify(description)}\n---\n`;
+  return wrapperBytes.equals(old) && [now, published].some(body => generatedBytes.equals(Buffer.from(header+body)));
 }

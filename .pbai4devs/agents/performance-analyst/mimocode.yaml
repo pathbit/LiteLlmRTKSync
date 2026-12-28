@@ -1,0 +1,8 @@
+---
+description: Measures performance and investigates regressions with comparable workloads and evidence.
+mode: subagent
+permission:
+  edit: deny
+  bash: ask
+  webfetch: deny
+---

@@ -1,6 +1,6 @@
 {
   "name": "portless",
-  "description": "Proxy local opcional e URLs de desenvolvimento.",
+  "description": "Optional local proxy and development URLs.",
   "group": "proxy",
   "source": "https://portless.sh",
   "download": {

@@ -1,21 +1,21 @@
 ---
-description: Proxy local opcional para URLs estáveis de desenvolvimento.
+description: Optional local proxy for stable development URLs.
 ---
 
 # Portless
 
-Origem: [documentação oficial](https://portless.sh). Apache-2.0; Node 24+.
-Configuração e canal `latest`: [TOOL.json](TOOL.json).
+Origin: [official documentation](https://portless.sh). Apache-2.0; Node 24+.
+Configuration and `latest` channel: [TOOL.json](TOOL.json).
 
 ```console
 node .pbai4devs/tools/portless/SCRIPT.mjs install
 node .pbai4devs/tools/portless/SCRIPT.mjs run --help
 ```
 
-Use o proxy quando a tarefa exigir, seguindo o preparo previsto no projeto.
-Comandos de execução podem iniciar serviços e configurar CA, confiança
-ou hosts; `install` do adaptador apenas prepara o CLI. O estado usa
-`.local/state/` por `PORTLESS_STATE_DIR`; alterações do SO seguem o fluxo
-explícito de configuração da ferramenta. Use o script com o binário local.
+Use the proxy when the task requires it, following the setup the project
+defines. Run commands may start services and configure a CA, trust, or hosts;
+the adapter's `install` only prepares the CLI. State uses `.local/state/`
+through `PORTLESS_STATE_DIR`; OS changes follow the tool's explicit
+configuration flow. Use the script with the local binary.
 
-[Operações comuns e plataformas](../README.md).
+[Common operations and platforms](../README.md).

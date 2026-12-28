@@ -18,7 +18,7 @@ function quoted(value) {
 // by this planner; never try to divide them or convert them implicitly.
 function safePattern(value) {
   if (typeof value !== 'string' || !value.trim() || value !== value.trim()) return false;
-  // JSON aceita surrogates isolados que alguns parsers YAML rejeitam. Claude
+  // JSON accepts lone surrogates that some YAML parsers reject. Claude
   // could then ignore the frontmatter and charge the rule globally.
   for (let i = 0; i < value.length; i++) {
     const code = value.charCodeAt(i);
@@ -69,14 +69,14 @@ export function parseClaudePaths(text, { metadataOnly = true, allowGlobal = fals
   return { ok: true, paths };
 }
 
-/** Produz YAML no subconjunto JSON, validado novamente antes de ser retornado. */
+/** Produces YAML in the JSON subset and validates it again before returning it. */
 export function serializeClaudePaths(paths) {
   if (!Array.isArray(paths) || !paths.length || paths.some(path => !safePattern(path)) || new Set(paths).size !== paths.length) {
-    throw new TypeError('paths deve conter padrões distintos no subconjunto suportado.');
+    throw new TypeError('paths must contain distinct patterns in the supported subset.');
   }
   const serialized = `---\npaths: ${JSON.stringify(paths)}\n---\n`;
   const parsed = parseClaudePaths(serialized);
-  if (!parsed.ok || JSON.stringify(parsed.paths) !== JSON.stringify(paths)) throw new Error(`Frontmatter Claude inválido: ${parsed.reason || 'round-trip'}.`);
+  if (!parsed.ok || JSON.stringify(parsed.paths) !== JSON.stringify(paths)) throw new Error(`Invalid Claude front matter: ${parsed.reason || 'round-trip'}.`);
   return serialized;
 }
 
@@ -87,7 +87,7 @@ export function serializeClaudePaths(paths) {
  */
 export function planClaudeRule({ trigger, nativeMetadata, humanFile } = {}) {
   const hasHuman = humanFile !== undefined;
-  if (hasHuman && typeof humanFile !== 'string') throw new TypeError('humanFile deve ser texto quando informado.');
+  if (hasHuman && typeof humanFile !== 'string') throw new TypeError('humanFile must be text when given.');
   const result = { action: hasHuman ? 'preserve-human' : 'none', equivalence: 'not-verified' };
   if (!['always_on', 'glob', 'manual', 'model_decision'].includes(trigger)) return { ...result, status: 'blocked', reason: 'invalid-trigger' };
   if (trigger !== 'glob' && nativeMetadata !== undefined) return { ...result, status: 'blocked', reason: 'metadata-not-applicable' };

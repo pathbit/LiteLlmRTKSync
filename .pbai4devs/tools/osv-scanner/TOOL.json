@@ -1,6 +1,6 @@
 {
   "name": "osv-scanner",
-  "description": "Analisa dependencias com bases locais de vulnerabilidades.",
+  "description": "Checks dependencies against local vulnerability databases.",
   "group": "security",
   "source": "https://github.com/google/osv-scanner/releases/tag/v2.7.1",
   "license": "Apache-2.0",

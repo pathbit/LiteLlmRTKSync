@@ -1,22 +1,23 @@
 ---
-description: Finalidade e criação das regras compartilhadas.
+description: Purpose and creation of shared rules.
 ---
 
-# Regras
+# Rules
 
-Orientam contextos recorrentes. Use `criar-regra` quando uma convenção precisar
-valer em várias tarefas; salve em `<nome>/RULE.md` e defina seu escopo.
+Rules guide recurring contexts. Use `create-rule` when a convention must apply
+to several tasks; save it in `<name>/RULE.md` and define its scope.
 
-- [Estrutura](estrutura/RULE.md): organização, concisão e sincronização.
-- [Qualidade](qualidade/RULE.md): testes, evidências e Markdown.
-- [Git](git/RULE.md): commits, autoria e publicação.
-- [Ambiente local](ambiente-local/RULE.md): estrutura, Docker e comandos reais.
-- [Documentação](documentacao/RULE.md): revisão após toda implementação.
-- [Próximos passos](proximos-passos/RULE.md): continuidade explícita por etapa.
-- [Segurança](seguranca/RULE.md): acesso, dados, entradas e triagem de riscos.
-- [Execução local](execucao-local/RULE.md): análise local sem expor fontes ou segredos.
+- [Structure](structure/RULE.md): organization, conciseness, and synchronization.
+- [Quality](quality/RULE.md): tests, evidence, and Markdown.
+- [Git](git/RULE.md): commits, authorship, and publishing.
+- [Local environment](local-environment/RULE.md): structure, Docker, and real commands.
+- [Documentation](documentation/RULE.md): review after every implementation.
+- [Next steps](next-steps/RULE.md): explicit continuity at each step.
+- [Security](security/RULE.md): access, data, inputs, and risk triage.
+- [Local execution](local-execution/RULE.md): local analysis without exposing
+  sources or secrets.
 
-Escolha a ativação da regra pelo escopo e preserve esse escopo nos formatos
-nativos. Consulte a [compatibilidade](../COMPATIBILIDADE.md) do cliente e
-peça leitura explícita se o formato disponível exigir. Uma regra orienta
-um contexto recorrente. Use comandos e skills para conduzir a tarefa.
+Choose the rule's activation from its scope and keep that scope in the native
+formats. See the client's [compatibility](../COMPATIBILITY.md) and
+ask for the rule to be read explicitly if the available format requires it.
+Use commands and skills to carry out the task.

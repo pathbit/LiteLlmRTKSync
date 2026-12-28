@@ -1,0 +1,8 @@
+---
+description: Clarifies the request and delivers a verifiable plan without implementing it.
+mode: subagent
+permission:
+  edit: deny
+  bash: deny
+  webfetch: deny
+---

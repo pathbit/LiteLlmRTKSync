@@ -1,0 +1,8 @@
+---
+description: Implements and verifies the approved interface and its real flows.
+mode: subagent
+permission:
+  edit: ask
+  bash: ask
+  webfetch: deny
+---

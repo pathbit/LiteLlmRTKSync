@@ -1,0 +1,11 @@
+---
+description: Implements and verifies the approved backend scope and its contracts.
+mode: subagent
+permissions:
+  - action: edit
+    resource: "*"
+    effect: ask
+  - action: shell
+    resource: "*"
+    effect: ask
+---

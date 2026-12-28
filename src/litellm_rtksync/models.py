@@ -1,21 +1,21 @@
-"""Registros que o painel mostra: conexões, chaves virtuais e modelos.
+"""Records the dashboard shows: connections, virtual keys and models.
 
-Cada gateway devolve o seu JSON com uma forma própria -- um aninha o endereço do
-provedor em ``providerSpecificData``, outro devolve colunas relacionais, um
-terceiro não guarda conexão nenhuma e só devolve MODELOS, cada um declarando
-para onde vai. Este arquivo é a lente comum: as propriedades DERIVADAS
-(``is_oauth``, ``remaining_seconds``, ``health_status``, ``provider``) respondem
-à mesma pergunta com a mesma regra nos três produtos, para que a tela não mude
-de opinião conforme o gateway por trás dela.
+Each gateway returns its JSON in its own shape -- one nests the provider address
+in ``providerSpecificData``, another returns relational columns, a third keeps
+no connection at all and only returns MODELS, each declaring where it goes. This
+file is the common lens: the DERIVED properties (``is_oauth``,
+``remaining_seconds``, ``health_status``, ``provider``) answer the same question
+with the same rule in all three products, so the screen does not change its mind
+depending on the gateway behind it.
 
-Ler formato é tolerância: quando dois gateways gravam a mesma coisa com nomes
-diferentes, os dois nomes são aceitos e o campo ausente simplesmente não
-responde. Decidir o que aquilo SIGNIFICA é regra de negócio, e regra de negócio
-é uma só.
+Reading a format is tolerance: when two gateways write the same thing under
+different names, both names are accepted and the missing field simply does not
+answer. Deciding what it MEANS is a business rule, and there is only one
+business rule.
 
-Nenhuma projeção carrega credencial: ``to_dict`` diz se existe chave, nunca qual
-é, e a chave virtual se identifica pelo apelido, pelo nome ou pelo id -- nunca
-pelo prefixo do token, que é um pedaço do segredo.
+No projection carries a credential: ``to_dict`` says whether there is a key,
+never which one, and a virtual key is identified by its alias, name or id --
+never by the token prefix, which is a piece of the secret.
 """
 
 import json
@@ -26,14 +26,14 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-# Margem em que uma credencial já conta como "expirando" na tela. Vale para a
-# conexão e para a chave virtual, para que o mesmo prazo pinte o mesmo amarelo
-# nos dois cartões.
+# Margin within which a credential already counts as "expiring" on the screen.
+# It applies to the connection and to the virtual key, so that the same deadline
+# paints the same yellow on both cards.
 EXPIRING_SOON_SECONDS = 900
 
-# Vocabulário de saúde. É o mesmo texto que o render usa como chave do badge e
-# da tradução: um estado que não esteja no mapa dele aparece como desconhecido,
-# então inventar nome aqui apaga a informação na tela.
+# Health vocabulary. It is the same text the render uses as the badge and
+# translation key: a state missing from its map shows up as unknown, so making
+# up a name here erases the information on the screen.
 HEALTH_ACTIVE = "active"
 HEALTH_EXPIRING_SOON = "expiring_soon"
 HEALTH_EXPIRED = "expired"
@@ -45,7 +45,7 @@ HEALTH_INVALID = "invalid"
 HEALTH_UNREACHABLE = "unreachable"
 HEALTH_NOT_CHECKED = "not_checked"
 HEALTH_UNKNOWN = "unknown"
-# Há um prazo gravado e não dá para lê-lo: não é o mesmo que "sem expiração".
+# There is a stored deadline and it cannot be read: not the same as "no expiry".
 HEALTH_UNKNOWN_EXPIRY = "unknown_expiry"
 # The operator switched the connection off in the gateway.
 HEALTH_DISABLED = "disabled"
@@ -61,9 +61,9 @@ NOT_A_REFUSAL = ("network_error", "upstream_unavailable", "upstream_rate_limited
 # these mean that nothing answered, so nobody judged the credential.
 NO_ANSWER_ERRORS = ("fetch failed", "aborted due to timeout", "proxy test", "invalid proxy url")
 
-# Nomes de provedor que sugerem uma instância local ou compatível com a API da
-# OpenAI. O marcador sozinho não prova nada: "ollama" também é o nome do serviço
-# hospedado, que jamais pode ser sondado em /api/tags.
+# Provider names that suggest a local instance or one compatible with the OpenAI
+# API. The marker alone proves nothing: "ollama" is also the name of the hosted
+# service, which must never be probed at /api/tags.
 LOCAL_PROVIDER_MARKERS = ("ollama", "vllm", "lmstudio", "llamacpp", "localai", "openai-compatible")
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "0.0.0.0", "::1", "host.docker.internal", ".local")
 
@@ -77,13 +77,13 @@ def host_of(address: str) -> str:
 
 
 def parse_instant(value: Any) -> Optional[datetime]:
-    """Lê um instante em ISO-8601 ou em epoch, tolerando as duas formas.
+    """Reads an instant in ISO-8601 or epoch, tolerating both forms.
 
-    Um epoch numérico gravado como TEXTO é a origem da classe de defeito que deu
-    origem a esta família de projetos: quem só entende ISO devolve nada, e a tela
-    passa a dizer "sem validade" para uma credencial que tem prazo e está
-    vencendo. Valor que não dá para ler vira ``None`` -- nunca uma exceção, que
-    derrubaria a página inteira por causa de um campo torto.
+    A numeric epoch stored as TEXT is the origin of the class of defect that gave
+    rise to this family of projects: whoever only understands ISO returns nothing,
+    and the screen starts saying "no expiry" for a credential that has a deadline
+    and is running out. A value that cannot be read becomes ``None`` -- never an
+    exception, which would bring down the whole page because of one crooked field.
     """
     if value is None or isinstance(value, bool):
         return None
@@ -91,12 +91,12 @@ def parse_instant(value: Any) -> Optional[datetime]:
         try:
             seconds = float(value)
         except OverflowError:
-            # Um inteiro do JSON grande demais para virar float.
+            # A JSON integer too large to become a float.
             return None
         if seconds <= 0:
             return None
-        # Heurística de segundos contra milissegundos: 1e11 segundos é o ano
-        # 5138, então qualquer coisa acima disso só pode estar em milissegundos.
+        # Seconds versus milliseconds heuristic: 1e11 seconds is the year 5138, so
+        # anything above that can only be milliseconds.
         if seconds >= 1e11:
             seconds /= 1000.0
         try:
@@ -116,31 +116,31 @@ def parse_instant(value: Any) -> Optional[datetime]:
         moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
         return None
-    # Carimbo sem fuso é lido como UTC, que é o fuso em que os gateways gravam.
-    # Assumir o fuso da máquina faria o mesmo dado significar horas diferentes
-    # em dois servidores.
+    # A timestamp with no time zone is read as UTC, the time zone the gateways write
+    # in. Assuming the machine's time zone would make the same data mean different
+    # times on two servers.
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 def to_epoch_ms(value: Any) -> Optional[int]:
-    """O mesmo instante em epoch de milissegundos, que é como o painel compara."""
+    """The same instant in epoch milliseconds, which is how the dashboard compares."""
     moment = parse_instant(value)
     return int(moment.timestamp() * 1000) if moment is not None else None
 
 
-def _prazo_ilegivel(value: Any) -> bool:
-    """Se há um prazo gravado que não dá para ler -- diferente de não haver prazo."""
+def _unreadable_expiry(value: Any) -> bool:
+    """Whether there is a stored deadline that cannot be read -- unlike having none."""
     return value not in (None, "") and to_epoch_ms(value) is None
 
 
 @dataclass
 class ConnectionRecord:
-    """Uma conexão com o provedor, vista pela lente do painel.
+    """A connection to the provider, seen through the dashboard's lens.
 
-    A origem muda conforme o gateway: uma linha de ``providerConnections`` com o
-    JSON inteiro numa coluna, uma linha relacional já resolvida em dicionário, ou
-    o agrupamento dos modelos por destino quando o gateway não guarda conexão
-    nenhuma (veja ``group_connections``). O que não muda é o que a tela pergunta.
+    The source changes with the gateway: a ``providerConnections`` row with the
+    whole JSON in one column, a relational row already resolved into a dictionary,
+    or the grouping of models by destination when the gateway keeps no connection
+    at all (see ``group_connections``). What does not change is what the screen asks.
     """
 
     id: str = ""
@@ -150,16 +150,16 @@ class ConnectionRecord:
     updated_at: str = ""
     data_raw: str = ""
     data: Dict[str, Any] = field(default_factory=dict)
-    # "oauth" ou "api_key" quando o gateway guarda a credencial cifrada: quem lê
-    # o banco preenche, porque `data` não a entrega.
+    # "oauth" or "api_key" when the gateway stores the credential encrypted: whoever
+    # reads the database fills it in, because `data` does not deliver it.
     encrypted_credential: str = ""
     # Columns the gateway keeps beside the payload ("isActive", "email"). Read
     # only: what is in `data` is written back to the gateway, this is not.
     columns: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
-        # Gateway que guarda o payload como texto entrega aqui o JSON cru. JSON
-        # torto não pode derrubar a leitura de todas as outras conexões.
+        # A gateway that stores the payload as text delivers raw JSON here. Crooked
+        # JSON must not bring down the reading of all the other connections.
         if self.data_raw and not self.data:
             try:
                 self.data = json.loads(self.data_raw)
@@ -168,7 +168,7 @@ class ConnectionRecord:
 
     @classmethod
     def from_row(cls, row: Dict[str, Any]) -> "ConnectionRecord":
-        """Monta o registro a partir do dicionário que a leitura do gateway devolve."""
+        """Builds the record from the dictionary the gateway read returns."""
         return cls(
             id=str(row.get("id", "")),
             provider=str(row.get("provider", "")),
@@ -186,12 +186,12 @@ class ConnectionRecord:
 
     @property
     def is_oauth(self) -> bool:
-        """Se a conexão se autentica por fluxo de token OAuth."""
+        """Whether the connection authenticates with an OAuth token flow."""
         return self.encrypted_credential == "oauth" or bool(self.data.get("refreshToken") or self.data.get("accessToken"))
 
     @property
     def has_api_key(self) -> bool:
-        """Se a conexão se autentica por chave de API estática."""
+        """Whether the connection authenticates with a static API key."""
         return self.encrypted_credential == "api_key" or bool(self.data.get("apiKey"))
 
     @property
@@ -208,10 +208,10 @@ class ConnectionRecord:
 
     @property
     def base_url(self) -> Optional[str]:
-        """Endereço do provedor, onde quer que o gateway o tenha guardado.
+        """Provider address, wherever the gateway stored it.
 
-        Um dos gateways aninha em ``providerSpecificData``; lendo só a raiz,
-        instância local nenhuma exibia os seus modelos.
+        One of the gateways nests it in ``providerSpecificData``; reading only the root,
+        no local instance showed its models.
         """
         specific = self.data.get("providerSpecificData")
         if isinstance(specific, dict):
@@ -227,16 +227,16 @@ class ConnectionRecord:
 
     @property
     def api_base(self) -> Optional[str]:
-        """O mesmo endereço com o nome que o cadastro de modelos usa."""
+        """The same address under the name the model registry uses."""
         return self.base_url
 
     @property
     def is_local(self) -> bool:
-        """Se a conexão realmente aponta para uma instância nesta máquina.
+        """Whether the connection really points to an instance on this machine.
 
-        Quem classifica é o endereço, não o nome do provedor. Só quando nenhum
-        endereço foi declarado é que um marcador como "openai-compatible" -- que
-        não tem contraparte hospedada -- vale sozinho.
+        The address classifies it, not the provider name. Only when no address was
+        declared does a marker like "openai-compatible" -- which has no hosted
+        counterpart -- count on its own.
         """
         base_url = str(self.base_url or "").lower()
         if base_url:
@@ -256,13 +256,13 @@ class ConnectionRecord:
                 return False
             # "0x08080808" and "134744072" are addresses to the resolver, not names.
             return bool(host) and "." not in host and not re.fullmatch(r"[0-9]+|0x[0-9a-f]*", host)
-        # Sem endereço: "openai-compatible" só existe auto-hospedado, enquanto
-        # "ollama" sem baseUrl é a conta na nuvem.
+        # No address: "openai-compatible" only exists self-hosted, while "ollama"
+        # without a baseUrl is the cloud account.
         return "openai-compatible" in self.provider.lower()
 
     @property
     def local_models(self) -> List[str]:
-        """Modelos descobertos na instância local na última varredura."""
+        """Models discovered on the local instance in the last sweep."""
         models = self.data.get("discoveredModels") or self.data.get("models") or []
         if isinstance(models, str):
             return [models]
@@ -270,13 +270,13 @@ class ConnectionRecord:
 
     @property
     def credential_name(self) -> Optional[str]:
-        """Nome que o operador deu à credencial no gateway -- nunca o valor dela."""
+        """Name the operator gave the credential in the gateway -- never its value."""
         name = self.data.get("credentialName")
         return str(name) if name else None
 
     @property
     def models(self) -> List["RegisteredModelRecord"]:
-        """Modelos servidos por este destino, quando a conexão veio do agrupamento."""
+        """Models served by this destination, when the connection came from grouping."""
         return list(self.data.get("registeredModels") or [])
 
     @property
@@ -285,19 +285,19 @@ class ConnectionRecord:
 
     @property
     def identity(self) -> str:
-        """Chave de agrupamento do destino: provedor mais endereço."""
+        """Grouping key of the destination: provider plus address."""
         return f"{self.provider}|{self.api_base or ''}"
 
     @property
     def egress_status(self) -> str:
-        """Como esta conta sai para a internet: ``bound``, ``shared`` ou ``unknown``.
+        """How this account goes out to the internet: ``bound``, ``shared`` or ``unknown``.
 
-        Somente leitura: quem manda no vínculo é o gateway. Um guarda os
-        interruptores em colunas da própria conexão (``proxyEnabled``,
-        ``perKeyProxyEnabled``) com o vínculo já resolvido em ``egressProxy``;
-        outro guarda tudo em ``providerSpecificData``. É exibido porque uma conta
-        que compartilha o mesmo endereço de saída com todas as outras é
-        justamente o estado que o operador precisa perceber antes do provedor.
+        Read-only: the gateway controls the binding. One keeps the switches in columns
+        of the connection itself (``proxyEnabled``, ``perKeyProxyEnabled``) with the
+        binding already resolved in ``egressProxy``; another keeps everything in
+        ``providerSpecificData``. It is shown because an account that shares the same
+        egress address with all the others is precisely the state the operator needs to
+        notice before the provider does.
         """
         if self.data.get("proxyEnabled") is True or self.data.get("perKeyProxyEnabled") is True:
             return "bound" if self.data.get("egressProxy") else "shared"
@@ -310,7 +310,7 @@ class ConnectionRecord:
 
     @property
     def egress_binding(self) -> Optional[str]:
-        """Nome ou identificador da saída vinculada, quando existe uma."""
+        """Name or identifier of the bound egress, when there is one."""
         binding = self.data.get("egressProxy")
         if binding:
             return str(binding)
@@ -324,12 +324,12 @@ class ConnectionRecord:
 
     @property
     def expires_at_ms(self) -> Optional[int]:
-        """Expiração normalizada em epoch de milissegundos, venha ela como for."""
+        """Expiry normalized to epoch milliseconds, however it comes."""
         return to_epoch_ms(self.data.get("expiresAt"))
 
     @property
     def remaining_seconds(self) -> Optional[int]:
-        """Segundos que faltam para a credencial expirar."""
+        """Seconds left before the credential expires."""
         expires = self.expires_at_ms
         if expires is None:
             return None
@@ -337,20 +337,20 @@ class ConnectionRecord:
 
     @property
     def expiry_unreadable(self) -> bool:
-        return _prazo_ilegivel(self.data.get("expiresAt"))
+        return _unreadable_expiry(self.data.get("expiresAt"))
 
     @property
     def is_expired(self) -> bool:
-        """Se a credencial já venceu."""
+        """Whether the credential has already expired."""
         remaining = self.remaining_seconds
         return remaining is not None and remaining <= 0
 
     @property
     def last_refresh_at(self) -> Optional[str]:
-        """Quando a credencial foi renovada pela última vez.
+        """When the credential was last refreshed.
 
-        Sem expor isto, o painel diz "0 renovadas" e não há como saber se a
-        última renovação foi há um minuto ou há uma semana.
+        Without exposing this, the dashboard says "0 refreshed" and there is no way to
+        know whether the last refresh was a minute or a week ago.
         """
         return self.data.get("lastRefreshAt") or None
 
@@ -387,21 +387,21 @@ class ConnectionRecord:
 
     @property
     def credential_state(self) -> Optional[str]:
-        """Resultado da última validação viva da credencial, quando houve uma.
+        """Result of the last live validation of the credential, when there was one.
 
-        Quem escreve este campo é a sondagem deste painel, nunca o gateway.
+        This field is written by this dashboard's probe, never by the gateway.
         """
         state = self.data.get("credentialState")
         return str(state) if state else None
 
     @property
     def rate_limit_active(self) -> bool:
-        """Se a trava de rate limit ainda vale neste instante.
+        """Whether the rate-limit lock still holds at this instant.
 
-        ``rateLimitedUntil`` é um PRAZO, não uma bandeira: guarda o momento em
-        que a janela do provedor se reabre. Tratar a simples presença do campo
-        como "limitada" deixava a conexão amarela para sempre depois do primeiro
-        429, porque nada apaga a marca quando o prazo vence.
+        ``rateLimitedUntil`` is a DEADLINE, not a flag: it stores the moment the
+        provider window reopens. Treating the mere presence of the field as "limited"
+        left the connection yellow forever after the first 429, because nothing erases
+        the mark when the deadline passes.
         """
         until = to_epoch_ms(self.data.get("rateLimitedUntil"))
         if until is None:
@@ -422,9 +422,9 @@ class ConnectionRecord:
             detail = None if self.credential_state == "valid" else self.data.get("credentialDetail")
             return "reason.rejected", {"detail": detail or self.data.get("testStatus") or ""}
         if self.is_local:
-            # Quem diz se a instância respondeu é a sonda, não o tamanho do
-            # catálogo: uma instalação nova, de pé e sem modelo baixado, devolve
-            # lista vazia com HTTP 200.
+            # The probe says whether the instance responded, not the size of the catalog:
+            # a new install, up and with no model downloaded, returns an empty list with
+            # HTTP 200.
             if self.credential_state == HEALTH_UNREACHABLE or self.data.get("testStatus") == "unreachable":
                 return "reason.local_unreachable", {}
             if self.local_models:
@@ -447,12 +447,12 @@ class ConnectionRecord:
 
     @property
     def health_status(self) -> str:
-        """Classificação semântica do estado da conexão.
+        """Semantic classification of the connection state.
 
-        Uma validação viva vence tudo: chave que o provedor recusa está quebrada,
-        não importa o que o gateway tenha carimbado por último. As instâncias
-        locais são classificadas antes do ramo de chave de API porque carregam
-        uma chave de fachada e nunca chegariam ao teste que é delas.
+        A live validation beats everything: a key the provider refuses is broken, no
+        matter what the gateway stamped last. Local instances are classified before the
+        API key branch because they carry a facade key and would never reach the test
+        that is theirs.
         """
         if self.is_disabled:
             return HEALTH_DISABLED
@@ -468,23 +468,22 @@ class ConnectionRecord:
         refused = self.refused_by_gateway
 
         if self.is_local:
-            # "unreachable" é escrito quando o catálogo de modelos não responde.
+            # "unreachable" is written when the model catalog does not respond.
             stamped = self.data.get("testStatus")
             if stamped == "unreachable":
                 return HEALTH_UNKNOWN
-            # Conexão recém-criada nunca foi sondada, e com o agendador desligado
-            # pode nunca ser: dizer "ativa" é alegar uma saúde que ninguém viu.
+            # A freshly created connection was never probed, and with the scheduler off it
+            # may never be: saying "active" claims a health nobody saw.
             return HEALTH_ACTIVE if stamped in ("active", "ok", "success") else HEALTH_NOT_CHECKED
 
         if self.is_oauth:
-            # O gateway já pode ter carimbado a conexão como recusada. **Sem uma
-            # sonda viva que diga o contrário**, o carimbo dele é a melhor
-            # informação que existe -- ignorá-lo mostrava como saudável uma
-            # credencial que o próprio gateway sabe estar quebrada. Mas a
-            # validação viva vence: o carimbo é do último erro e não caduca
-            # sozinho, então honrá-lo depois de a sonda aprovar a credencial
-            # repetiria, ao contrário, a contradição entre tela e banco que este
-            # arquivo existe para evitar.
+            # The gateway may already have stamped the connection as refused. **Without a
+            # live probe saying otherwise**, its stamp is the best information there is --
+            # ignoring it showed as healthy a credential the gateway itself knows is broken.
+            # But live validation wins: the stamp is from the last error and does not expire
+            # by itself, so honoring it after the probe approved the credential would
+            # repeat, the other way around, the contradiction between screen and database
+            # that this file exists to avoid.
             if refused and not self.accepted_by_probe:
                 return HEALTH_INVALID
             remaining = self.remaining_seconds
@@ -503,16 +502,15 @@ class ConnectionRecord:
                 return HEALTH_INVALID
             if self.rate_limit_active:
                 return HEALTH_RATE_LIMITED
-            # Nunca sondada: dizer isso, em vez de alegar saúde que ninguém viu.
+            # Never probed: say so, instead of claiming a health nobody saw.
             return HEALTH_ACTIVE if probed == "valid" else HEALTH_NOT_CHECKED
 
-        # Um gateway escreve "ok", outro escreve "active"; os dois querem dizer
-        # a mesma coisa.
+        # One gateway writes "ok", another writes "active"; both mean the same thing.
         stamped = self.data.get("testStatus")
         return HEALTH_ACTIVE if stamped in ("active", "ok", "success") else HEALTH_UNKNOWN
 
     def to_dict(self) -> Dict[str, Any]:
-        """Projeção explícita do destino. Nenhuma credencial entra aqui -- só o nome dela."""
+        """Explicit projection of the destination. No credential goes in here -- only its name."""
         return {
             "provider": self.provider,
             "apiBase": self.api_base,
@@ -523,15 +521,15 @@ class ConnectionRecord:
 
 @dataclass
 class VirtualKeyRecord:
-    """A chave virtual que o cliente apresenta ao gateway, vista pelo painel.
+    """The virtual key the client presents to the gateway, seen by the dashboard.
 
-    Ela NÃO se renova: nasce com prazo (ou sem nenhum) e vence, ou vale até
-    alguém desativá-la. Por isso a coluna "última renovação" da tabela carrega
-    aqui a data de EMISSÃO -- é o único carimbo de tempo que a chave tem, e a
-    coluna existe para casar com a dos irmãos.
+    It does NOT renew: it is born with a deadline (or none) and expires, or stays
+    valid until someone disables it. That is why the "last refresh" column of the
+    table carries the ISSUE date here -- it is the only timestamp the key has, and
+    the column exists to match the siblings'.
 
-    O material do token não chega a este objeto: a leitura do gateway sequer
-    carrega a coluna onde ele mora.
+    The token material never reaches this object: the gateway read does not even
+    load the column where it lives.
     """
 
     data: Dict[str, Any] = field(default_factory=dict)
@@ -546,24 +544,25 @@ class VirtualKeyRecord:
 
     @property
     def name(self) -> str:
-        """Como a chave se identifica na tela: o nome dado a ela, senão o id.
+        """How the key identifies itself on the screen: its given name, else the id.
 
-        O id é um UUID -- identifica sem revelar nada. O prefixo do token seria
-        mais reconhecível e está fora de questão: é um pedaço do segredo.
+        The id is a UUID -- it identifies without revealing anything. The token prefix
+        would be more recognizable and is out of the question: it is a piece of the
+        secret.
         """
         return str(self.data.get("name") or self.id)
 
     @property
     def alias(self) -> str:
-        """O apelido que o gateway guarda, quando o cadastro tem um.
+        """The alias the gateway stores, when the registry has one.
 
-        Sem apelido e sem nome, o que sobra é o FIM do token -- os últimos
-        caracteres identificam a linha para quem a emitiu e não reconstroem o
-        segredo. O começo, que é o que serve para autenticar, nunca aparece.
+        With no alias and no name, what is left is the END of the token -- the last
+        characters identify the row for whoever issued it and do not rebuild the
+        secret. The beginning, which is what serves to authenticate, never appears.
         """
-        for campo in ("key_alias", "key_name"):
-            if self.data.get(campo):
-                return str(self.data[campo])
+        for field_name in ("key_alias", "key_name"):
+            if self.data.get(field_name):
+                return str(self.data[field_name])
         token = str(self.data.get("token") or "")
         return f"…{token[-6:]}" if token else "—"
 
@@ -574,7 +573,7 @@ class VirtualKeyRecord:
 
     @property
     def created_at(self) -> Optional[str]:
-        """Quando a chave foi emitida -- o único carimbo de tempo que ela tem."""
+        """When the key was issued -- the only timestamp it has."""
         return (
             self.data.get("createdAt")
             or self.data.get("created_at")
@@ -584,7 +583,7 @@ class VirtualKeyRecord:
 
     @property
     def issued_at(self) -> Optional[str]:
-        """O mesmo instante de emissão, com o nome que a tabela usa."""
+        """The same issue instant, under the name the table uses."""
         return self.created_at
 
     @property
@@ -593,22 +592,21 @@ class VirtualKeyRecord:
 
     @property
     def machine_id(self) -> str:
-        """A máquina a que o gateway amarrou esta chave.
+        """The machine the gateway bound this key to.
 
-        Não é credencial: é uma impressão digital da instalação, que o próprio
-        gateway devolve ao emitir a chave. Aparece no modal porque é ela que
-        explica por que uma chave copiada para outra máquina deixa de funcionar.
+        It is not a credential: it is a fingerprint of the install, which the gateway
+        itself returns when it issues the key. It appears in the modal because it is
+        what explains why a key copied to another machine stops working.
         """
         return str(self.data.get("machineId") or "")
 
     @property
     def revoked(self) -> bool:
-        """Se o gateway já recusa esta chave, por qualquer um dos caminhos.
+        """Whether the gateway already refuses this key, by any of the paths.
 
-        Revogada, banida e desativada são caminhos diferentes para o mesmo fato
-        observável: a chave não é mais aceita. Há gateway que tem os três campos
-        e há gateway que só tem a bandeira de ativa; o que não existe simplesmente
-        não responde.
+        Revoked, banned and disabled are different paths to the same observable fact:
+        the key is no longer accepted. Some gateways have all three fields and some
+        only have the active flag; what does not exist simply does not answer.
         """
         return bool(
             self.data.get("revokedAt")
@@ -618,12 +616,12 @@ class VirtualKeyRecord:
 
     @property
     def blocked(self) -> bool:
-        """Se a chave está bloqueada pelo gateway sem ter sido revogada."""
+        """Whether the key is blocked by the gateway without having been revoked."""
         return bool(self.data.get("blocked"))
 
     @property
     def spend(self) -> float:
-        """Quanto já foi gasto por esta chave, quando o gateway contabiliza."""
+        """How much this key has already spent, when the gateway accounts for it."""
         try:
             return float(self.data.get("spend") or 0.0)
         except (TypeError, ValueError, OverflowError):
@@ -631,16 +629,16 @@ class VirtualKeyRecord:
 
     @property
     def max_budget(self) -> Optional[float]:
-        """Teto de gasto declarado. Zero é teto ZERO, não ausência de teto.
+        """Declared spend cap. Zero is a ZERO cap, not the absence of a cap.
 
-        Medido: com `max_budget: 0` o gateway recusa toda requisição da chave
-        ("Budget has been exceeded"). Só a ausência do campo é "não declarado".
+        Measured: with `max_budget: 0` the gateway refuses every request of the key
+        ("Budget has been exceeded"). Only the absence of the field is "not declared".
         """
         try:
             limit = float(self.data.get("max_budget"))
         except (TypeError, ValueError, OverflowError):
-            # OverflowError: um inteiro que não cabe num float. Não é um teto
-            # que se possa comparar, e não pode derrubar o ciclo inteiro.
+            # OverflowError: an integer that does not fit in a float. It is not a cap that
+            # can be compared, and it must not bring down the whole cycle.
             return None
         return limit if limit >= 0 else None
 
@@ -651,17 +649,17 @@ class VirtualKeyRecord:
 
     @property
     def zero_limit(self) -> bool:
-        """Se a chave declara limite ZERO de requisições, tokens ou paralelismo.
+        """Whether the key declares a ZERO limit on requests, tokens or parallelism.
 
-        Zero não é "sem limite": o gateway recusa toda requisição de uma chave
-        assim, e por isso ela conta como bloqueada. Campo ausente não conta.
+        Zero is not "no limit": the gateway refuses every request of such a key, and so
+        it counts as blocked. A missing field does not count.
         """
-        for campo in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
-            valor = self.data.get(campo)
-            if valor is None or isinstance(valor, bool):
+        for field_name in ("rpm_limit", "tpm_limit", "max_parallel_requests"):
+            value = self.data.get(field_name)
+            if value is None or isinstance(value, bool):
                 continue
             try:
-                if float(valor) == 0:
+                if float(value) == 0:
                     return True
             except (TypeError, ValueError, OverflowError):
                 continue
@@ -681,34 +679,33 @@ class VirtualKeyRecord:
 
     @property
     def expires_at_ms(self) -> Optional[int]:
-        """Prazo da chave em epoch de milissegundos, quando o gateway declara um."""
+        """Key deadline in epoch milliseconds, when the gateway declares one."""
         return to_epoch_ms(self.data.get("expiresAt") or self.data.get("expires"))
 
     @property
     def expiry_unreadable(self) -> bool:
-        return _prazo_ilegivel(self.data.get("expiresAt") or self.data.get("expires"))
+        return _unreadable_expiry(self.data.get("expiresAt") or self.data.get("expires"))
 
     @property
     def remaining_seconds(self) -> Optional[int]:
-        """Segundos até o vencimento, ou ``None`` quando não há prazo declarado."""
+        """Seconds until expiry, or ``None`` when no deadline is declared."""
         expires = self.expires_at_ms
         if expires is None:
             return None
         return int((expires - int(time.time() * 1000)) / 1000)
 
     def health(self, margin_seconds: int = EXPIRING_SOON_SECONDS) -> str:
-        """Estado da chave, no mesmo vocabulário que as conexões usam.
+        """State of the key, in the same vocabulary the connections use.
 
-        A ordem importa: recusa e bloqueio são fatos consumados; prazo vem
-        depois; orçamento estourado vem por último, porque uma chave vencida e
-        estourada é, antes de tudo, uma chave vencida.
+        The order matters: refusal and blocking are accomplished facts; the deadline
+        comes after; an exhausted budget comes last, because an expired and exhausted
+        key is, first of all, an expired key.
 
-        O último caso -- chave sem prazo nenhum declarado -- é o que os irmãos
-        ainda contam de formas diferentes, e é a última divergência deste
-        arquivo: um diz "sem expiração" e o outro diz "ativa". Validade não
-        declarada não é validade infinita, e enquanto a tela de um deles não
-        souber desenhar o estado do outro, trocar a palavra aqui apagaria a
-        informação em vez de unificá-la.
+        The last case -- a key with no declared deadline at all -- is what the siblings
+        still count in different ways, and it is the last divergence of this file: one
+        says "no expiry" and the other says "active". An undeclared expiry is not an
+        infinite one, and as long as one's screen cannot draw the other's state,
+        swapping the word here would erase the information instead of unifying it.
         """
         if self.revoked:
             return HEALTH_INVALID
@@ -727,11 +724,11 @@ class VirtualKeyRecord:
         return HEALTH_ACTIVE
 
     def health_status(self, margin_seconds: int = EXPIRING_SOON_SECONDS) -> str:
-        """O estado da chave, na margem que o painel usa para avisar."""
+        """The key state, with the margin the dashboard uses to warn."""
         return self.health(margin_seconds)
 
     def to_dict(self, margin_seconds: int = EXPIRING_SOON_SECONDS) -> Dict[str, Any]:
-        """Projeção explícita da chave. O token nunca sai daqui."""
+        """Explicit projection of the key. The token never leaves here."""
         expires = self.expires_at_ms
         return {
             "alias": self.alias,
@@ -754,13 +751,13 @@ class VirtualKeyRecord:
 
 @dataclass
 class RegisteredModelRecord:
-    """Um modelo do catálogo do gateway, com a conexão que o serve.
+    """A model from the gateway catalog, with the connection that serves it.
 
-    Modelo não tem saúde própria nem validade própria: ele responde enquanto a
-    credencial da conexão que o publica for aceita. Por isso status, validade
-    restante e última renovação são HERDADOS da conexão dona -- e o modal diz de
-    qual conexão vieram, para que ninguém leia a linha como um veredito sobre o
-    modelo em si.
+    A model has no health or expiry of its own: it answers as long as the
+    credential of the connection that publishes it is accepted. So status,
+    remaining validity and last refresh are INHERITED from the owning connection --
+    and the modal says which connection they came from, so nobody reads the row as
+    a verdict on the model itself.
     """
 
     data: Dict[str, Any] = field(default_factory=dict)
@@ -780,11 +777,11 @@ class RegisteredModelRecord:
 
     @property
     def id(self) -> str:
-        """Identificador do cadastro.
+        """Registry identifier.
 
-        Onde há deployment, é o id DELE que identifica a linha: dois cadastros
-        podem publicar o mesmo nome de modelo, e o gateway trata isso como
-        recurso, não como erro.
+        Where there is a deployment, ITS id is what identifies the row: two registry
+        entries can publish the same model name, and the gateway treats that as a
+        feature, not an error.
         """
         info = self.data.get("model_info")
         if isinstance(info, dict) and info.get("id"):
@@ -793,31 +790,31 @@ class RegisteredModelRecord:
 
     @property
     def model_id(self) -> str:
-        """O mesmo id, com o nome pelo qual o veredito de saúde o procura."""
+        """The same id, under the name the health verdict looks it up by."""
         return self.id
 
     @property
     def name(self) -> str:
-        """Como o cadastro se identifica na tela.
+        """How the registry entry identifies itself on the screen.
 
-        O travessão no fim não é decoração: `id` cai para string vazia quando o
-        gateway não devolve nem `model_info.id` nem `id`, e sem ele a célula do
-        grid ficaria em branco -- o operador leria uma linha sem saber a que
-        cadastro ela se refere. Travessão é o mesmo sinal que o resto do painel
-        usa para "não declarado".
+        The dash at the end is not decoration: `id` falls back to an empty string when
+        the gateway returns neither `model_info.id` nor `id`, and without it the grid
+        cell would be blank -- the operator would read a row without knowing which
+        registry entry it refers to. A dash is the same signal the rest of the
+        dashboard uses for "not declared".
         """
         return str(self.data.get("name") or self.data.get("model_name")
                    or self.id or "—")
 
     @property
     def params(self) -> Dict[str, Any]:
-        """Parâmetros do cadastro, quando o gateway os devolve em bloco."""
+        """Registry parameters, when the gateway returns them as a block."""
         value = self.data.get("litellm_params")
         return value if isinstance(value, dict) else {}
 
     @property
     def provider(self) -> str:
-        """Quem serve o modelo: o campo declarado, ou o prefixo do nome técnico."""
+        """Who serves the model: the declared field, or the prefix of the technical name."""
         declared = self.data.get("provider")
         if declared:
             return str(declared)
@@ -826,7 +823,7 @@ class RegisteredModelRecord:
 
     @property
     def source(self) -> str:
-        """De onde o gateway tirou esta entrada do catálogo."""
+        """Where the gateway got this catalog entry from."""
         return str(self.data.get("source") or "")
 
     @property
@@ -847,16 +844,16 @@ class RegisteredModelRecord:
 
     @property
     def api_base(self) -> Optional[str]:
-        """Endereço para onde este cadastro manda a requisição."""
+        """Address this registry entry sends the request to."""
         value = self.params.get("api_base")
         return str(value) if value else None
 
     @property
     def api_key(self) -> str:
-        """Chave declarada no cadastro do modelo.
+        """Key declared in the model registry.
 
-        Pode vir como referência de ambiente; nesse caso não há segredo aqui e
-        não há o que validar a partir do cadastro. O valor nunca é projetado.
+        It can come as an environment reference; in that case there is no secret here
+        and nothing to validate from the registry. The value is never projected.
         """
         value = self.params.get("api_key")
         return str(value) if value else ""
@@ -875,9 +872,9 @@ class RegisteredModelRecord:
 
     @property
     def health_status(self) -> str:
-        # Sem conexão dona identificada (catálogo estático do gateway, ou órfão
-        # de uma conexão removida) não há o que afirmar: dizer "ativo" seria
-        # inventar uma sondagem que nunca houve.
+        # With no owning connection identified (static catalog of the gateway, or an
+        # orphan of a removed connection) there is nothing to assert: saying "active"
+        # would be making up a probe that never happened.
         return self.connection.health_status if self.connection else HEALTH_NOT_CHECKED
 
     @property
@@ -893,7 +890,7 @@ class RegisteredModelRecord:
         return self.connection.last_refresh_at if self.connection else None
 
     def to_dict(self) -> Dict[str, Any]:
-        """Projeção explícita do modelo. Booleanos sobre a chave, nunca o valor."""
+        """Explicit projection of the model. Booleans about the key, never the value."""
         return {
             "name": self.name,
             "provider": self.provider,
@@ -905,18 +902,19 @@ class RegisteredModelRecord:
 
 
 def group_connections(models: List[RegisteredModelRecord]) -> List[ConnectionRecord]:
-    """Agrupa os modelos cadastrados nos destinos que eles realmente usam.
+    """Groups the registered models into the destinations they actually use.
 
-    Há gateway que guarda a lista de conexões e há gateway que não guarda: ele
-    guarda MODELOS, e cada modelo declara para onde vai e com que credencial. Sem
-    a lista, a conexão é o que sobra ao agrupar os modelos por destino -- cada par
-    (provedor, endereço) é um endpoint de verdade, com uma credencial e um
-    conjunto de modelos servidos por ela. Foi esta leitura, e não "o próprio
-    gateway é a única conexão", porque a segunda diz sempre a mesma coisa (uma
-    linha, sempre saudável) e não ajuda ninguém a descobrir qual provedor parou.
+    Some gateways keep the list of connections and some do not: they keep MODELS,
+    and each model declares where it goes and with which credential. Without the
+    list, the connection is what is left after grouping the models by destination
+    -- each (provider, address) pair is a real endpoint, with one credential and a
+    set of models served through it. This reading was chosen, and not "the gateway
+    itself is the only connection", because the latter always says the same thing
+    (one row, always healthy) and helps nobody find out which provider stopped.
 
-    A ordem de saída é a da primeira aparição de cada destino, para que a tabela
-    não mude de ordem entre dois carregamentos sem nada ter mudado no gateway.
+    The output order is that of the first appearance of each destination, so that
+    the table does not reorder between two loads when nothing changed in the
+    gateway.
     """
     grouped: Dict[str, Dict[str, Any]] = {}
     for model in models:
@@ -933,9 +931,9 @@ def group_connections(models: List[RegisteredModelRecord]) -> List[ConnectionRec
             bucket["credential_name"] = str(named)
         bucket["models"].append(model)
 
-    # O nome da conexão é o rótulo que o operador reconhece: o nome da credencial
-    # quando há um; senão o endereço do destino, que é a única identificação
-    # honesta; senão o provedor.
+    # The connection name is the label the operator recognizes: the credential name
+    # when there is one; else the destination address, which is the only honest
+    # identification; else the provider.
     return [
         ConnectionRecord(
             id=key,
@@ -954,7 +952,7 @@ def group_connections(models: List[RegisteredModelRecord]) -> List[ConnectionRec
 
 def summarize(keys: List[VirtualKeyRecord],
               margin_seconds: int = EXPIRING_SOON_SECONDS) -> Dict[str, int]:
-    """Contagem por estado, para o cabeçalho do painel."""
+    """Count per state, for the dashboard header."""
     summary = {
         HEALTH_ACTIVE: 0,
         HEALTH_EXPIRING_SOON: 0,

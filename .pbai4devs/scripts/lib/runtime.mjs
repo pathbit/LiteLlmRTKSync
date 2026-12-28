@@ -18,8 +18,8 @@ export function isSupportedNodeVersion(version, minimum = 24, platform = process
 
 export function requireNode(minimum = 24, version = process.versions.node, platform = process.platform) {
   if (process.versions.bun || !isSupportedNodeVersion(version, minimum, platform)) {
-    const windows = platform === 'win32' && minimum <= 24 ? ` No Windows, use Node.js LTS ${windowsNode24Minimum}+ ou 26+.` : '';
-    throw new Error(`Use Node.js >=${minimum} com npm.${windows} Se não estiver instalado: https://nodejs.org/en/download .`);
+    const windows = platform === 'win32' && minimum <= 24 ? ` On Windows, use Node.js LTS ${windowsNode24Minimum}+ or 26+.` : '';
+    throw new Error(`Use Node.js >=${minimum} with npm.${windows} If it is not installed: https://nodejs.org/en/download .`);
   }
 }
 
@@ -71,7 +71,7 @@ export function findExecutable(name, environment = process.env, platform = proce
     const file = directory ? join(directory, candidate) : candidate;
     try {
       if (statSync(file).isFile()) { accessSync(file, platform === 'win32' ? constants.F_OK : constants.X_OK); return resolve(file); }
-    } catch { /* Candidato ausente ou sem permissao. */ }
+    } catch { /* The candidate is missing or not permitted. */ }
   }
   return null;
 }

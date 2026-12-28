@@ -1,12 +1,16 @@
 ---
-description: Estado local do kit e decisões compartilhadas do projeto.
+description: Local kit state and shared project decisions.
 ---
 
-# Estado
+# State
 
-`agentdevkit.json` e `derived.json` registram seleção, propriedade e arquivos
-gerados nesta máquina. São locais e ignorados; não os edite manualmente.
+`agentdevkit.json` and `derived.json` record selection, ownership, and files
+generated on this machine. They are local and ignored; do not edit them by hand.
 
-As decisões de produto em `configuracao/ESTADO.md`, quando criadas pelo fluxo
-do projeto, são fontes compartilhadas e podem ser versionadas. Comece pelo
-[modelo de configuração](../templates/configuracao/TEMPLATE.md).
+The product decisions in `configuration/STATE.md`, when the project flow creates
+them, are shared sources and can be versioned. Start from the
+[configuration template](../templates/configuration/TEMPLATE.md).
+
+An installation upgraded from an earlier version keeps using
+`.pbai4devs/state/configuracao/ESTADO.md` when that file exists; never create
+both files.

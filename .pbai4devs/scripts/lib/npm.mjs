@@ -15,3 +15,10 @@ export function npmCandidates({ node = process.execPath, environment = process.e
 export function findNpmCli(options) {
   return npmCandidates(options)[0] || null;
 }
+
+// `npm pack --json` prints an array up to npm 11 and an object keyed by package name from npm 12 on.
+export function npmPackEntries(stdout) {
+  const data = JSON.parse(stdout);
+  if (Array.isArray(data)) return data;
+  return data && typeof data === 'object' ? Object.values(data) : [];
+}

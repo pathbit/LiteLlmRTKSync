@@ -1,6 +1,6 @@
 {
   "name": "openspec",
-  "description": "Valida e arquiva mudancas nas especificacoes do OpenSpec.",
+  "description": "Validates and archives changes to OpenSpec specifications.",
   "group": "workflow",
   "optIn": true,
   "source": "https://github.com/Fission-AI/OpenSpec",

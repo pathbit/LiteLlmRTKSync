@@ -1,53 +1,54 @@
-# Início rápido para agentes
+# Agent tools quick start
 
-[English](agent-tools.en.md) · [Español](agent-tools.es.md)
+English | [Português (Brasil)](agent-tools.pt-BR.md) | [Español](agent-tools.es.md)
 
-## Pré-requisitos
+## Prerequisites
 
-- **Obrigatório para os kits.** Instale [Node.js 24 LTS ou superior](https://nodejs.org/pt/download). A distribuição oficial inclui `npm` e `npx`. No Windows, use no mínimo 24.13.1 na série 24 LTS. Confira com `node -v` e `npx --version`.
-- **Para usar os modelos.** Instale o [OpenCode 2](https://opencode.ai/docs/) e confira com `opencode --version`. A prévia do AgentModelKit pode rodar só com Node.js.
-- **Para clonar ou rodar o código direto do GitHub.** Instale [Git](https://git-scm.com/downloads).
+- **Required for both kits.** Install [Node.js 24 LTS or later](https://nodejs.org/en/download). The official distribution includes `npm` and `npx`. On Windows, use at least 24.13.1 in the 24 LTS series. Check with `node -v` and `npx --version`.
+- **To use the models.** Install [OpenCode 2](https://opencode.ai/docs/) and check with `opencode --version`. You can run the AgentModelKit preview with just Node.js.
+- **To clone or run the code directly from GitHub.** Install [Git](https://git-scm.com/downloads).
 
-Execute os exemplos na raiz do repositório. As receitas de modelos usam o pacote npmjs e o `npx` executa a CLI sem instalação global.
+Run the examples from the repository root. The model setup uses the npmjs package and `npx` runs the CLI without a global install.
 
-## Restaurar os apontamentos do AgentDevKit
+## Restore the AgentDevKit references
 
-O arquivo [.pbai4devs/project.json](../.pbai4devs/project.json) registra o idioma português e o cliente Codex. Com [Node.js 24 LTS ou posterior](https://nodejs.org/pt/download), execute na raiz do clone:
+The [.pbai4devs/project.json](../.pbai4devs/project.json) file selects Portuguese and the Codex client. With [Node.js 24 LTS or later](https://nodejs.org/en/download), run these commands from the clone root:
 
 ```console
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs --check
 git status -s
 ```
 
-Em um clone limpo, `git status -s` deve ficar sem saída. Para verificar os apontamentos, siga o [guia oficial de sincronização do AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
+On a clean clone, `git status -s` should produce no output. To verify the generated references, follow the [official AgentDevKit synchronization guide](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sync-agents/README.md).
 
-A sincronização recria `AGENTS.md`, `.agents/` e `.codex/` no checkout. O Git ignora esses arquivos. As referências locais do Copilot em `.github` também ficam ignoradas, e a infraestrutura do GitHub fica versionada. Para mudar a seleção compartilhada, revise o manifesto e repita a sincronização.
+Synchronization restores `AGENTS.md`, `.agents/`, and `.codex/` in the checkout. Git ignores these files. Git also ignores local Copilot references in `.github` and tracks GitHub infrastructure. To change the shared selection, review the manifest and synchronize again.
 
-## Configurar modelos com o AgentModelKit
+## Configure models with AgentModelKit
 
-O exemplo configura os modelos do OpenCode Console no projeto atual. Mantenha `OPENCODE_API_KEY` no ambiente do OpenCode. A CLI grava somente a referência à variável, sem guardar a chave. Para ver o plano primeiro, acrescente `--dry-run` ao comando `npx` abaixo.
+This example configures OpenCode Console models for the current project. Keep `OPENCODE_API_KEY` in the OpenCode environment. The CLI writes the variable reference and leaves the key in the environment. Add `--dry-run` to the `npx` command below to preview the changes.
 
 ```console
-npx --yes --ignore-scripts @pathbit/agentmodelkit@0.0.3 add --providers opencode --tiers payg --targets opencode --project-dir . --no-save-key --yes
+npx --yes --ignore-scripts @pathbit/agentmodelkit@0.0.4 add --providers opencode --tiers payg --targets opencode --project-dir . --no-save-key --yes
 ```
 
-Com `--dry-run`, a saída mostra a quantidade de modelos selecionados e o destino `.opencode/opencode.json`. Quando aplicar, o kit grava a configuração. Rode `opencode models --standalone` na raiz e confira se a seleção aparece. No OpenCode, use `/models` para escolher um modelo. A configuração e os backups do ModelKit em `.opencode` ficam no checkout local.
+With `--dry-run`, the output shows the number of selected models and the destination `.opencode/opencode.json`. The kit writes the configuration when you apply the command. Run `opencode models --standalone` from the root and check that the selection appears. In OpenCode, use `/models` to select one. The ModelKit configuration and backups in `.opencode` stay in the local checkout.
 
-Com `OPENCODE_API_KEY` no ambiente, use o assistente para escolher o plano do OpenCode e os modelos no terminal. Troque `@latest` por `@0.0.3` para repetir essa seleção com a versão validada.
+With `OPENCODE_API_KEY` in the environment, run the wizard to select an OpenCode plan and models in the terminal. Replace `@latest` with `@0.0.4` to repeat the selection with the tested version.
 
 ```console
 npx --yes --ignore-scripts @pathbit/agentmodelkit@latest opencode --targets opencode --project-dir . --no-save-key
 ```
 
-## Rodar com pnpm ou Yarn
+## Run with pnpm or Yarn
 
-Se preferir outro gerenciador, instale [pnpm](https://pnpm.io/installation) ou [Yarn moderno](https://yarnpkg.com/getting-started/install). O `dlx` executa o pacote em um ambiente temporário. Confira a versão antes de usar os argumentos do exemplo de modelos. Para restaurar os apontamentos do projeto, use o comando local acima.
+If you prefer another package manager, install [pnpm](https://pnpm.io/installation) or [modern Yarn](https://yarnpkg.com/getting-started/install). The `dlx` command runs the package in a temporary environment. Check its version before using the arguments from the model example. Restore project references with the local command above.
 
 ### pnpm
 
 ```console
-pnpm dlx @pathbit/agentdevkit@0.0.45 --version
-pnpm dlx @pathbit/agentmodelkit@0.0.3 --version
+pnpm dlx @pathbit/agentdevkit@0.1.0 --version
+pnpm dlx @pathbit/agentmodelkit@0.0.4 --version
 ```
 
 ### Yarn
@@ -57,22 +58,22 @@ yarn dlx -p @pathbit/agentdevkit@latest agentdevkit --version
 yarn dlx -p @pathbit/agentmodelkit@latest agentmodelkit --version
 ```
 
-Uma versão recém-publicada pode estar em quarentena no Yarn. Nesse intervalo, `@latest` pode selecionar uma versão anterior e um número fixo pode retornar `YN0016`. Confira a versão exibida. Use o `npx` dos exemplos acima para executar a versão recém-publicada, se a política do seu projeto permitir. [Política de idade do Yarn](https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate)
+Yarn may quarantine a newly published version. During that window, `@latest` can resolve to an earlier version and an exact pin can return `YN0016`. Check the version shown. Use the `npx` examples above to run the newly published version if your project policy allows it. [Yarn age policy](https://yarnpkg.com/configuration/yarnrc#npmMinimalAgeGate)
 
-## Executar pelo GitHub
+## Run from GitHub
 
-Use o arquivo `.tgz` de uma release específica. Com Git instalado, também é possível testar o código em desenvolvimento da branch `main`. O npm 12 ou posterior precisa de `--allow-remote=root` para o arquivo remoto e de `--allow-git=root` para a origem Git. No npm 11 ou anterior, omita essas opções. [Opções de origem do npm](https://docs.npmjs.com/cli/v12/commands/npm-install/#allow-remote)
+Use the `.tgz` file from a specific release. With Git installed, you can also try the development code on `main`. npm 12 or later needs `--allow-remote=root` for the remote file and `--allow-git=root` for the Git source. With npm 11 or earlier, omit those options. [npm source options](https://docs.npmjs.com/cli/v12/commands/npm-install/#allow-remote)
 
 ```console
-npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.0.45/agentdevkit-0.0.45.tgz --version
-npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
+npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.1.0/agentdevkit-0.1.0.tgz --version
+npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.4/agentmodelkit-0.0.4.tgz --version
 
 npx --yes --ignore-scripts --allow-git=root "git+https://github.com/pathbit/AgentDevKit.git#main" --version
 npx --yes --ignore-scripts --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version
 ```
 
-Pacotes no npmjs. [AgentDevKit](https://www.npmjs.com/package/@pathbit/agentdevkit) · [AgentModelKit](https://www.npmjs.com/package/@pathbit/agentmodelkit)
+Packages on npmjs. [AgentDevKit](https://www.npmjs.com/package/@pathbit/agentdevkit) · [AgentModelKit](https://www.npmjs.com/package/@pathbit/agentmodelkit)
 
-Releases no GitHub. [AgentDevKit](https://github.com/pathbit/AgentDevKit/releases/latest) · [AgentModelKit](https://github.com/pathbit/AgentModelKit/releases/latest)
+GitHub Releases. [AgentDevKit](https://github.com/pathbit/AgentDevKit/releases/latest) · [AgentModelKit](https://github.com/pathbit/AgentModelKit/releases/latest)
 
-Guias completos. [AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/README.md) · [AgentModelKit](https://github.com/pathbit/AgentModelKit/blob/main/README.md)
+Full guides. [AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/README.md) · [AgentModelKit](https://github.com/pathbit/AgentModelKit/blob/main/README.md)

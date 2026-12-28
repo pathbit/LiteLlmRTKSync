@@ -26,7 +26,7 @@ export function safeGitEnvironment(source = process.env) {
 
 export function assertUnredirectedGitEnvironment(source = process.env) {
   const redirected = Object.keys(source).filter(key => /^(?:GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_INDEX_FILE)$/i.test(key) && source[key]);
-  if (redirected.length) throw Object.assign(new Error(`Git redirecionado por ${redirected.join(', ')}; operação recusada para preservar o índice e os arquivos.`), { code: 'E_GIT_ENV' });
+  if (redirected.length) throw Object.assign(new Error(`Git is redirected by ${redirected.join(', ')}; the operation was refused to preserve the index and files.`), { code: 'E_GIT_ENV' });
 }
 
 // Refuse planned mutations in a nested worktree using only the outer index.
@@ -37,7 +37,7 @@ export function assertNoNestedGit(root, paths) {
   for (const path of paths) {
     if (typeof path !== 'string' || !path || isAbsolute(path) || /[\\:\x00-\x1f\x7f]/.test(path)
       || path.split('/').some(part => !part || part === '.' || part === '..')) {
-      throw Object.assign(new Error('Caminho de verificação Git inválido.'), { code: 'E_PATH' });
+      throw Object.assign(new Error('Invalid Git check path.'), { code: 'E_PATH' });
     }
     let current = root; const components = [];
     for (const part of path.split('/')) {
@@ -47,11 +47,11 @@ export function assertNoNestedGit(root, paths) {
       let info;
       try { info = lstatSync(current); }
       catch (error) { if (['ENOENT', 'ENOTDIR'].includes(error.code)) break; throw error; }
-      if (info.isSymbolicLink()) throw Object.assign(new Error(`Link simbolico recusado: ${path}`), { code: 'E_SYMLINK' });
+      if (info.isSymbolicLink()) throw Object.assign(new Error(`Symbolic link refused: ${path}`), { code: 'E_SYMLINK' });
       if (!info.isDirectory()) break;
       try {
         lstatSync(join(current, '.git'));
-        throw Object.assign(new Error(`Repositório Git aninhado em caminho afetado: ${path}`), { code: 'E_NESTED_GIT', nestedGitPath: components.join('/') });
+        throw Object.assign(new Error(`Nested Git repository in an affected path: ${path}`), { code: 'E_NESTED_GIT', nestedGitPath: components.join('/') });
       } catch (error) {
         if (!['ENOENT', 'ENOTDIR'].includes(error.code)) throw error;
       }
@@ -86,7 +86,9 @@ function componentsMayAlias(left, right, platform) {
 export function gitPathsOverlap(left, right, { root, platform = process.platform, identity, allowMissingTarget = false } = {}) {
   const a = left.split('/'), b = right.split('/');
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i].normalize('NFD').toLowerCase() === b[i].normalize('NFD').toLowerCase()) continue;
+    // A staged spelling must stay protected even if this checkout can store
+    // both names. Windows short-name probes only describe the current volume.
+    if (gitPathKey(a[i]) === gitPathKey(b[i])) continue;
     // NTFS stream syntax can address the default stream through another name.
     if (platform === 'win32' && (a[i].includes(':') || b[i].includes(':'))) continue;
     if (platform === 'win32' && (possibleWindowsShortName(a[i]) || possibleWindowsShortName(b[i]))) {

@@ -1,9 +1,9 @@
 ---
 name: git-log
-description: Consulta o histórico Git do projeto.
+description: Queries the project's Git history.
 ---
 
 # git-log
 
-Mostre o histórico, commits ou arquivos solicitados. Preserve autores e
-histórico; não faça alterações.
+Show the requested history, commits or files. Preserve authors and history; do
+not make changes.

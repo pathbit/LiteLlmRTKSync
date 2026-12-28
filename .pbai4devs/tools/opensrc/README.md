@@ -1,11 +1,11 @@
 ---
-description: Fontes de dependências com cache local isolado.
+description: Dependency sources with an isolated local cache.
 ---
 
 # Opensrc
 
-Origem: [Vercel Labs][source]. Apache-2.0; Node 24+ e Git para obter fontes.
-Configuração e canal `latest`: [TOOL.json](TOOL.json).
+Origin: [Vercel Labs][source]. Apache-2.0; Node 24+ and Git to get sources.
+Configuration and `latest` channel: [TOOL.json](TOOL.json).
 
 ```console
 node .pbai4devs/tools/opensrc/SCRIPT.mjs install
@@ -13,13 +13,15 @@ node .pbai4devs/tools/opensrc/SCRIPT.mjs run list --json
 node .pbai4devs/tools/opensrc/SCRIPT.mjs run path --help
 ```
 
-O instalador usa `--ignore-scripts`: o pacote inclui os binários nativos e seu
-`postinstall` pode alterar atalhos globais. `OPENSRC_HOME` direciona fontes e
-índice em `.local/cache/`. `path pacote@versao` baixa fontes ausentes no cache;
-`list --json` consulta o índice. Downloads de fontes seguem a necessidade da
-tarefa; dependências da aplicação são decididas após os documentos de produto.
+The installer uses `--ignore-scripts`: the package includes the native binaries,
+and its `postinstall` can change global launchers. `OPENSRC_HOME` points sources
+and the index to `.local/cache/`. `path package@version` downloads sources that
+are missing from the cache; `list --json` queries the index. Source downloads
+follow the needs of the task; application dependencies are decided after the
+product documents.
 
-Suporta macOS/Linux x64 e ARM64, Linux musl e Windows x64. O release atual
-não inclui binário Windows ARM64. [Operações comuns](../README.md).
+Supports macOS/Linux x64 and ARM64, Linux musl, and Windows x64. The current
+release does not include a Windows ARM64 binary.
+[Common operations](../README.md).
 
 [source]: https://github.com/vercel-labs/opensrc/tree/main/packages/opensrc

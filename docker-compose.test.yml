@@ -1,8 +1,8 @@
-# Stack de teste: LiteLLM real + Postgres + este sincronizador.
+# Test stack: real LiteLLM + Postgres + this synchronizer.
 #
-# Nome de projeto e portas próprios para conviver com qualquer outra stack na
-# mesma máquina. Tudo preso em 127.0.0.1: o proxy administra chaves, e o painel
-# lê estado administrativo — nada disso vai para a rede.
+# Its own project name and ports so it can live alongside any other stack on the
+# same machine. Everything is held to 127.0.0.1: the proxy administers keys, and
+# the dashboard reads admin state — none of this goes to the network.
 #
 #   docker compose -f docker-compose.test.yml up -d
 #   docker compose -f docker-compose.test.yml down -v
@@ -19,9 +19,9 @@ services:
     restart: unless-stopped
     environment:
       - POSTGRES_USER=litellm
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       - POSTGRES_DB=litellm
-    # Sem publicar porta: só o proxy precisa alcançar o banco.
+    # No published port: only the proxy needs to reach the database.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
       interval: 5s
@@ -36,22 +36,22 @@ services:
       - litellmrtksync-test-net
     restart: unless-stopped
     ports:
-      # Porta interna 4000 (padrao do LiteLLM); publicada em 8083 no host.
-      # Cada gateway tem a sua porta no host: 8081 9Router, 8082 OmniRoute,
+      # Internal port 4000 (LiteLLM default); published on 8083 on the host.
+      # Each gateway has its own host port: 8081 9Router, 8082 OmniRoute,
       # 8083 LiteLLM.
       - "127.0.0.1:8083:4000"
     environment:
-      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@litellmrtk-db:5432/litellm
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
-      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?defina LITELLM_SALT_KEY no .env}
+      - DATABASE_URL=postgresql://litellm:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@litellmrtk-db:5432/litellm
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
+      - LITELLM_SALT_KEY=${LITELLM_SALT_KEY:?set LITELLM_SALT_KEY in .env}
       - STORE_MODEL_IN_DB=True
-      # Credencial da UI do LiteLLM. Medido no LiteLLM 1.115.0: sem estas duas,
-      # a tela de login aceita `admin` com a MASTER_KEY como senha; com as duas,
-      # recusa a MASTER_KEY e aceita so este par. Nos dois casos o login devolve
-      # uma chave com papel proxy_admin: a LITELLM_UI_PASSWORD administra o proxy
-      # inteiro. Veja docs/wiki/Remote-Access.md.
+      # LiteLLM UI credential. Measured on LiteLLM 1.115.0: without these two, the
+      # sign-in screen accepts `admin` with MASTER_KEY as the password; with both, it
+      # refuses MASTER_KEY and accepts only this pair. In both cases sign-in returns a
+      # key with the proxy_admin role: LITELLM_UI_PASSWORD administers the whole
+      # proxy. See docs/wiki/Remote-Access.md.
       - UI_USERNAME=${DASHBOARD_USER:-admin}
-      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?defina LITELLM_UI_PASSWORD no .env}
+      - UI_PASSWORD=${LITELLM_UI_PASSWORD:?set LITELLM_UI_PASSWORD in .env}
     depends_on:
       litellmrtk-db:
         condition: service_healthy
@@ -63,7 +63,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
-      # As migrações do Prisma rodam no primeiro boot e levam um tempo.
+      # Prisma migrations run on first boot and take a while.
       start_period: 90s
 
   litellmrtk-sync:
@@ -78,19 +78,19 @@ services:
       - litellmrtksync-test-net
     restart: unless-stopped
     ports:
-      # Porta interna 9090, igual nos três sincronizadores; publicada em 9093.
+      # Internal port 9090, the same in all three synchronizers; published on 9093.
       - "127.0.0.1:9093:9090"
     environment:
       - LITELLM_URL=http://litellmrtk-router:4000
-      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:?set LITELLM_MASTER_KEY in .env}
       - DATA_DIR=/app/data
       - WEB_PORT=9090
       - SYNC_INTERVAL=${SYNC_INTERVAL:-300}
       - REFRESH_MARGIN=${REFRESH_MARGIN:-900}
-      # Credencial do painel. Sem estas duas linhas nao havia como definir a
-      # senha pelo .env: a stack subia, o painel respondia 401 e o unico
-      # caminho de entrada era descobrir a credencial de recuperacao dentro do
-      # container -- que e o socorro, nao a porta da frente.
+      # Dashboard credential. Without these two lines there was no way to set the
+      # password through .env: the stack came up, the dashboard answered 401 and the
+      # only way in was to find the recovery credential inside the container -- which
+      # is the emergency exit, not the front door.
       - DASHBOARD_USER=${DASHBOARD_USER:-admin}
       - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
       - PLATFORM_RPM_LIMIT=${PLATFORM_RPM_LIMIT:-}
@@ -120,10 +120,10 @@ volumes:
 
 networks:
   litellmrtksync-test-net:
-    # Rede propria, com nome explicito, pelo mesmo motivo do
-    # docker-compose.example.yml: na rede default duas stacks no mesmo daemon
-    # resolvem o mesmo nome curto e nao da para saber a qual gateway o
-    # sincronizador se conectou. O nome e o da STACK DE TESTE, e nao
-    # litellmrtksync-net: as duas usam os mesmos hostnames internos, e dividir
-    # a rede traria de volta exatamente a colisao que se quis eliminar.
+    # Its own network, with an explicit name, for the same reason as in
+    # docker-compose.example.yml: on the default network two stacks on the same
+    # daemon resolve the same short name and there is no telling which gateway the
+    # synchronizer connected to. The name is that of the TEST STACK, not
+    # litellmrtksync-net: both use the same internal hostnames, and sharing the
+    # network would bring back exactly the collision this is meant to remove.
     name: litellmrtksync-test-net

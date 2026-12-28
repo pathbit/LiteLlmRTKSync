@@ -1,21 +1,21 @@
 ---
-description: Registro de uma decisão arquitetural e de suas consequências.
-status: modelo
-decisao: proposta
-substitui: null
+description: Record of an architectural decision and its consequences.
+status: template
+decision: proposed
+supersedes: null
 ---
 
-# ADR — Identificador e título
+# ADR — Identifier and title
 
-## Contexto
+## Context
 
-[Problema, restrições e referências vigentes que exigem a decisão.]
+[Problem, constraints and current references that call for the decision.]
 
-## Decisão
+## Decision
 
-[Escolha, alternativas consideradas e motivo. Registre quem a confirmou.]
+[Choice, alternatives considered and reason. Record who confirmed it.]
 
-## Consequências
+## Consequences
 
-[Impactos, riscos, migração e condições para reconsiderar. Vincule decisões
-substituídas sem apagar o histórico.]
+[Impacts, risks, migration and conditions to reconsider. Link superseded
+decisions without erasing history.]

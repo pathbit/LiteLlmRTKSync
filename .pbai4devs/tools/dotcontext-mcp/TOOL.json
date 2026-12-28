@@ -1,6 +1,6 @@
 {
   "name": "dotcontext-mcp",
-  "description": "Executa o servidor MCP local do dotcontext via stdio.",
+  "description": "Runs the local dotcontext MCP server over stdio.",
   "group": "workflow",
   "optIn": true,
   "source": "https://github.com/vinilana/dotcontext#mcp-server-setup",

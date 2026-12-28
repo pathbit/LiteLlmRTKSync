@@ -1,0 +1,16 @@
+# TEMPLATE: set the image, commands and services before use.
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME}
+services:
+  app:
+    image: ${APP_IMAGE:?Set APP_IMAGE to an image with a version}
+    init: true
+    ports:
+      - "127.0.0.1:${APP_PORT:?Set a free port}:${APP_CONTAINER_PORT:?Set the container port}"
+    healthcheck:
+      # For images without a shell, replace with ["CMD", "program", "argument"].
+      test: ["CMD-SHELL", "${APP_HEALTHCHECK:?Set a real health check}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+# Add build/Dockerfile, volumes and database/cache/queues as the project needs.
+# Traefik is optional: set distinct hosts and remove redundant published ports.

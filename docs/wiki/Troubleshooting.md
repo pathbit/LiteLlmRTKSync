@@ -1,5 +1,7 @@
 # Troubleshooting
 
+English | [Português (Brasil)](Troubleshooting-pt-BR.md) | [Español](Troubleshooting-es.md)
+
 Concrete symptoms, and what each one actually means.
 
 ---
@@ -16,20 +18,20 @@ healthcheck:
   disable: true
 ```
 
-**With the dashboard enabled.** Then `/healthz` is answering `LITELLM_UNREACHABLE`: the panel is
+**With the dashboard enabled.** Then `/healthz` is answering `LITELLM_UNREACHABLE`: the dashboard is
 up and the proxy could not be read. See the next entry.
 
 ---
 
 ## `/healthz` answers `LITELLM_UNREACHABLE`
 
-The panel is running and answers 503. The answer is cached for up to 30 s and dropped at the end
+The dashboard is running and answers 503. The answer is cached for up to 30 s and dropped at the end
 of every cycle, so it never outlives what the cycle has just read. It has two causes.
 
 **The proxy answered, but the most recent read of `/key/list` or `/team/list` failed**: master key
 refused (401 or 403), no administrative API at that address (404 or 501), a redirect, or a 200
 without the administrative format. The body says `LITELLM_UNREACHABLE` in these cases too; the
-cause is in the log (`master key recusada` for the first), and the three entries below cover the
+cause is in the log (`master key refused` for the first), and the three entries below cover the
 other messages. `/healthz` returns to 200 when that route is read correctly again.
 
 **The proxy is not answering `/health/liveliness` with 2xx.** In order of likelihood:
@@ -50,7 +52,7 @@ docker exec litellmrtk-sync /opt/venv/bin/python3 -c \
 
 ---
 
-## `... responde (HTTP 404), mas não expõe a API administrativa do LiteLLM`
+## `... answers (HTTP 404) but does not expose the LiteLLM management API`
 
 `LITELLM_URL` reaches a server that answers, but has no `/key/list` or `/team/list` (`HTTP 501`
 when it is a `litellm-gateway` binary running alone). In a deployment split into gateway and
@@ -59,7 +61,7 @@ such API and is not supported. See [Gateway Variants](Gateway-Variants.md).
 
 ---
 
-## `... responde (HTTP 200), mas com uma resposta sem o formato da API administrativa do LiteLLM`
+## `... answers (HTTP 200), but not in the shape of the LiteLLM management API`
 
 The address answered 200 with an empty body or with JSON that is not a list of keys or teams, so
 the cycle fails instead of reporting zero keys. Check that `LITELLM_URL` is the address of the
@@ -67,20 +69,20 @@ LiteLLM proxy itself.
 
 ---
 
-## `LITELLM_URL redirecionou para <Location> (HTTP <status>)`
+## `LITELLM_URL redirected to <Location> (HTTP <status>)`
 
 The administrative client does not follow redirects, because the master key would travel to the
 redirect target. Set `LITELLM_URL` to the final address of the proxy.
 
 ---
 
-## Every key reports "no limit declared"
+## Every key reports "Not declared"
 
 `/key/list` returns bare strings instead of objects unless it is called with
 **`return_full_object=true`**. Without the full object there are no `rpm_limit`, `tpm_limit` or
 team association to compare, so nothing can be checked. The client always sends the parameter.
 Against a proxy version that ignores it, the read fails with
-`/key/list: o proxy devolveu <n> chave(s) só como identificador, ...` instead of reporting zero
+`/key/list: the proxy returned <n> key(s) as identifiers only, ...` instead of reporting zero
 keys, and `/healthz` answers 503. Report it — the version matters.
 
 ---
@@ -88,7 +90,7 @@ keys, and `/healthz` answers 503. Report it — the version matters.
 ## The cycle reports models as failing on a brand-new install
 
 `/model/info` answers **500**, not 200 with an empty list, when no model is registered. That is a
-normal state for a fresh installation. The client tolerates it and reports an empty catalogue;
+normal state for a fresh installation. The client tolerates it and reports an empty catalog;
 each section degrades on its own, so the key and team checks keep working.
 
 ---
@@ -97,7 +99,7 @@ each section degrades on its own, so the key and team checks keep working.
 
 Read the message: it names both values and which one applies. The most common surprise is that
 **a key *below* its team is never reported** — that is a deliberate tightening. Only a value
-*above* the applicable ceiling is a finding.
+*above* the applicable cap is a finding.
 
 The second most common: `0` is a **limit of zero**, not "no limit". A key or a team that declares
 `0` in a limit field is reported, because the gateway refuses every request of that key.
@@ -114,21 +116,21 @@ report without the gate, ignore the exit code: `litellmrtksync --status || true`
 
 ---
 
-## `[ERRO] Configuração inválida: SYNC_INTERVAL='<valor>' ...`
+## `[ERROR] Invalid configuration: SYNC_INTERVAL='<value>' ...`
 
 `SYNC_INTERVAL` is zero, negative or not an integer. The process stops at start with exit `2`, in
 any mode. Set it to a whole number of seconds greater than zero; `--interval` follows the same
 rule.
 
-The same line with `LITELLM_MASTER_KEY contém quebra de linha ...` means the master key arrived
+The same line with `LITELLM_MASTER_KEY contains a line break ...` means the master key arrived
 with a line break, common when a secret is mounted from a file. Remove it from the value.
 
 ---
 
-## The panel refuses to change the password
+## The dashboard refuses to change the password
 
 `DASHBOARD_PASSWORD` is set in the environment, which makes the environment the source of truth.
-The panel says so explicitly rather than accepting a change it would lose on the next recreate.
+The dashboard says so explicitly rather than accepting a change it would lose on the next recreate.
 Change the variable and recreate the container:
 
 ```bash
@@ -139,7 +141,7 @@ See [Authentication](Authentication.md).
 
 ---
 
-## I lost the panel password
+## I lost the dashboard password
 
 The **recovery credential** stays valid after a normal password is set, precisely for this:
 
@@ -156,9 +158,9 @@ line at startup names the file.
 
 ## The stored password disappeared after recreating the container
 
-`DATA_DIR` is pointing somewhere outside the volume. Everything the panel stores — preferences,
+`DATA_DIR` is pointing somewhere outside the volume. Everything the dashboard stores — preferences,
 the hashed password, the recovery file — lives there. The directory is created at startup if it
-does not exist, which means a typo produces a working panel that forgets everything on restart,
+does not exist, which means a typo produces a working dashboard that forgets everything on restart,
 rather than an error.
 
 Check that the path in `DATA_DIR` is the one the volume mounts.
@@ -180,6 +182,5 @@ Expiry watching and limit coherence keep working — neither needs the internet.
 
 ## A log line I need is missing
 
-Check `LOG_LEVEL`. The level of each line follows its prefix: `[FALHA]` is `ERROR`, `[AVISO]` is
-`WARNING`, `[INFO]` is `INFO`. Setting `LOG_LEVEL=WARNING` keeps failures and warnings and drops
-the rest.
+Check `LOG_LEVEL`. A `[FAILURE]` line is written at `ERROR`; setting `LOG_LEVEL=WARNING` keeps
+failures and warnings and drops the rest.

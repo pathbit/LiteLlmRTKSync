@@ -7,7 +7,7 @@ const missing = error => { try { if (utilTypes.isProxy(error)) return false; con
 // exception to user-owned adapter paths; canonical kit files stay strict.
 export function nativePathBoundary(root, path, ownedPaths = [], { preserveRootAliases = false } = {}) {
   if (typeof path !== 'string' || !path || isAbsolute(path) || /[|\\\x00-\x1f\x7f:]/.test(path) || path.split('/').some(part => !part || part === '.' || part === '..')) {
-    throw Object.assign(new Error(`Caminho invalido: ${path}`), { code: 'E_PATH' });
+    throw Object.assign(new Error(`Invalid path: ${path}`), { code: 'E_PATH' });
   }
   const parts = path.split('/');
   let current = root;
@@ -18,7 +18,7 @@ export function nativePathBoundary(root, path, ownedPaths = [], { preserveRootAl
         const rootEntry = parts.length === 1 && ['README.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md'].includes(path);
         const owned = [...ownedPaths].some(value => value.toLowerCase() === path.toLowerCase() || value.toLowerCase().startsWith(`${path.toLowerCase()}/`));
         if (preserveRootAliases && rootEntry && !owned) return { path: aliases[0], reason: 'case-variant' };
-        throw Object.assign(new Error(`Caminhos diferem somente por maiusculas/minusculas: ${path}`), { code: 'E_PATH' });
+        throw Object.assign(new Error(`Paths differ only in letter case: ${path}`), { code: 'E_PATH' });
       }
     } catch (error) { if (missing(error)) return null; throw error; }
     current = join(current, part);
@@ -29,7 +29,7 @@ export function nativePathBoundary(root, path, ownedPaths = [], { preserveRootAl
     if (!reason) continue;
     const boundary = parts.slice(0, index + 1).join('/');
     if ([...ownedPaths].some(value => value === boundary || value.startsWith(`${boundary}/`))) {
-      throw Object.assign(new Error(`${reason === 'symbolic-link' ? 'Link simbolico' : 'Ancestral nao e diretorio'} em caminho gerenciado: ${boundary}`), { code: reason === 'symbolic-link' ? 'E_SYMLINK' : 'E_PATH' });
+      throw Object.assign(new Error(`${reason === 'symbolic-link' ? 'Symbolic link' : 'Ancestor is not a directory'} in a managed path: ${boundary}`), { code: reason === 'symbolic-link' ? 'E_SYMLINK' : 'E_PATH' });
     }
     return { path: boundary, reason };
   }

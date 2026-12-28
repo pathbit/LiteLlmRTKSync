@@ -1,0 +1,5 @@
+---
+name: frontend-specialist
+description: Implements and verifies the approved interface and its real flows.
+tools: Read, Grep, Glob, Bash, Edit, Write
+---

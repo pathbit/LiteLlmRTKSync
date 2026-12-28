@@ -1,0 +1,8 @@
+---
+name: frontend-specialist
+description: Implements and verifies the approved interface and its real flows.
+tools: [view_file, grep_search, run_command, replace_file_content]
+mainAgent: false
+subagent: true
+commandExecutionPolicy: "sandbox"
+---

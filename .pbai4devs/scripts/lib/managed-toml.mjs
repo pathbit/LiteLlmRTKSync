@@ -10,18 +10,18 @@ const sha = value => createHash('sha256').update(value).digest('hex');
 export function tomlManagedBlockDigest(input) {
   const p = locatePrompt(input), block = extractTomlManagedBlock(input);
   let parsed;
-  try { parsed = smol.parse(p.text, { integersAsBigInt: true }); } catch { fail('TOML invalido ou nao verificavel; arquivo preservado.'); }
-  if (p.prompt ? parsed.prompt !== p.prompt.value : Object.hasOwn(parsed, 'prompt')) fail('Parsers TOML discordam; arquivo preservado.');
+  try { parsed = smol.parse(p.text, { integersAsBigInt: true }); } catch { fail('Invalid or unverifiable TOML; file preserved.'); }
+  if (p.prompt ? parsed.prompt !== p.prompt.value : Object.hasOwn(parsed, 'prompt')) fail('TOML parsers disagree; file preserved.');
   const found = p.comments.filter(c => c.text.startsWith('# ADK-TOML-META-V3'));
   if (!found.length) return block ? sha(block) : null;
-  if (found.length !== 1 || !block || !p.prompt) throw Object.assign(new Error('Metadados TOML não verificados.'), { code: 'E_MANAGED_BLOCK' });
+  if (found.length !== 1 || !block || !p.prompt) throw Object.assign(new Error('TOML metadata is not verified.'), { code: 'E_MANAGED_BLOCK' });
   const c = found[0], match = /^# ADK-TOML-META-V3 ([A-Za-z0-9_-]+)$/.exec(c.text);
-  if (!match) throw Object.assign(new Error('Metadados TOML não verificados.'), { code: 'E_MANAGED_BLOCK' });
+  if (!match) throw Object.assign(new Error('TOML metadata is not verified.'), { code: 'E_MANAGED_BLOCK' });
   const promptLine = p.text.lastIndexOf('\n', p.prompt.start - 1) + 1, eol = p.text.slice(c.end, promptLine);
   let meta;
   try { meta = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8')); }
-  catch { throw Object.assign(new Error('Metadados TOML não verificados.'), { code: 'E_MANAGED_BLOCK' }); }
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta) || !['\n','\r\n'].includes(eol) || meta.v !== 3 || meta.lineEol !== eol || meta.blockHash !== sha(block) || Buffer.from(JSON.stringify(meta)).toString('base64url') !== match[1]) throw Object.assign(new Error('Metadados TOML não verificados.'), { code: 'E_MANAGED_BLOCK' });
+  catch { throw Object.assign(new Error('TOML metadata is not verified.'), { code: 'E_MANAGED_BLOCK' }); }
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta) || !['\n','\r\n'].includes(eol) || meta.v !== 3 || meta.lineEol !== eol || meta.blockHash !== sha(block) || Buffer.from(JSON.stringify(meta)).toString('base64url') !== match[1]) throw Object.assign(new Error('TOML metadata is not verified.'), { code: 'E_MANAGED_BLOCK' });
   return sha(JSON.stringify(['agentdevkit-toml-composite-v1', block, c.text + eol]));
 }
 const header = /^# ADK-TOML-META-V3 [A-Za-z0-9_-]+$/;
@@ -37,7 +37,7 @@ function translate(run) {
 function isExtended(parsed) {
   const found = parsed.comments.filter(comment => comment.text.startsWith(marker));
   if (found.length > 1 || found.some(comment => !header.test(comment.text))) {
-    throw Object.assign(new Error('Metadados TOML ambíguos; preservados para revisão.'), { code: 'E_MANAGED_BLOCK' });
+    throw Object.assign(new Error('Ambiguous TOML metadata; preserved for review.'), { code: 'E_MANAGED_BLOCK' });
   }
   return found.length === 1;
 }
@@ -45,12 +45,12 @@ export function stripTomlContent(input, expectedHash) {
   return translate(() => {
     const parsed = locatePrompt(input), { text } = parsed, block = extractTomlManagedBlock(text), extended = isExtended(parsed);
     if (!block) {
-      if (extended) throw Object.assign(new Error('Metadados TOML sem bloco; preservados para revisão.'), { code: 'E_MANAGED_BLOCK' });
-      if (expectedHash) throw Object.assign(new Error('Bloco ausente; arquivo preservado.'), { code: 'E_MANAGED_BLOCK' });
+      if (extended) throw Object.assign(new Error('TOML metadata without a block; preserved for review.'), { code: 'E_MANAGED_BLOCK' });
+      if (expectedHash) throw Object.assign(new Error('Block missing; file preserved.'), { code: 'E_MANAGED_BLOCK' });
       return text;
     }
-    if (!expectedHash) throw Object.assign(new Error('Bloco existente sem propriedade comprovada.'), { code: 'E_MANAGED_BLOCK' });
-    if (tomlManagedBlockDigest(text) !== expectedHash) throw Object.assign(new Error('Registro TOML divergente.'), { code: 'E_MANAGED_BLOCK' });
+    if (!expectedHash) throw Object.assign(new Error('Existing block without proven ownership.'), { code: 'E_MANAGED_BLOCK' });
+    if (tomlManagedBlockDigest(text) !== expectedHash) throw Object.assign(new Error('TOML record differs.'), { code: 'E_MANAGED_BLOCK' });
     return extended ? removeExtended(text, sha(block)) : removeLegacy(text, expectedHash).text;
   });
 }

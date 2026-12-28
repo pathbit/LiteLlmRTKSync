@@ -1,48 +1,50 @@
 ---
-description: Catálogo de CLIs e ferramentas condicionais para os agentes.
+description: Catalog of CLIs and conditional tools for the agents.
 ---
 
-# Ferramentas
+# Tools
 
-Cada pasta mantém `TOOL.json`, `SCRIPT.mjs` e um guia.
-O catálogo local `catalog.json` relaciona essas definições aos comandos
-de instalação, atualização, verificação e execução. Ao editar definições,
-rode `sincronizar-agentes` e `--check`; versões instaladas ficam no estado local.
-Para npm, o instalador consulta `latest` e usa `--ignore-scripts`.
-Scanners nativos usam versões e SHA-256 revisados em `TOOL.json`; `update`
-aplica esse pin. Pacotes e estado ficam em `<nome>/.local/`; cache em
-`.cache/` e atalhos em `bin/`, todos ignorados. Tools ficam só em `.pbai4devs`.
+Each folder keeps a `TOOL.json`, a `SCRIPT.mjs`, and a guide.
+The local `catalog.json` catalog maps these definitions to the install, update,
+check, and run commands. When you edit definitions, run `sync-agents` and
+`--check`; installed versions are kept in local state.
+For npm, the installer queries `latest` and uses `--ignore-scripts`.
+Native scanners use reviewed versions and SHA-256 hashes in `TOOL.json`;
+`update` applies that pin. Packages and state stay in `<name>/.local/`; the
+cache in `.cache/` and launchers in `bin/`, all ignored. Tools stay only in
+`.pbai4devs`.
 
-| CLI | Grupo | Uso |
+| CLI | Group | Use |
 | --- | --- | --- |
-| [agent-browser][browser] | base | Automação web. |
-| [markdownlint-cli2][lint] | base | Lint de Markdown. |
-| [agent-desktop][desktop] | desktop | Automação desktop. |
-| [skills][skills] | discovery | Descoberta de skills. |
-| [just-bash][bash] | shell | Shell em sistema virtual. |
-| [opensrc][source] | source | Fontes de dependências. |
-| [webreel][video] | video | Roteiros e vídeos do navegador. |
-| [portless][proxy] | proxy | Proxy e URLs locais estáveis. |
-| [gitleaks](gitleaks/README.md) | security | Segredos em arquivos e Git. |
-| [osv-scanner](osv-scanner/README.md) | security | Dependências com base local. |
-| [opengrep](opengrep/README.md) | security | Código com regras locais. |
-| [openspec](openspec/README.md) | workflow | Validação e arquivamento de deltas. |
-| [dotcontext-mcp](dotcontext-mcp/README.md) | workflow | Servidor local MCP via stdio. |
+| [agent-browser][browser] | base | Web automation. |
+| [markdownlint-cli2][lint] | base | Markdown linting. |
+| [agent-desktop][desktop] | desktop | Desktop automation. |
+| [skills][skills] | discovery | Skill discovery. |
+| [just-bash][bash] | shell | Shell on a virtual system. |
+| [opensrc][source] | source | Dependency sources. |
+| [webreel][video] | video | Browser recording scripts and videos. |
+| [portless][proxy] | proxy | Proxy and stable local URLs. |
+| [gitleaks](gitleaks/README.md) | security | Secrets in files and Git. |
+| [osv-scanner](osv-scanner/README.md) | security | Dependencies against a local database. |
+| [opengrep](opengrep/README.md) | security | Code with local rules. |
+| [openspec](openspec/README.md) | workflow | Delta validation and archiving. |
+| [dotcontext-mcp](dotcontext-mcp/README.md) | workflow | Local MCP server over stdio. |
 
-`setup` instala e verifica os CLIs compatíveis da seleção geral. O grupo
-`base` seleciona navegador e lint. O grupo `security` seleciona os três
-scanners. As ferramentas do grupo `workflow` exigem seleção explícita pelo
-nome ou pelo grupo. A seleção geral `all` pula essas entradas.
+`setup` installs and checks the compatible CLIs of the general selection. The
+`base` group selects the browser and the linter. The `security` group selects
+the three scanners. Tools in the `workflow` group require explicit selection by
+name or by group. The general `all` selection skips these entries.
 
 ```console
-node .pbai4devs/scripts/preparar-ferramentas/SCRIPT.mjs setup workflow
+node .pbai4devs/scripts/prepare-tools/SCRIPT.mjs setup workflow
 ```
 
-As bases de vulnerabilidades são preparadas separadamente; instalar o CLI
-não transforma uma base ausente em resultado limpo.
-Confira Node/npm pelo [primeiro uso][manager] antes de executar os scripts.
-O instalador usa o mesmo Node 24+ com npm em todos os sistemas. Plataformas aceitas
-ficam em cada `TOOL.json`; ausência de restrição npm não comprova teste do SO.
+Vulnerability databases are prepared separately; installing the CLI does not
+turn a missing database into a clean result.
+Check Node/npm with [first use][manager] before running the scripts.
+The installer uses the same Node 24+ with npm on all systems. Supported
+platforms are listed in each `TOOL.json`; the absence of an npm restriction does
+not prove that the OS was tested.
 
 ```console
 node .pbai4devs/tools/skills/SCRIPT.mjs install
@@ -51,39 +53,24 @@ node .pbai4devs/tools/skills/SCRIPT.mjs check
 node .pbai4devs/tools/skills/SCRIPT.mjs run --version
 ```
 
-Use os mesmos comandos no macOS, Linux e Windows. `install` reutiliza
-uma instalação saudável; `update` consulta `latest`; `check` verifica sem rede;
-`run` executa sem instalar; `info` mostra a configuração. Sem ação, há ajuda.
-`unlock <nome>` no instalador recupera somente locks locais de processos
-comprovadamente encerrados; preserva locks ativos ou de origem incerta.
-O [instalador comum][manager] aceita nomes ou grupos, como `setup`, `install base`,
-`update video`, `check source` e `list`.
+Use the same commands on macOS, Linux, and Windows. `install` reuses a healthy
+installation; `update` queries `latest`; `check` verifies without network; `run`
+executes without installing; `info` shows the configuration. Without an action,
+help is shown. `unlock <name>` in the installer recovers only local locks of
+processes that are proven to have ended; it preserves active locks and locks of
+uncertain origin.
+The [common installer][manager] accepts names or groups, as in `setup`,
+`install base`, `update video`, `check source`, and `list`.
 
-O preparo verifica o CLI; fluxos de aplicação precisam de provas específicas.
-O [fluxo de segurança](../commands/auditar-seguranca/COMMAND.md) usa análise
-offline e relatórios redigidos. Downloads públicos exigem rede, não conta.
-Skills usa descoberta sem importação automática ou symlinks. Portless é opt-in:
-o preparo não inicia proxy. Webreel exige executáveis explícitos para gravar
-sem baixar recursos em `~/.webreel`; seu guia lista os overrides. Use caminhos
-de estado suportados por `envPaths`, sem alterar `HOME`. Versione testes e
-roteiros; resultados, vídeos e capturas ficam em `.agent-tests/`.
-
-Outras candidatas ficam condicionadas à necessidade, com adoção após definir
-produto e arquitetura; esta configuração não adiciona dependências à aplicação.
-
-| Candidata | Quando considerar |
-| --- | --- |
-| [emulate][emulate] | Emular serviços usados pelas integrações e pelo CI. |
-| [agent-eval][eval] | Comparar agentes com credenciais e infraestrutura. |
-| [issue-graph][issues] | Consultar issues via `gh` ou Linear autenticado. |
-| [konsistent][consistency] | Aplicar padrões estruturais num projeto TS. |
-| [phase][performance] | Analisar performance de um frontend existente. |
-| [dev3000][debug] | Depurar servidor/browser com runtime e proxy preparados. |
-| [bash-tool][sdk], [AI SDK][ai] | Implementar agentes na stack aprovada. |
-
-`next-browser` está arquivado. `before-and-after` é uma skill no código atual;
-o antigo CLI npm não representa esse formato. As coleções `agent-skills` são
-fontes de skills, não CLIs adicionais. Importe recursos pelo fluxo do projeto.
+Setup verifies the CLI; application flows need their own specific proof.
+The [security flow](../commands/audit-security/COMMAND.md) uses offline analysis
+and redacted reports. Public downloads require network access, not an account.
+Skills uses discovery without automatic import or symlinks. Portless is opt-in:
+setup does not start a proxy. Webreel requires explicit executables to record
+without downloading resources into `~/.webreel`; its guide lists the overrides.
+Use state paths supported by `envPaths`, without changing `HOME`. Version tests
+and recording scripts; results, videos, and screenshots stay in
+`.agent-tests/`.
 
 [browser]: agent-browser/README.md
 [lint]: markdownlint-cli2/README.md
@@ -93,12 +80,4 @@ fontes de skills, não CLIs adicionais. Importe recursos pelo fluxo do projeto.
 [source]: opensrc/README.md
 [video]: webreel/README.md
 [proxy]: portless/README.md
-[manager]: ../scripts/preparar-ferramentas/README.md
-[emulate]: https://github.com/vercel-labs/emulate
-[eval]: https://github.com/vercel-labs/agent-eval
-[issues]: https://github.com/vercel-labs/issue-graph
-[consistency]: https://github.com/vercel-labs/konsistent
-[performance]: https://github.com/vercel-labs/phase
-[debug]: https://github.com/vercel-labs/dev3000
-[sdk]: https://github.com/vercel-labs/bash-tool
-[ai]: https://github.com/vercel/ai
+[manager]: ../scripts/prepare-tools/README.md

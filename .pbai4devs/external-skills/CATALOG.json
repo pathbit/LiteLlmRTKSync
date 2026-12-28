@@ -20,9 +20,9 @@
       "path": "skills/writing-guidelines/SKILL.md",
       "name": "writing-guidelines",
       "license": "MIT",
-      "use": "Revisar textos e documentação quando a tarefa pedir orientação editorial.",
+      "use": "Review text and documentation when the task asks for editorial guidance.",
       "status": "reviewed",
-      "notes": "Licença declarada no README da origem. O pin não congela regras buscadas em main. Aplicar somente princípios editoriais compatíveis; Markdown, Node, autoria Git e demais regras locais prevalecem sobre recomendações de MDX/TypeScript ou atribuição de agentes.",
+      "notes": "License declared in the source README. The pin does not freeze rules fetched from main. Apply only compatible editorial principles; Markdown, Node, Git authorship, and other local rules take precedence over MDX/TypeScript or agent attribution recommendations.",
       "licenseSource": "https://github.com/vercel-labs/agent-skills/blob/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/README.md#license"
     },
     {
@@ -32,9 +32,9 @@
       "path": "skills/web-perf/SKILL.md",
       "name": "web-perf",
       "license": "Apache-2.0",
-      "use": "Investigar desempenho web com medições reais quando houver página e ferramenta disponíveis.",
+      "use": "Investigate web performance with real measurements when a page and a tool are available.",
       "status": "reviewed",
-      "notes": "Depende das ferramentas de navegador necessárias à investigação. Salvar evidências em .agent-tests e informar medições não executadas.",
+      "notes": "Depends on the browser tools needed for the investigation. Save evidence in .agent-tests and report measurements that were not run.",
       "licenseSource": "https://github.com/cloudflare/skills/blob/cbf893b954222276bf1af57e5f23379231e0efb9/LICENSE"
     },
     {
@@ -44,9 +44,9 @@
       "path": "skills/frontend-design/SKILL.md",
       "name": "frontend-design",
       "license": "Apache-2.0",
-      "use": "Apoiar implementação visual após decisões de produto e design.",
+      "use": "Support visual implementation after product and design decisions.",
       "status": "reviewed",
-      "notes": "LICENSE.txt presente na pasta. Aplicar às interfaces solicitadas, respeitando o design aprovado e a stack do projeto.",
+      "notes": "LICENSE.txt is present in the folder. Apply to the requested interfaces, respecting the approved design and the project stack.",
       "licenseSource": "https://github.com/anthropics/skills/blob/2c5958ecac7cee2b583967a2c4981d0f4a75c579/skills/frontend-design/LICENSE.txt"
     },
     {
@@ -56,9 +56,9 @@
       "path": "skills/.curated/security-best-practices/SKILL.md",
       "name": "security-best-practices",
       "license": "Apache-2.0",
-      "use": "Revisar práticas de segurança quando solicitado explicitamente.",
+      "use": "Review security practices when explicitly requested.",
       "status": "reviewed",
-      "notes": "LICENSE.txt e referências devem ser preservados. Suporte orientado a Python, JavaScript/TypeScript e Go; sem auditoria automática fora do escopo.",
+      "notes": "LICENSE.txt and references must be preserved. Support is oriented to Python, JavaScript/TypeScript, and Go; no automatic audit outside the scope.",
       "licenseSource": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/security-best-practices/LICENSE.txt"
     },
     {
@@ -68,9 +68,9 @@
       "path": ".github/skills/frontend-design-review/SKILL.md",
       "name": "frontend-design-review",
       "license": "MIT",
-      "use": "Revisar uma interface existente quando essa revisão fizer parte da tarefa.",
+      "use": "Review an existing interface when that review is part of the task.",
       "status": "reviewed",
-      "notes": "Licença MIT na raiz da origem. Respeitar a revisão pedida e complementar recomendações com validação real no navegador.",
+      "notes": "MIT license at the source root. Keep to the requested review and complement recommendations with real validation in the browser.",
       "licenseSource": "https://github.com/microsoft/skills/blob/4cfa010138972d45a7bb92edea90094f4f443da8/LICENSE"
     },
     {
@@ -80,9 +80,9 @@
       "path": "skills/react-best-practices/SKILL.md",
       "name": "vercel-react-best-practices",
       "license": "MIT",
-      "use": "Revisar React/Next.js quando essa stack tiver sido aprovada.",
+      "use": "Review React/Next.js when that stack has been approved.",
       "status": "candidate",
-      "notes": "Adoção depende da stack e da revisão da pasta. Não define a tecnologia do produto.",
+      "notes": "Adoption depends on the stack and on reviewing the folder. It does not define the product technology.",
       "licenseSource": "https://github.com/vercel-labs/agent-skills/blob/1a2c79d4e6c4a2283dc2c614b6538cbe1ed5ca62/README.md#license"
     },
     {
@@ -92,9 +92,9 @@
       "path": "skills/workers-best-practices/SKILL.md",
       "name": "workers-best-practices",
       "license": "Apache-2.0",
-      "use": "Revisar Workers quando a arquitetura utilizar Cloudflare.",
+      "use": "Review Workers when the architecture uses Cloudflare.",
       "status": "candidate",
-      "notes": "Consultar versão e documentação atual; não criar infraestrutura nem fazer deploy por iniciativa própria.",
+      "notes": "Check the current version and documentation; do not create infrastructure or deploy on your own initiative.",
       "licenseSource": "https://github.com/cloudflare/skills/blob/cbf893b954222276bf1af57e5f23379231e0efb9/LICENSE"
     },
     {
@@ -104,9 +104,9 @@
       "path": "db/SKILL.md",
       "name": "db",
       "license": "UPL-1.0",
-      "use": "Trabalhar com Oracle Database se escolhido no design.",
+      "use": "Work with Oracle Database if it was chosen in the design.",
       "status": "candidate",
-      "notes": "Pode chamar SQLcl/MCP e operações de banco. Exige revisão do escopo, licença e ferramentas; não faz parte da configuração base."
+      "notes": "May call SQLcl/MCP and database operations. Requires a review of scope, license, and tools; it is not part of the base setup."
     },
     {
       "id": "community-spec-driven-eval",
@@ -115,9 +115,9 @@
       "path": "packages/skills-catalog/skills/(development)/spec-driven-eval/SKILL.md",
       "name": "spec-driven-eval",
       "license": "CC-BY-4.0",
-      "use": "Avaliar implementação contra critérios de aceite.",
+      "use": "Evaluate an implementation against acceptance criteria.",
       "status": "candidate",
-      "notes": "Fonte comunitária com atribuição. Revisar licença e adaptar destino de relatórios para .agent-tests; a origem grava junto da spec."
+      "notes": "Community source with attribution. Review the license and redirect the report destination to .agent-tests; the source writes next to the spec."
     },
     {
       "id": "openai-security-threat-model",
@@ -126,9 +126,9 @@
       "path": "skills/.curated/security-threat-model/SKILL.md",
       "name": "security-threat-model",
       "license": "Apache-2.0",
-      "use": "Modelar ameacas e fronteiras de confianca com evidencias locais do projeto.",
+      "use": "Model threats and trust boundaries with local evidence from the project.",
       "status": "reviewed",
-      "notes": "Procedimento textual, sem conta ou scanner remoto obrigatorio. Carregar referencias da pasta conforme necessario; resultados e hipoteses ficam em .agent-tests. As perguntas de contexto continuam necessarias quando a arquitetura nao responder.",
+      "notes": "Text procedure, with no required account or remote scanner. Load references from the folder as needed; results and assumptions stay in .agent-tests. The context questions are still needed when the architecture does not answer them.",
       "licenseSource": "https://github.com/openai/skills/blob/49f948faa9258a0c61caceaf225e179651397431/skills/.curated/security-threat-model/LICENSE.txt"
     },
     {
@@ -138,9 +138,9 @@
       "path": "skills/security-review/SKILL.md",
       "name": "security-review",
       "license": "MIT",
-      "use": "Revisar fluxos de dados e controles entre arquivos, com triagem dos achados locais.",
+      "use": "Review data flows and controls across files, with triage of local findings.",
       "status": "reviewed",
-      "notes": "Aplicar raciocinio de revisao, sem SaaS. Watchlists estaticas de CVEs nao substituem bases locais atualizadas. Nao copiar segredos/snippets sensiveis nos relatorios; preservar o escopo, as aprovacoes existentes e a politica do projeto.",
+      "notes": "Apply review reasoning, without SaaS. Static CVE watchlists do not replace updated local databases. Do not copy secrets or sensitive snippets into reports; preserve the scope, the existing approvals, and the project policy.",
       "licenseSource": "https://github.com/github/awesome-copilot/blob/30a0d7465b14b05e05949d6588b99f7af0c537b4/LICENSE"
     },
     {
@@ -150,9 +150,9 @@
       "path": "plugins/differential-review/skills/differential-review/SKILL.md",
       "name": "differential-review",
       "license": "CC-BY-SA-4.0",
-      "use": "Referencia de revisao de mudancas com contexto e cobertura de testes.",
+      "use": "Reference for reviewing changes with context and test coverage.",
       "status": "candidate",
-      "notes": "Preservar atribuicao e share-alike; nao copiar para fontes MIT. Revisar dependencias e recursos auxiliares antes da instalacao. Nao adotar scripts que exijam Python, conta ou servico remoto no fluxo local.",
+      "notes": "Preserve attribution and share-alike; do not copy into MIT sources. Review dependencies and auxiliary resources before installation. Do not adopt scripts that require Python, an account, or a remote service in the local flow.",
       "licenseSource": "https://github.com/trailofbits/skills/blob/e4dd0bb5b15535f7c5a0834187dffba6ac37e4ff/LICENSE"
     }
   ]

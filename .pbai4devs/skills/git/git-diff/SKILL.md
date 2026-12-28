@@ -1,14 +1,14 @@
 ---
 name: git-diff
-description: Examina e resume alterações Git.
+description: Examines and summarizes Git changes.
 ---
 
 # git-diff
 
-Examine os diffs preparados e não preparados conforme o pedido, incluindo
-arquivos não rastreados quando relevantes. Use `GIT_OPTIONAL_LOCKS=0` nas
-consultas, mas não presuma que preserve os bytes do índice: `git diff` ainda
-pode atualizá-lo. Se a preservação exata for exigida, não execute uma consulta
-sem método comprovadamente seguro para o repositório; informe a limitação.
-Uma cópia do índice, por si só, não comprova preservação de `sharedindex` em
-repositórios com split-index.
+Examine the staged and unstaged diffs as requested, including untracked files
+when relevant. Use `GIT_OPTIONAL_LOCKS=0` in queries, but do not assume that it
+preserves the index bytes: `git diff` can still update it. If exact
+preservation is required, do not run a query without a method proven safe for
+the repository; state the limitation.
+A copy of the index does not by itself prove that `sharedindex` is preserved in
+split-index repositories.

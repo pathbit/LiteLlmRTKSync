@@ -1,18 +1,20 @@
 ---
 name: git-worktree
-description: Cria ou inspeciona worktrees para trabalho paralelo.
+description: Creates or inspects worktrees for parallel work.
 ---
 
 # git-worktree
 
-Confira worktrees e branches existentes. Para agentes paralelos, crie worktrees
-com branches auxiliares distintas; preserve alterações e só integre trabalho
-concluído e verificado.
+Check the existing worktrees and branches. For parallel agents, create worktrees
+with separate helper branches; preserve changes and integrate only work that is
+complete and verified.
 
-Inspecione sem editar conteúdo e siga a [regra Git](../../../rules/git/RULE.md):
-mesmo consultas podem alterar o índice. Criar outra worktree em diretório
-adequado e branch disponível não exige commitar, stashear ou gerar patches das
-alterações existentes. Diffs comuns não incluem arquivos não rastreados.
-Preserve índice e conteúdo e não recomende essas ações sem avaliar a intenção.
-No `git status --short`, `AM` indica arquivo adicionado ao índice e modificado
-depois na árvore de trabalho.
+Inspect without editing content and follow the
+[Git rule](../../../rules/git/RULE.md): even queries can change the index.
+Creating another worktree in a suitable directory on an available branch does
+not require committing, stashing or generating patches of existing changes.
+Plain diffs do not include untracked files.
+Preserve the index and content, and do not recommend those actions without
+assessing the intent.
+In `git status --short`, `AM` means a file added to the index and then modified
+in the working tree.

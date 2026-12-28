@@ -1,0 +1,8 @@
+---
+description: Runs real checks and records proof for each acceptance criterion.
+mode: subagent
+permission:
+  edit: deny
+  bash: ask
+  webfetch: deny
+---

@@ -1,18 +1,18 @@
 ---
 name: git-pull
-description: Atualiza uma branch local com alterações do remoto.
+description: Updates a local branch with changes from the remote.
 ---
 
 # git-pull
 
-Siga `.pbai4devs/rules/git/RULE.md`. Confira branch, upstream, alterações locais
-e divergência; busque e integre o remoto sem descartar trabalho ou reescrever
-histórico. Se for necessário um commit de merge, confira antes as identidades
-efetivas. Se houver conflito, preserve o estado e resolva-o somente dentro do
-escopo autorizado.
+Follow `.pbai4devs/rules/git/RULE.md`. Check the branch, upstream, local changes
+and divergence; fetch and integrate the remote without discarding work or
+rewriting history. If a merge commit is needed, check the effective identities
+first. If there is a conflict, preserve the state and resolve it only within the
+authorized scope.
 
-Para integrar uma implementação revisada, siga
-[git-merge](../git-merge/SKILL.md) com as provas do commit de origem.
+To integrate a reviewed implementation, follow
+[git-merge](../git-merge/SKILL.md) with the proof for the source commit.
 
-Confira o resultado de cada consulta e informe limitações. Por exemplo, um
-ignore global inacessível pode afetar a listagem de arquivos não rastreados.
+Check the result of each query and report limitations. For example, an
+inaccessible global ignore file can affect the listing of untracked files.

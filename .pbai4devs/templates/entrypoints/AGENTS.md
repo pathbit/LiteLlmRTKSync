@@ -1,20 +1,9 @@
 ---
-description: Funcionamento e descoberta dos recursos compartilhados dos agentes.
+description: Entry point for agents to the project's shared resources.
 ---
 
-# Instruções para agentes
+# Agent instructions
 
-A origem compartilhada é `.pbai4devs` (PathBit AI For Devs).
-Leia `.pbai4devs/INSTRUCTIONS.md` para a ordem de trabalho e os pré-requisitos.
-
-Skills: `.pbai4devs/skills/README.md`.
-Comandos: `.pbai4devs/commands/README.md`.
-Regras: `.pbai4devs/rules/README.md`. Perfis: `.pbai4devs/agents/README.md`.
-O inventário completo fica em `.pbai4devs/catalog.json` e os formatos de cada
-cliente em `.pbai4devs/COMPATIBILIDADE.md`.
-
-Use o `README.md` do projeto para seu contexto. Os clientes escolhidos têm
-apontamentos; scripts, ferramentas e modelos permanecem na origem compartilhada.
-Quando o projeto versiona `.pbai4devs/project.json`, use esse arquivo para
-consultar a seleção. Edite a seleção ali e execute `sync`. Nos demais projetos,
-consulte ou ajuste a seleção com `agents` na CLI.
+The shared agent resources live in `.pbai4devs`.
+Read `.pbai4devs/INSTRUCTIONS.md` for the work order and the prerequisites.
+Use the project's `README.md` for its context.

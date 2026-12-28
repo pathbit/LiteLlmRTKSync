@@ -1,6 +1,6 @@
 # Inicio rápido para agentes
 
-[Português do Brasil](agent-tools.md) · [English](agent-tools.en.md)
+[English](agent-tools.md) | [Português (Brasil)](agent-tools.pt-BR.md) | Español
 
 ## Requisitos previos
 
@@ -15,11 +15,12 @@ Ejecuta los ejemplos desde la raíz del repositorio. La configuración de modelo
 El archivo [.pbai4devs/project.json](../.pbai4devs/project.json) selecciona portugués y el cliente Codex. Con [Node.js 24 LTS o posterior](https://nodejs.org/es/download), ejecuta estos comandos desde la raíz del clon:
 
 ```console
-node .pbai4devs/scripts/sincronizar-agentes/SCRIPT.mjs
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs
+node .pbai4devs/scripts/sync-agents/SCRIPT.mjs --check
 git status -s
 ```
 
-En un clon limpio, `git status -s` debe terminar sin mostrar cambios. Para verificar las referencias generadas, sigue la [guía oficial de sincronización de AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sincronizar-agentes/README.md).
+En un clon limpio, `git status -s` debe terminar sin mostrar cambios. Para verificar las referencias generadas, sigue la [guía oficial de sincronización de AgentDevKit](https://github.com/pathbit/AgentDevKit/blob/main/.pbai4devs/scripts/sync-agents/README.md).
 
 La sincronización restaura `AGENTS.md`, `.agents/` y `.codex/` en la copia de trabajo. Git ignora esos archivos. Git también ignora las referencias locales de Copilot en `.github` y versiona la infraestructura de GitHub. Para cambiar la selección compartida, revisa el manifiesto y sincroniza de nuevo.
 
@@ -28,12 +29,12 @@ La sincronización restaura `AGENTS.md`, `.agents/` y `.codex/` en la copia de t
 El ejemplo configura los modelos de OpenCode Console para el proyecto actual. Mantén `OPENCODE_API_KEY` en el entorno de OpenCode. La CLI guarda la referencia a la variable y la clave permanece en el entorno. Añade `--dry-run` al comando `npx` de abajo para ver los cambios previstos.
 
 ```console
-npx --yes --ignore-scripts @pathbit/agentmodelkit@0.0.3 add --providers opencode --tiers payg --targets opencode --project-dir . --no-save-key --yes
+npx --yes --ignore-scripts @pathbit/agentmodelkit@0.0.4 add --providers opencode --tiers payg --targets opencode --project-dir . --no-save-key --yes
 ```
 
 Con `--dry-run`, la salida muestra la cantidad de modelos seleccionados y el destino `.opencode/opencode.json`. El kit escribe la configuración cuando aplicas el comando. Ejecuta `opencode models --standalone` desde la raíz y comprueba que aparezca la selección. En OpenCode, usa `/models` para elegir un modelo. La configuración y las copias de seguridad de ModelKit en `.opencode` se guardan en la copia local.
 
-Con `OPENCODE_API_KEY` en el entorno, ejecuta el asistente para elegir un plan de OpenCode y los modelos en la terminal. Sustituye `@latest` por `@0.0.3` para repetir la selección con la versión probada.
+Con `OPENCODE_API_KEY` en el entorno, ejecuta el asistente para elegir un plan de OpenCode y los modelos en la terminal. Sustituye `@latest` por `@0.0.4` para repetir la selección con la versión probada.
 
 ```console
 npx --yes --ignore-scripts @pathbit/agentmodelkit@latest opencode --targets opencode --project-dir . --no-save-key
@@ -46,8 +47,8 @@ Si prefieres otro gestor de paquetes, instala [pnpm](https://pnpm.io/installatio
 ### pnpm
 
 ```console
-pnpm dlx @pathbit/agentdevkit@0.0.45 --version
-pnpm dlx @pathbit/agentmodelkit@0.0.3 --version
+pnpm dlx @pathbit/agentdevkit@0.1.0 --version
+pnpm dlx @pathbit/agentmodelkit@0.0.4 --version
 ```
 
 ### Yarn
@@ -64,8 +65,8 @@ Yarn puede poner en cuarentena una versión recién publicada. Durante ese inter
 Usa el archivo `.tgz` de una versión concreta. Si tienes Git instalado, también puedes probar el código en desarrollo de la rama `main`. npm 12 o posterior necesita `--allow-remote=root` para el archivo remoto y `--allow-git=root` para el origen Git. Con npm 11 o anterior, omite esas opciones. [Opciones de origen de npm](https://docs.npmjs.com/cli/v12/commands/npm-install/#allow-remote)
 
 ```console
-npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.0.45/agentdevkit-0.0.45.tgz --version
-npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.3/agentmodelkit-0.0.3.tgz --version
+npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentDevKit/releases/download/v0.1.0/agentdevkit-0.1.0.tgz --version
+npx --yes --ignore-scripts --allow-remote=root https://github.com/pathbit/AgentModelKit/releases/download/v0.0.4/agentmodelkit-0.0.4.tgz --version
 
 npx --yes --ignore-scripts --allow-git=root "git+https://github.com/pathbit/AgentDevKit.git#main" --version
 npx --yes --ignore-scripts --allow-git=root "git+https://github.com/pathbit/AgentModelKit.git#main" --version

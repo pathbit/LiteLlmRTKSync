@@ -1,112 +1,109 @@
 ---
-description: Seleção e uso das automações compartilhadas.
+description: Selection and use of the shared automations.
 ---
 
 # Scripts
 
-Pré-requisito: [Node.js 24+ com npm](https://nodejs.org/en/download),
-preferencialmente uma versão LTS. Automações próprias usam `.mjs` e o mesmo
-comando em macOS, Linux e Windows. Bun não faz parte do contrato validado.
-Versione scripts e testes; guarde resultados em `.agent-tests/` somente se o
-projeto a ignorar, ou use uma pasta temporária fora do repositório.
-Prepare ferramentas locais com `preparar-ferramentas`, sem instalações globais.
-O runtime da aplicação será decidido no design doc; este requisito é dos agentes.
-Com Node 18+, o [bootstrap JavaScript](preparar-ferramentas/BOOTSTRAP.md)
-prepara Node 24+ com `--runtime-only` ou encadeia preparo, diagnóstico e seleção
-com [`--executar`](executar-script/README.md).
-Sem Node/npm, o agente instala primeiro pelo mecanismo do sistema operacional.
-Não há inicializadores `.sh` ou `.ps1` no kit.
+Prerequisite: [Node.js 24+ with npm](https://nodejs.org/en/download),
+preferably an LTS version. The kit's automations use `.mjs` and the same command
+on macOS, Linux, and Windows. Bun is not part of the validated contract.
+Version scripts and tests; keep results in `.agent-tests/` only if the project
+ignores it, or use a temporary folder outside the repository.
+Prepare local tools with `prepare-tools`, without global installations.
+The application runtime will be decided in the design doc; this requirement is
+for the agents.
+With Node 18+, the [JavaScript bootstrap](prepare-tools/BOOTSTRAP.md)
+prepares Node 24+ with `--runtime-only`, or chains setup, diagnosis, and
+selection with [`--execute`](run-script/README.md).
+Without Node/npm, the agent first installs it through the operating system.
+The kit has no `.sh` or `.ps1` launchers.
 
-Na raiz do repositório, use o caminho do script para consultar o ambiente:
+At the repository root, use the script path to inspect the environment:
 
 ```sh
-node .pbai4devs/scripts/diagnosticar-ambiente/SCRIPT.mjs --no-docker-probe
+node .pbai4devs/scripts/diagnose-environment/SCRIPT.mjs --no-docker-probe
 ```
 
-No diagnóstico, `docker.daemonStatus` e `docker.composeStatus` são `available`,
-`unverified`, `not-found` (executável ausente do PATH) ou `not-requested`
-(executável encontrado, mas sondagem desativada).
-Falha na consulta não comprova que o serviço está parado. A consulta usa o
-contexto Docker configurado, que pode ser remoto. Para não chamar Docker, use
-`--no-docker-probe` no script de diagnóstico. Os booleanos anteriores
-permanecem para compatibilidade.
+In the diagnosis, `docker.daemonStatus` and `docker.composeStatus` are
+`available`, `unverified`, `not-found` (executable missing from PATH), or
+`not-requested` (executable found, but probing disabled).
+A failed query does not prove that the service is stopped. The query uses the
+configured Docker context, which may be remote. To avoid calling Docker, use
+`--no-docker-probe` with the diagnosis script. The older boolean fields remain
+for compatibility.
 
-| Nome | Finalidade |
+| Name | Purpose |
 | --- | --- |
-| `diagnosticar-ambiente` | Runtimes, pacotes e navegadores disponíveis |
-| `inspecionar-projeto` | Detecta manifests, comandos e estrutura |
-| `reunir-contexto-spec` | Lê os documentos configurados para uma spec |
-| `verificar-configuracao` | Confere o estado antes de implementar código |
-| `preparar-ferramentas` | Instala/atualiza ferramentas locais |
-| `gerenciar-skills-externas` | Instala/check/read de skills curadas locais |
-| `auditar-seguranca` | Scanners offline, bases locais e relatórios redigidos |
-| `revisar-entrega` | Confere documentação, revisão e provas da mudança |
-| `sincronizar-agentes` | Atualiza apontamentos; `--check` só confere |
-| `verificar-recursos` | Estrutura Markdown, links e espelhos |
-| `testar-infraestrutura` | Executa `tests/TEST.mjs` com Node |
-| `testar-maturidade` | Executa cenários temporários fora de Git |
-| `testar-navegador` | Cenários via conector Playwright; veja a [referência](testar-navegador/REFERENCE.md) |
+| `diagnose-environment` | Available runtimes, packages, and browsers |
+| `inspect-project` | Detects manifests, commands, and structure |
+| `gather-spec-context` | Reads the documents configured for a spec |
+| `check-configuration` | Checks the state before implementing code |
+| `prepare-tools` | Installs/updates local tools |
+| `manage-external-skills` | Install/check/read of local curated skills |
+| `audit-security` | Offline scanners, local databases, and redacted reports |
+| `review-delivery` | Checks the documentation, review, and proof of the change |
+| `sync-agents` | Updates pointers; `--check` only verifies |
+| `check-resources` | Markdown structure, links, and mirrors |
+| `test-infrastructure` | Runs the `tests/TEST.mjs` files of the scripts with Node |
+| `test-maturity` | Runs temporary scenarios outside Git |
+| `test-browser` | Scenarios through the Playwright connector; see the [reference](test-browser/REFERENCE.md) |
 
-## Script de infraestrutura
+## Infrastructure script
 
-`testar-infraestrutura` grava cada execução em uma pasta nova de
-`.agent-tests/infraestrutura/` e informa o caminho do relatório. Logs e
-relatórios anteriores são preservados; links simbólicos nos diretórios de
-saída e na descoberta das suítes são recusados. Consumidores do antigo
-`infraestrutura/REPORT.json` devem usar o caminho informado na execução. Uma
-entrada simbólica em `scripts` também interrompe a descoberta quando não for
-uma suíte. O relatório usa `partial` para testes ignorados, pendentes ou sem
-testes observáveis; nesse caso o comando retorna erro para impedir uma prova
-incompleta de passar como completa. O relatório identifica skips por nome,
-arquivo relativo e motivo, e informa quando a justificativa está ausente. Um
-skip por plataforma deixa a suíte
-parcial no script instalado. O fluxo de release do repositório aceita apenas
-os casos listados que têm cobertura na plataforma correspondente da matriz.
-No macOS, uma ACL listada ou não verificável no
-diretório de saída interrompe a execução antes da gravação. As verificações
-não isolam os testes nem garantem contenção contra substituições simultâneas
-de caminhos ou ACLs não detectadas.
+`test-infrastructure` writes each run to a new folder under
+`.agent-tests/infrastructure/` and prints the report path. Use the printed path.
+Earlier logs and reports are preserved; symbolic links in the output directories
+and in suite discovery are refused. A symbolic entry in `scripts` also stops
+discovery when it is not a suite. The report uses `partial` when tests are
+skipped, pending, or not observable; in that case the command returns an error
+so that incomplete proof does not pass as complete. The report identifies skips
+by name, relative file, and reason, and says when the justification is missing.
+A skip for platform reasons leaves the suite partial in the installed script.
+The repository's release flow accepts only the listed cases that are covered on
+the corresponding platform of the matrix.
+On macOS, an ACL that is listed or cannot be verified on the output directory
+stops the run before writing. These checks do not isolate the tests or guarantee
+containment against concurrent path replacements or undetected ACLs.
 
-## Ferramentas locais
+## Local tools
 
-Cada [ferramenta](../tools/README.md) tem `TOOL.json` e um `SCRIPT.mjs`,
-com ações `install`, `update`, `check`, `info` e `run`.
-Esses scripts delegam ao mesmo instalador; downloads ficam em `.local/`.
-`preparar-ferramentas setup` instala e verifica os CLIs compatíveis da
-seleção geral. Ferramentas com `optIn: true` exigem o ID ou grupo explícito,
-como `setup workflow`.
-Para um grupo, use `setup base`, `install base` ou `update base`;
-`check base` não instala nem consulta novas versões.
-Na CLI, `plugins list` e `plugins info <id>` consultam os catálogos.
-`plugins install <id>` e `plugins check <id>` delegam aos gerenciadores do hub
-instalado e operam em uma entrada por vez.
+Each [tool](../tools/README.md) has a `TOOL.json` and a `SCRIPT.mjs`, with the
+actions `install`, `update`, `check`, `info`, and `run`.
+These scripts delegate to the same installer; downloads stay in `.local/`.
+`prepare-tools setup` installs and checks the compatible CLIs of the general
+selection. Tools with `optIn: true` require the explicit ID or group, as in
+`setup workflow`.
+For a group, use `setup base`, `install base`, or `update base`;
+`check base` does not install or look for new versions.
+In the CLI, `plugins list` and `plugins info <id>` query the catalogs.
+`plugins install <id>` and `plugins check <id>` delegate to the managers of the
+installed hub and work on one entry at a time.
 
-O teste `preparar-ferramentas/tests/SMOKE_VERCEL.mjs` verifica CLIs opcionais
-instaladas com fixtures locais. Execute com Node; resultados ficam em
-`.agent-tests/vercel-labs/`. A suíte comum permanece independente desses downloads.
+The selector accepts a name or a JavaScript path, passes the arguments through,
+and preserves the exit code. Short names are looked up first in the project
+root. To call a kit automation, use the explicit path under
+`.pbai4devs/scripts/`. A failure ends the run with the same code.
+`playwright-mcp` requires the connector: its `SCRIPT.js` is code for a page,
+not a Node program. New automations use `.mjs`; `.bun` is not needed.
+The tests of your scripts go in `<name>/tests/`; the kit's tests are not
+installed.
+Check that the folders for results and screenshots are ignored. Scripts,
+templates, and tools have no copies in the agents.
 
-O seletor aceita nome ou caminho JavaScript, repassa os argumentos e preserva
-o código de saída. Nomes curtos são procurados primeiro na raiz do projeto.
-Para chamar uma automação do kit, use o caminho explícito em
-`.pbai4devs/scripts/`. Uma falha encerra a execução com o mesmo código.
-`playwright-mcp` exige o conector: seu `SCRIPT.js` é código para uma página,
-não um programa Node. Novas automações usam `.mjs`; `.bun` não é necessário.
-Os testes de cada script ficam em `<nome>/tests/`; confira se os diretórios de
-resultados e capturas estão ignorados. Scripts, modelos e ferramentas não têm
-cópias nos agentes.
+The layouts come from `templates/clients/ADAPTERS.json` in the hub. The local
+manifest `mirrors.conf` is generated from that source. The native metadata sits
+next to the resources, as YAML front matter without a body. Paths are relative
+to the root.
+Only the four main files are sources; do not register documents.
+Use `gitignore|folder` to register folders such as `.vscode`; the row does not
+create a `.gitignore` for the client.
 
-Os layouts vêm de `templates/clients/ADAPTERS.json` no hub. O manifesto local
-`espelhos.conf` é gerado dessa fonte. Os metadados nativos ficam ao lado dos
-recursos, com frontmatter YAML sem corpo. Caminhos são relativos à raiz.
-Somente os quatro arquivos principais são fontes; não registre documentos.
-Use `gitignore|pasta` para registrar pastas como `.vscode`; a linha não cria
-um `.gitignore` para o cliente.
-
-`sincronizar-agentes --force` não autoriza substituir conteúdo humano. Backups
-locais podem ficar em `.agent-tests/`; revise-os antes de restaurar.
-`--check` não altera arquivos.
-O sincronizador também gera o catálogo completo e os índices auxiliares a partir
-das fontes. Helpers e testes constam como suporte, sem fingir comandos próprios.
-Ignores, índice e configuração Git existentes são preservados; confira a
-visibilidade dos derivados antes de adicioná-los. O estado e os índices são locais.
-Os exemplos de maturidade usam cópias locais, sem downloads ou estado pessoal.
+`sync-agents --force` does not authorize replacing human content. Local backups
+may stay in `.agent-tests/`; review them before restoring.
+`--check` does not change files.
+The synchronizer also generates the full catalog and the auxiliary indexes from
+the sources. Helpers and tests are listed as support, without pretending to be
+commands of their own.
+Existing ignore files, the index, and Git configuration are preserved; check the
+visibility of derived files before adding them. State and indexes are local.
+The maturity examples use local copies, without downloads or personal state.

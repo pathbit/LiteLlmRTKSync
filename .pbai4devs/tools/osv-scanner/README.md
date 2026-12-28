@@ -1,23 +1,24 @@
 ---
-description: Instalacao local revisada do osv-scanner.
+description: Reviewed local installation of osv-scanner.
 ---
 
 # osv-scanner
 
-Compara dependencias com bases de vulnerabilidades baixadas previamente.
+Compares dependencies with vulnerability databases downloaded beforehand.
 
-Versao revisada: **2.7.1**. Licenca: [Apache-2.0](https://github.com/google/osv-scanner/blob/v2.7.1/LICENSE).
-Downloads vem da [release oficial](https://github.com/google/osv-scanner/releases/tag/v2.7.1);
-cada plataforma tem SHA-256 fixado em `TOOL.json`.
+Reviewed version: **2.7.1**. License: [Apache-2.0](https://github.com/google/osv-scanner/blob/v2.7.1/LICENSE).
+Downloads come from the [official release](https://github.com/google/osv-scanner/releases/tag/v2.7.1);
+each platform has a SHA-256 pinned in `TOOL.json`.
 
-`SCRIPT.mjs install` baixa e verifica o executavel. `update` aplica a versao
-revisada do catalogo; nao seleciona `latest` sem revisao. `check` verifica
-integridade e versao sem rede; `run` preserva argumentos e codigo de saida.
-Use `node .pbai4devs/tools/osv-scanner/SCRIPT.mjs <acao>`.
+`SCRIPT.mjs install` downloads and verifies the executable. `update` applies the
+reviewed catalog version; it does not select `latest` without review. `check`
+verifies integrity and version without network; `run` preserves the arguments
+and the exit code.
+Use `node .pbai4devs/tools/osv-scanner/SCRIPT.mjs <action>`.
 
-Use `--offline` para impedir consultas durante a varredura. A atualizacao das
-bases e uma operacao separada; ausencia de base nao significa ausencia de
-vulnerabilidades.
+Use `--offline` to prevent queries during the scan. Updating the databases is a
+separate operation; a missing database does not mean there are no
+vulnerabilities.
 
-Binarios, caches e resultados ficam locais e ignorados. O CLI nao exige
-conta nem pagamento. Consulte o [gerenciador](../../scripts/preparar-ferramentas/README.md).
+Binaries, caches, and results stay local and ignored. The CLI requires no
+account or payment. See the [manager](../../scripts/prepare-tools/README.md).

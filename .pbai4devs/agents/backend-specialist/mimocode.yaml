@@ -1,0 +1,8 @@
+---
+description: Implements and verifies the approved backend scope and its contracts.
+mode: subagent
+permission:
+  edit: ask
+  bash: ask
+  webfetch: deny
+---

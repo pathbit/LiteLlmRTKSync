@@ -2,7 +2,7 @@
 # CUSTOM IGNORE
 # ---------------------------
 
-## Estado local, caches e credenciais conhecidas
+## Local state, caches and known credentials
 **/.[Ll][Oo][Cc][Aa][Ll]/
 **/.[Cc][Aa][Cc][Hh][Ee]/
 /[Cc][Aa][Cc][Hh][Ee]/
@@ -34,7 +34,7 @@
 !**/.env.template
 !**/.env.*.example
 
-## Resultados e arquivos temporarios
+## Results and temporary files
 **/.[Aa][Gg][Ee][Nn][Tt]-[Tt][Ee][Ss][Tt][Ss]/
 **/[Tt][Ee][Ss][Tt][Rr][Ee][Ss][Uu][Ll][Tt][Ss]/
 **/[Tt][Ee][Ss][Tt]-[Rr][Ee][Ss][Uu][Ll][Tt][Ss]/

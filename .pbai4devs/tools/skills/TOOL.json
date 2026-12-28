@@ -1,6 +1,6 @@
 {
   "name": "skills",
-  "description": "Descoberta de skills por meio do CLI oficial.",
+  "description": "Discovers skills through the official CLI.",
   "group": "discovery",
   "source": "https://github.com/vercel-labs/skills",
   "download": {

@@ -1,7 +1,7 @@
 ---
-description: Instruções compartilhadas para Antigravity.
+description: Shared instructions for Antigravity.
 ---
 
-# Instruções para Antigravity
+# Instructions for Antigravity
 
 @./AGENTS.md

@@ -1,20 +1,20 @@
 ---
-description: Tarefas e progresso de uma spec.
-status: rascunho
+description: Tasks and progress of a spec.
+status: draft
 ---
 
-# Tarefas da spec
+# Spec tasks
 
-## Referências
+## References
 
-Spec e release: a definir.
+Spec and release: TBD.
 
-## Tarefas
+## Tasks
 
-- [ ] T-001: a definir; critério AC-001; prova e dependências a definir.
+- [ ] T-001: TBD; criterion AC-001; proof and dependencies TBD.
 
-## Entrega
+## Delivery
 
-Relatório único: `.agent-tests/<spec>/<execucao>/revisao.json`.
-Mantenha evidências e status detalhados nesse relatório. Registre aqui apenas
-as tarefas restantes e os impedimentos, sem duplicar resultados de testes.
+Single report: `.agent-tests/<spec>/<execution>/review.json`.
+Keep detailed evidence and status in that report. Record here only the remaining
+tasks and the blockers, without duplicating test results.

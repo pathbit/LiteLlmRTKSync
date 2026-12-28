@@ -1,34 +1,32 @@
 ---
 name: git-commit
-description: Cria um commit com alterações selecionadas do usuário.
+description: Creates a commit with the user's selected changes.
 ---
 
 # git-commit
 
-Confira o estado, o diff, as alterações preparadas e as identidades efetivas
-com `git var GIT_AUTHOR_IDENT` e `git var GIT_COMMITTER_IDENT`. Para consulta
-sem escrita com preservação exata dos bytes do índice, não presuma que status
-ou diff sejam seguros: use método comprovado para o repositório ou informe a
-limitação. Não execute comandos de escrita quando o pedido for apenas consulta.
-Siga a regra
-compartilhada `.pbai4devs/rules/git/RULE.md` para identidade, mensagem e assinatura.
-Autor e committer devem ser o usuário; não atribua autoria ou coautoria a
-agentes de código nem adicione identificação deles à mensagem.
-Prepare somente arquivos autorizados e avaliados na revisão da entrega; não
-remova alterações do índice sem autorização. Uma edição não preparada pode
-permanecer fora do commit sem remover a versão preparada. Consulte o comando
-`.pbai4devs/commands/revisar-entrega/COMMAND.md` e, após preparar o índice,
-use o seletor para `revisar-entrega check-commit <relatorio> [outros-relatorios...]`:
+Check the status, the diff, the staged changes and the effective identities
+with `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. For a
+read-only query that must preserve the index bytes exactly, do not assume that
+status or diff are safe: use a method proven for the repository or state the
+limitation. Do not run write commands when the request is only a query.
+Follow the shared rule
+`.pbai4devs/rules/git/RULE.md` for identity, message and signing.
+Author and committer must be the user; do not attribute authorship or
+co-authorship to coding agents or add their identification to the message.
+Stage only files that are authorized and were assessed in the delivery review;
+do not remove changes from the index without authorization. An unstaged edit can
+stay out of the commit without removing the staged version. See the command
+`.pbai4devs/commands/review-delivery/COMMAND.md` and, after staging, run
+`review-delivery check-commit <report> [other-reports...]` through the selector:
 
 ```sh
-node .pbai4devs/scripts/revisar-entrega/SCRIPT.mjs check-commit <relatorio>
+node .pbai4devs/scripts/review-delivery/SCRIPT.mjs check-commit <report>
 ```
 
-Substitua `<relatorio>` pelo caminho do arquivo e acrescente outros relatórios
-como argumentos. Todos os arquivos staged devem ter revisão selada.
-Sem consultar relatórios ou histórico, informe que eles não foram verificados.
-Se falhar ou o índice mudar, interrompa e refaça a verificação. Crie o commit
-somente com critérios, documentação e revisão aprovados. Confira autor,
-committer e mensagem;
-não inclua trabalho
-incompleto ou alterações alheias.
+Replace `<report>` with the file path and add other reports as arguments. Every
+staged file must have a sealed review.
+If you have not consulted reports or history, say that they were not verified.
+If it fails or the index changes, stop and repeat the verification. Create the
+commit only with approved criteria, documentation and review. Check the author,
+committer and message; do not include incomplete work or other people's changes.

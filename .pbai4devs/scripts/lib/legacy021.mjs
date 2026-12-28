@@ -8,34 +8,34 @@ const fail = message => { throw Object.assign(new Error(message), { code: 'E_PRO
 const encode = value => JSON.stringify(value).slice(1, -1).replace(/\x7f/g, '\\u007F');
 function prepare(input, expectedHash) {
   const p = locatePrompt(input);
-  if (!p.prompt) fail('prompt ausente');
+  if (!p.prompt) fail('missing prompt');
   let parsed;
-  try { parsed = parse(p.text, { integersAsBigInt: true }); } catch { fail('TOML inválido'); }
-  if (parsed.prompt !== p.prompt.value) fail('parsers discordam');
-  if (p.text[p.prompt.start] !== '"' || p.text.slice(p.prompt.start, p.prompt.start + 3) === '"""') fail('representação não suportada');
+  try { parsed = parse(p.text, { integersAsBigInt: true }); } catch { fail('invalid TOML'); }
+  if (parsed.prompt !== p.prompt.value) fail('parsers disagree');
+  if (p.text[p.prompt.start] !== '"' || p.text.slice(p.prompt.start, p.prompt.start + 3) === '"""') fail('unsupported representation');
   const block = extractManagedBlock(p.prompt.value);
-  if (!block || typeof expectedHash !== 'string' || digest(block) !== expectedHash) fail('bloco não comprovado ou alterado');
+  if (!block || typeof expectedHash !== 'string' || digest(block) !== expectedHash) fail('block is unproven or changed');
   const decodedStart = p.prompt.value.indexOf(block);
-  if (decodedStart < 0 || p.prompt.value.indexOf(block, decodedStart + 1) !== -1) fail('bloco ambíguo');
+  if (decodedStart < 0 || p.prompt.value.indexOf(block, decodedStart + 1) !== -1) fail('ambiguous block');
   const raw = encode(block), literal = p.text.slice(p.prompt.start + 1, p.prompt.end - 1);
   const pos = literal.indexOf(raw);
-  if (pos < 0 || literal.indexOf(raw, pos + 1) !== -1) fail('codificação bruta ambígua ou não canônica');
+  if (pos < 0 || literal.indexOf(raw, pos + 1) !== -1) fail('ambiguous or non-canonical raw encoding');
   return { ...p, block, decodedStart, rawStart: p.prompt.start + 1 + pos, rawEnd: p.prompt.start + 1 + pos + raw.length };
 }
 function apply(p, replacement, expectedValue) {
   const output = p.text.slice(0, p.rawStart) + encode(replacement) + p.text.slice(p.rawEnd);
   const actual = locatePrompt(output);
   let parsed;
-  try { parsed = parse(output, { integersAsBigInt: true }); } catch { fail('TOML resultante inválido'); }
-  if (!actual.prompt || actual.prompt.value !== expectedValue || parsed.prompt !== expectedValue) fail('valor resultante divergente');
+  try { parsed = parse(output, { integersAsBigInt: true }); } catch { fail('the resulting TOML is invalid'); }
+  if (!actual.prompt || actual.prompt.value !== expectedValue || parsed.prompt !== expectedValue) fail('the resulting value differs');
   return output;
 }
 export function removeLegacy(input, expectedHash) {
   const observed = locatePrompt(input);
-  if (!observed.prompt || !/^[0-9a-f]{64}$/.test(expectedHash || '')) fail('prompt ausente ou hash inválido');
+  if (!observed.prompt || !/^[0-9a-f]{64}$/.test(expectedHash || '')) fail('missing prompt or invalid hash');
   let parsed;
-  try { parsed = parse(observed.text, { integersAsBigInt: true }); } catch { fail('TOML inválido'); }
-  if (parsed.prompt !== observed.prompt.value) fail('parsers discordam');
+  try { parsed = parse(observed.text, { integersAsBigInt: true }); } catch { fail('invalid TOML'); }
+  if (parsed.prompt !== observed.prompt.value) fail('parsers disagree');
   if (extractManagedBlock(observed.prompt.value) === null) return { text: observed.text, status: 'absent' };
   const p = prepare(input, expectedHash);
   const expected = p.prompt.value.slice(0, p.decodedStart) + p.prompt.value.slice(p.decodedStart + p.block.length);

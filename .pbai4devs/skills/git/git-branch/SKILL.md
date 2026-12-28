@@ -1,11 +1,11 @@
 ---
 name: git-branch
-description: Cria, inspeciona ou troca branches Git.
+description: Creates, inspects or switches Git branches.
 ---
 
 # git-branch
 
-Confira branch atual, worktrees e alterações locais. Crie ou troque a branch
-solicitada preservando as alterações locais. Quando a operação pertencer a
-uma spec, siga [implementar-spec](../../specs/implementar-spec/SKILL.md)
-e escolha a base conforme o fluxo do projeto.
+Check the current branch, worktrees and local changes. Create or switch to the
+requested branch while preserving local changes. When the operation belongs to a
+spec, follow [implement-spec](../../specs/implement-spec/SKILL.md)
+and choose the base according to the project's workflow.

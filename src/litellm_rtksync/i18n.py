@@ -1,30 +1,30 @@
-"""Internacionalização da interface do painel.
+"""Internationalization of the dashboard interface.
 
-Idioma padrão: português (pt-br). Inglês e espanhol são opcionais e escolhidos
-pelo seletor de bandeiras no topo do painel e no cabeçalho do login. A escolha é
-persistida em SQLite (ver prefs.py), em cookies e em localStorage/sessionStorage,
-sobrevivendo a troca de navegador, reinicializações e limpezas de sessão.
+Default language: English. Portuguese and Spanish are chosen through the flag
+selector at the top of the dashboard and in the login header. The choice is
+persisted in SQLite (see prefs.py), in cookies and in localStorage/sessionStorage,
+surviving a browser change, restarts and session cleanups. An installation made
+before English became the default keeps Portuguese (see prefs.settle_language).
 
-Os catálogos de tradução ficam armazenados em arquivos JSON em `locales/*.json`,
-sendo carregados dinamicamente na inicialização e sob demanda via
-`recarrega_traducoes()`.
+The translation catalogs are stored as JSON files in `locales/*.json` and are
+loaded dynamically at startup and on demand via `reload_translations()`.
 
-Chave ausente numa tradução cai para o padrão, nunca para a chave crua.
+A key missing from a translation falls back to the default, never to the raw key.
 
-O catálogo é o mesmo texto nos três irmãos. O nome do produto e o do gateway
-nunca são escritos aqui: entram por interpolação a partir de `identidade.py`,
-que é o único arquivo onde eles moram.
+The catalog is the same text in all three siblings. The product name and the
+gateway name are never written here: they come in by interpolation from
+`identity.py`, which is the only file where they live.
 """
 
 import json
 import pathlib
 from typing import Dict
 
-from .identidade import ROTULOS_DO_PRODUTO, NOME_DO_GATEWAY
+from .identity import PRODUCT_LABELS, GATEWAY_NAME
 
-DEFAULT_LANGUAGE = "pt"
+DEFAULT_LANGUAGE = "en"
 
-# Código do idioma -> (rótulo nativo, classe de bandeira do flag-icons)
+# Language code -> (native label, flag-icons flag class)
 LANGUAGES: Dict[str, tuple] = {
     "pt": ("Português", "fi-br"),
     "en": ("English", "fi-us"),
@@ -34,44 +34,44 @@ LANGUAGES: Dict[str, tuple] = {
 LOCALES_DIR = pathlib.Path(__file__).resolve().parent / "locales"
 
 
-def carrega_catalogo(idioma: str) -> Dict[str, str]:
-    """Carrega o catálogo do arquivo JSON, interpolando o gateway de identidade.py."""
-    caminho = LOCALES_DIR / f"{idioma}.json"
-    if caminho.is_file():
+def load_catalog(language: str) -> Dict[str, str]:
+    """Loads the catalog from the JSON file, interpolating the gateway from identity.py."""
+    path = LOCALES_DIR / f"{language}.json"
+    if path.is_file():
         try:
-            with open(caminho, "r", encoding="utf-8") as f:
-                bruto = json.load(f)
+            with open(path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
                 return {
-                    k: str(v).replace("{NOME_DO_GATEWAY}", NOME_DO_GATEWAY)
-                    for k, v in bruto.items()
+                    k: str(v).replace("{GATEWAY_NAME}", GATEWAY_NAME)
+                    for k, v in raw.items()
                 }
         except Exception:
             pass
     return {}
 
 
-def carrega_todas_traducoes() -> Dict[str, Dict[str, str]]:
-    """Carrega todos os idiomas suportados do disco."""
-    traducoes: Dict[str, Dict[str, str]] = {}
+def load_all_translations() -> Dict[str, Dict[str, str]]:
+    """Loads all supported languages from disk."""
+    translations: Dict[str, Dict[str, str]] = {}
     for code in LANGUAGES:
-        traducoes[code] = carrega_catalogo(code)
-    return traducoes
+        translations[code] = load_catalog(code)
+    return translations
 
 
-TRANSLATIONS: Dict[str, Dict[str, str]] = carrega_todas_traducoes()
+TRANSLATIONS: Dict[str, Dict[str, str]] = load_all_translations()
 
 
-def recarrega_traducoes() -> None:
-    """Recarrega os catálogos JSON do disco em tempo de execução."""
+def reload_translations() -> None:
+    """Reloads the JSON catalogs from disk at runtime."""
     global TRANSLATIONS
-    novas = carrega_todas_traducoes()
-    for lang, catalogo in novas.items():
-        if catalogo:
-            TRANSLATIONS[lang] = catalogo
+    fresh = load_all_translations()
+    for lang, catalog in fresh.items():
+        if catalog:
+            TRANSLATIONS[lang] = catalog
 
 
 def normalize_language(code: str) -> str:
-    """Normaliza um código de idioma para um dos suportados, caindo no padrão."""
+    """Normalizes a language code to a supported one, falling back to the default."""
     if not code:
         return DEFAULT_LANGUAGE
     base = str(code).strip().lower().replace("_", "-").split("-")[0]
@@ -79,22 +79,18 @@ def normalize_language(code: str) -> str:
 
 
 def translate(key: str, lang: str = DEFAULT_LANGUAGE, **params) -> str:
-    """Traduz uma chave, com fallback para o idioma padrão e interpolação opcional."""
+    """Translates a key, with fallback to the default language and optional interpolation."""
     lang = normalize_language(lang)
-    # O rótulo do produto vem primeiro: são as poucas chaves que dependem do que
-    # ESTE gateway faz, e elas moram em identidade.py justamente para que o
-    # catálogo possa ser o mesmo texto nos três irmãos.
-    text = ROTULOS_DO_PRODUTO.get(lang, {}).get(key)
+    # The product label comes first: these are the few keys that depend on what
+    # THIS gateway does, and they live in identity.py precisely so that the
+    # catalog can be the same text in all three siblings.
+    text = PRODUCT_LABELS.get(lang, {}).get(key)
     if text is None:
         text = TRANSLATIONS.get(lang, {}).get(key)
     if text is None:
-        text = ROTULOS_DO_PRODUTO.get(DEFAULT_LANGUAGE, {}).get(key)
+        text = PRODUCT_LABELS.get(DEFAULT_LANGUAGE, {}).get(key)
     if text is None:
-        text = TRANSLATIONS.get(DEFAULT_LANGUAGE, {}).get(key)
-    if text is None:
-        text = ROTULOS_DO_PRODUTO.get("en", {}).get(key)
-    if text is None:
-        text = TRANSLATIONS.get("en", {}).get(key, key)
+        text = TRANSLATIONS.get(DEFAULT_LANGUAGE, {}).get(key, key)
     if params:
         try:
             return text.format(**params)

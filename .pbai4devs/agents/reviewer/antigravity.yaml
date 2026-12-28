@@ -1,0 +1,8 @@
+---
+name: reviewer
+description: Reviews changes and acceptance criteria in read-only mode.
+tools: [view_file, grep_search]
+mainAgent: false
+subagent: true
+commandExecutionPolicy: "off"
+---
