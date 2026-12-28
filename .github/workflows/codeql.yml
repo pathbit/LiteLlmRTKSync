@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   analyze:
-    name: Analyze Python
+    # The protected branch requires a check with exactly this name.
+    name: Analyze (python)
     runs-on: ubuntu-latest
     permissions:
       contents: read
