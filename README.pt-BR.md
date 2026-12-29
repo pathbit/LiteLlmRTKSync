@@ -62,7 +62,7 @@ docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
 ## Imagens
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.2.0
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.1
 docker pull ghcr.io/pathbit/litellmrtksync:latest
 ```
 
