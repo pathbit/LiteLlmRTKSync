@@ -28,9 +28,7 @@ from litellm_rtksync import config, logs, prefs, protection, session, sso, web
 
 PASSWORD = "Right-Password-9!"
 NEW_PASSWORD = "Other-Password-7#"
-# LiteLlmRTKSync starts differently and has no JSON route for changing the password.
 OWN_STARTUP = hasattr(web, "start_web")
-HAS_JSON_ROUTE = hasattr(web.DashboardHandler, "handle_change_password")
 
 
 def module(name: str):
@@ -209,23 +207,24 @@ class TestCurrentPassword(_Dashboard):
         self.assertEqual(status, 429)
         self.assertEqual(self.password_in_force(), PASSWORD)
 
-    @unittest.skipUnless(HAS_JSON_ROUTE, "this dashboard has no /api/change-password")
-    def test_the_json_route_asks_for_the_current_password(self):
-        headers = dict(self.browser(self.session()), **{"Content-Type": "application/json"})
-        for current, expected_value in ((None, 403), ("Wrong-Password-1!", 403), (PASSWORD, 200)):
-            with self.subTest(current=current):
+    def test_json_cannot_change_credentials_outside_the_form(self):
+        cookie = self.session()
+        headers = {**self.browser(cookie), "Content-Type": "application/json"}
+        for current in (None, "Wrong-Password-1!", PASSWORD):
+            with self.subTest(has_password=current is not None, correct=current == PASSWORD):
                 body = {"newUser": "operator", "newPassword": NEW_PASSWORD}
                 if current:
                     body["currentPassword"] = current
-                status, _, text = self.request_page("POST", "/api/change-password", json.dumps(body), headers)
-                self.assertEqual(status, expected_value, text)
-                self.assertEqual(json.loads(text)["success"], expected_value == 200)
+                status, _, _ = self.request_page("POST", "/api/change-password", json.dumps(body), headers)
+                self.assertEqual(status, 404)
+                self.assertEqual(self.password_in_force(), PASSWORD)
+        # Prove the cookie was valid and the supported form still works.
+        self.assertEqual(self.swap(self.browser(cookie), PASSWORD), (303, "/credentials-updated"))
         self.assertEqual(self.password_in_force(), NEW_PASSWORD)
 
     def test_a_json_body_that_is_not_an_object_still_gets_an_answer(self):
         headers = dict(self.browser(self.session()), **{"Content-Type": "application/json"})
         routes = ["/api/sso/test-oidc", "/api/sso/test-saml"]
-        routes += ["/api/change-password"] if HAS_JSON_ROUTE else []
         for route in routes:
             for body in ("[1]", "null"):
                 with self.subTest(route=route, body=body):

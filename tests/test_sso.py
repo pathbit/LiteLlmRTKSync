@@ -465,10 +465,10 @@ class SamlUrls(unittest.TestCase):
         self.assertEqual(data["https"], "off")
         self.assertNotIn("server_port", data)
 
+    @mock.patch.object(sso, "_saml_available", None)
+    @mock.patch.dict("sys.modules", {"onelogin.saml2.auth": None})
     def test_without_library_dashboard_refuses_instead_of_crashing(self):
-        if sso.saml_available():
-            self.skipTest("the library is installed on this machine")
-        with self.assertRaises(sso.SSOFailure):
+        with self.assertRaisesRegex(sso.SSOFailure, "SAML2 is not available"):
             sso.process_saml_response(self.config, "anything", "_id")
 
 
@@ -1012,15 +1012,19 @@ class OidcFlow(unittest.TestCase):
         # What was configured is still there: switching back on does not ask for it all again.
         self.assertEqual(config.issuer, self.issuer_url)
 
+    @mock.patch.object(sso, "_saml_available", None)
     def test_saml_without_library_is_refused_not_enabled(self):
-        if sso.saml_available():
-            self.skipTest("the library is installed on this machine")
+        with mock.patch.dict("sys.modules", {"onelogin.saml2.auth": None}):
+            self.assertFalse(sso.saml_available())
         status, headers = self.save_config(
             enabled="saml", idp_entity_id="https://idp.invalid/metadata",
             idp_sso_url="https://idp.invalid/sso", idp_cert="MIIC",
         )
         self.assertEqual(status, 303)
-        self.assertIn("tone=danger", headers.get("Location", ""))
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(headers["Location"]).query)
+        self.assertEqual(query["tone"], ["danger"])
+        self.assertEqual(query["notice"], [translate("sso.save_refused_saml")])
+        self.assertEqual(sso.read_config(self.settings.get_prefs_path())["enabled"], "oidc")
 
     # -- throttle ------------------------------------------------------------
 
