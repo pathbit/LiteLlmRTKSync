@@ -62,7 +62,7 @@ docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
 ## Images
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.2.1
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.2
 docker pull ghcr.io/pathbit/litellmrtksync:latest
 ```
 
@@ -80,7 +80,7 @@ dashboard, sign-in, logging and troubleshooting. Upgrading from 1.1.0: `pull` th
 
 ## Development
 
-Python 3.10 or later; CI tests 3.10 to 3.14 and the image uses 3.14.
+Requires Python 3.10 or later. CI automatically tests the two latest stable Python minor releases still under support.
 
 ```bash
 python3 -m venv .venv

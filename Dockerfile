@@ -1,9 +1,10 @@
 # ==============================================================================
 # LiteLlmRTKSync: LiteLLM virtual key, credential and rate-limit synchronizer
-# Official image based on Python 3.14 Alpine
 # ==============================================================================
 
-FROM python:3.14-alpine
+# CI and releases pass the older of the two tested branches.
+ARG PYTHON_VERSION=3.14
+FROM python:${PYTHON_VERSION}-alpine
 
 LABEL org.opencontainers.image.title="LiteLlmRTKSync"
 LABEL org.opencontainers.image.description="Inspects LiteLLM virtual keys, provider credentials and rate-limit coherence"

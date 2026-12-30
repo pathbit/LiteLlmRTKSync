@@ -65,7 +65,9 @@ esta wiki nombra `litellmrtk-sync`, el contenedor del stack de ejemplo; contra e
 
 ## Entorno virtual local
 
-Instale [Python 3.10 o posterior](https://www.python.org/downloads/) y [Git](https://git-scm.com/downloads) para obtener el código. La CI prueba Python 3.10 a 3.14, y la imagen Docker oficial usa Python 3.14.
+Instale [Python 3.10 o posterior](https://www.python.org/downloads/) y [Git](https://git-scm.com/downloads) para obtener el código.
+La CI prueba automáticamente las dos versiones menores estables más recientes de Python que aún tienen soporte.
+La imagen Docker publicada usa la más antigua de las dos. Al crear la imagen localmente, la versión predeterminada es Python 3.14.
 
 ### 1. Clonar
 

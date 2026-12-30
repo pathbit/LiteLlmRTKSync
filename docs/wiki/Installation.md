@@ -66,7 +66,9 @@ use `litellmrtk-test-sync`.
 
 ## Local virtual environment
 
-Install [Python 3.10 or later](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads) for the source checkout. CI tests Python 3.10 through 3.14, and the official Docker image uses Python 3.14.
+Install [Python 3.10 or later](https://www.python.org/downloads/) and [Git](https://git-scm.com/downloads) for the source checkout.
+CI automatically tests the two latest stable Python minor releases still under support.
+Each Docker release uses the older of the two. Local Docker builds default to Python 3.14.
 
 ### 1. Clone
 

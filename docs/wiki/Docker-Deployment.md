@@ -13,9 +13,9 @@ Official multi-architecture Docker images (`linux/amd64` and `linux/arm64`) are 
 Use a numeric tag to pin a release or `:latest` to follow the newest stable release. Find the current release tag in the [latest GitHub Release](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). To pin Compose, use the same numeric tag in its `image` field.
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.2.1
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.2
 docker pull ghcr.io/pathbit/litellmrtksync:latest
-docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.1
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.2
 ```
 
 The manifest lists `linux/amd64` and `linux/arm64`. Its `Digest` should match the value in the GitHub Release notes.
@@ -24,12 +24,10 @@ For rollback, pull the previously deployed numeric tag.
 
 ---
 
-## Upgrading to 1.2.1
+## Upgrading to 1.2.2
 
-Version 1.2.1 updates the GitHub Actions that run tests and publish Docker images.
-
-If you run 1.2.0, keep your configuration and data volumes. If you pin the image, set its
-tag to `1.2.1`, then pull the new image and recreate the synchronizer.
+When upgrading from 1.2.0 or 1.2.1, keep your configuration and data volumes.
+If you pin the image, set its tag to `1.2.2`. Pull the image and recreate the synchronizer.
 
 ---
 
