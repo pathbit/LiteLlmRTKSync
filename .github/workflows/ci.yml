@@ -22,7 +22,6 @@ jobs:
     outputs:
       previous: ${{ steps.python.outputs.previous }}
       latest: ${{ steps.python.outputs.latest }}
-      build: ${{ steps.scope.outputs.build }}
       validate: ${{ steps.scope.outputs.validate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,7 +34,6 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || '' }}
         run: |
-          build=true
           validate=true
           if [[ -n "$BASE_SHA" && "$BASE_SHA" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             path_list="$(cat .github/distribution-paths)"
@@ -51,17 +49,11 @@ jobs:
             runtime_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- "${paths[@]}")"
             test_changes="$(git diff --name-only --no-renames "$BASE_SHA" HEAD -- \
               tests/ tools/ docs/ examples/ Makefile .env.example .github/workflows/ci.yml .github/workflows/release.yml .github/distribution-paths 'docker-compose*.yml' 'docker-compose*.yaml' '*.md')"
-            if [[ -z "$runtime_changes" ]]; then
-              build=false
-              if [[ -z "$test_changes" ]]; then
-                validate=false
-              fi
+            if [[ -z "$runtime_changes" && -z "$test_changes" ]]; then
+              validate=false
             fi
           fi
-          printf 'build=%s\nvalidate=%s\n' "$build" "$validate" >> "$GITHUB_OUTPUT"
-      - name: Skip distribution build
-        if: steps.scope.outputs.build == 'false'
-        run: echo "No distribution inputs changed."
+          echo "validate=$validate" >> "$GITHUB_OUTPUT"
 
       - name: Resolve supported Python versions
         id: python
@@ -113,11 +105,11 @@ jobs:
           litellm-rtksync --help
           LiteLlmRTKSync --help
           LiteLLMRTKSync --help
-          PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py' -v
+          PYTHONPATH=src python -m tools.ci_tests
 
   docker-validation:
     needs: distribution
-    if: needs.distribution.outputs.build == 'true'
+    if: needs.distribution.outputs.validate == 'true'
     name: Validate Docker Image Build & Testcontainers
     runs-on: ubuntu-latest
     steps:
@@ -128,25 +120,23 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ needs.distribution.outputs.previous }}
+          python-version: |
+            ${{ needs.distribution.outputs.previous }}
+            ${{ needs.distribution.outputs.latest }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
 
-      - name: Create and activate virtual environment
-        run: |
-          python3 -m venv .venv
-          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
-
-      - name: Install package with test extras
-        run: |
-          pip install --upgrade pip
-          pip install ".[test]"
-
-      - name: Build the release image
+      - name: Test the release image with both Python versions
         env:
           PYTHON_VERSION: ${{ needs.distribution.outputs.previous }}
-        run: docker build --build-arg PYTHON_VERSION -t litellmrtksync:test .
-
-      - name: Validate container with Testcontainers
-        env:
+          LATEST: ${{ needs.distribution.outputs.latest }}
           TEST_DOCKER_IMAGE: litellmrtksync:test
         run: |
-          PYTHONPATH=src python3 -m unittest tests/test_container.py -v
+          docker build --build-arg PYTHON_VERSION -t "$TEST_DOCKER_IMAGE" .
+          for version in "$PYTHON_VERSION" "$LATEST"; do
+            "python$version" -m venv ".venv-$version"
+            python=".venv-$version/bin/python"
+            "$python" --version
+            "$python" -m pip install ".[test]"
+            PYTHONPATH=src "$python" -m tools.ci_tests --docker
+          done

@@ -10,8 +10,12 @@ What made the original case worse: the value was also false. The real default is
 an empty string, and the dashboard generates a recovery credential on first boot.
 """
 
+import os
 import pathlib
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -25,17 +29,10 @@ SOURCE_DIR = ROOT / "src" / "litellm_rtksync"
 FACTORY_CREDENTIALS = ("pathbit", "123456", "changeme", "admin123")
 
 
-def real_passwords_of_this_install():
-    """Reads from .env (gitignored) what can NEVER appear in a versioned file.
-
-    Stronger than a fixed list: it protects the password the operator chose,
-    whatever it is, and not only the ones someone remembered to write here.
-    """
-    env = ROOT / ".env"
-    if not env.exists():
-        return set()
+def credentials_in(text):
+    """Read the configured values without printing them or writing them back."""
     found_values = set()
-    for line in env.read_text(encoding="utf-8", errors="ignore").splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -49,6 +46,29 @@ def real_passwords_of_this_install():
         ):
             found_values.add(value)
     return found_values
+
+
+def git(root, *args):
+    # A test launched from a hook must never stage files in the caller's index.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return subprocess.check_output(["git", "-C", root, *args], env=env, stderr=subprocess.PIPE)
+
+
+def credential_files(root, config):
+    passwords = credentials_in(config)
+    if not passwords:
+        return []
+    findings = []
+    for name in git(root, "ls-files", "-z").split(b"\0"):
+        if not name:
+            continue
+        path = root / os.fsdecode(name)
+        if path.is_file() and not path.is_symlink():
+            text = path.read_text(encoding="utf-8", errors="ignore")
+            if any(password in text for password in passwords):
+                findings.append(path)
+    return findings
 
 
 class HelpNeverPublishesCredentials(unittest.TestCase):
@@ -76,45 +96,26 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
             "the default has to be empty: any value here is a factory credential",
         )
 
-
+    @unittest.skipUnless(shutil.which("git"), "git is not installed")
     def test_no_real_password_appears_in_a_tracked_file(self):
-        """The password the operator chose cannot be anywhere in the repo.
+        """Exercise both outcomes even on a clean checkout without an operator .env."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            git(root, "init", "--quiet")
+            # Only a public marker goes to disk. The sample configuration stays in memory.
+            config = 'DASHBOARD_PASSWORD="public example marker"'
+            tracked = root / "dashboard help.txt"
+            tracked.write_text("Safe help text", encoding="utf-8")
+            git(root, "add", "--", tracked.name)
+            self.assertEqual(credential_files(root, config), [])
 
-        Scans what git tracks -- not the disk -- because that is what leaves here when
-        someone clones or publishes.
-        """
-        import subprocess
+            tracked.write_text("Help containing the public example marker", encoding="utf-8")
+            self.assertEqual(credential_files(root, config), [tracked])
 
-        passwords = real_passwords_of_this_install()
-        if not passwords:
-            self.skipTest("no .env on this machine: nothing to compare")
-
-        try:
-            output = subprocess.run(
-                ["git", "-C", str(ROOT), "ls-files"],
-                capture_output=True,
-                text=True,
-                check=True,
-            )
-        except (FileNotFoundError, subprocess.CalledProcessError):
-            # The LiteLlm test container does not ship git. Without the list of what is
-            # tracked, the scan would measure the disk -- where .env lives on purpose -- and
-            # would accuse exactly the file that is supposed to hold the password. Skipping
-            # is more honest than measuring the wrong thing.
-            self.skipTest("git unavailable: there is no way to know what is versioned")
-        tracked = output.stdout.split()
-
-        finding_count = []
-        for relative in tracked:
-            path = ROOT / relative
-            try:
-                text = path.read_text(encoding="utf-8", errors="ignore")
-            except (OSError, UnicodeDecodeError):
-                continue
-            for password in passwords:
-                if password in text:
-                    finding_count.append(f"{relative}: contains a credential from .env")
-        self.assertEqual(finding_count, [], "real credential in a versioned file:\n  " + "\n  ".join(finding_count))
+        env = ROOT / ".env"
+        if env.is_file():
+            config = env.read_text(encoding="utf-8", errors="ignore")
+            self.assertFalse(credential_files(ROOT, config), "A tracked file contains a credential from .env")
 
 
 if __name__ == "__main__":
