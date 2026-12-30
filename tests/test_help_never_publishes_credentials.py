@@ -13,7 +13,6 @@ an empty string, and the dashboard generates a recovery credential on first boot
 import os
 import pathlib
 import re
-import secrets
 import shutil
 import subprocess
 import tempfile
@@ -30,17 +29,10 @@ SOURCE_DIR = ROOT / "src" / "litellm_rtksync"
 FACTORY_CREDENTIALS = ("pathbit", "123456", "changeme", "admin123")
 
 
-def passwords_from_env(root):
-    """Reads from .env (gitignored) what can NEVER appear in a versioned file.
-
-    Stronger than a fixed list: it protects the password the operator chose,
-    whatever it is, and not only the ones someone remembered to write here.
-    """
-    env = root / ".env"
-    if not env.exists():
-        return set()
+def credentials_in(text):
+    """Read the configured values without printing them or writing them back."""
     found_values = set()
-    for line in env.read_text(encoding="utf-8", errors="ignore").splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -63,8 +55,8 @@ def git(root, *args):
     return subprocess.check_output(["git", "-C", root, *args], env=env, stderr=subprocess.PIPE)
 
 
-def credential_files(root):
-    passwords = passwords_from_env(root)
+def credential_files(root, config):
+    passwords = credentials_in(config)
     if not passwords:
         return []
     findings = []
@@ -110,18 +102,20 @@ class HelpNeverPublishesCredentials(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             git(root, "init", "--quiet")
-            password = secrets.token_hex(20)
-            (root / ".env").write_text(f'DASHBOARD_PASSWORD="{password}"\n', encoding="utf-8")
+            # Only a public marker goes to disk. The sample configuration stays in memory.
+            config = 'DASHBOARD_PASSWORD="public example marker"'
             tracked = root / "dashboard help.txt"
             tracked.write_text("Safe help text", encoding="utf-8")
             git(root, "add", "--", tracked.name)
-            self.assertEqual(credential_files(root), [])
+            self.assertEqual(credential_files(root, config), [])
 
-            tracked.write_text(f"Accidental disclosure: {password}", encoding="utf-8")
-            git(root, "add", "--", tracked.name)
-            self.assertEqual(credential_files(root), [tracked])
+            tracked.write_text("Help containing the public example marker", encoding="utf-8")
+            self.assertEqual(credential_files(root, config), [tracked])
 
-        self.assertEqual(len(credential_files(ROOT)), 0, "A tracked file contains a credential from .env")
+        env = ROOT / ".env"
+        if env.is_file():
+            config = env.read_text(encoding="utf-8", errors="ignore")
+            self.assertFalse(credential_files(ROOT, config), "A tracked file contains a credential from .env")
 
 
 if __name__ == "__main__":
