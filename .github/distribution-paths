@@ -2,5 +2,8 @@ src/
 Dockerfile
 .dockerignore
 pyproject.toml
+README.md
+LICENSE
+tools/python-versions.sh
 requirements*.txt
 :(exclude,glob)src/**/README*.md

@@ -25,6 +25,7 @@ jobs:
     name: Validate release and test package
     runs-on: ubuntu-latest
     outputs:
+      python: ${{ steps.python.outputs.previous }}
       version: ${{ steps.version.outputs.version }}
       revision: ${{ steps.version.outputs.revision }}
     steps:
@@ -33,9 +34,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Resolve supported Python versions
+        id: python
+        run: bash tools/python-versions.sh >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: ${{ steps.python.outputs.previous }}
 
       - name: Verify version tag and source on main
         id: version
@@ -49,8 +54,11 @@ jobs:
       - name: Install the package and test its entry points
         run: |
           python -m pip install ".[saml]"
+          python -c 'from litellm_rtksync.sso import saml_available; import sys; sys.exit(0 if saml_available() else "SAML unavailable")'
           litellmrtksync --help
+          litellm-rtksync --help
           LiteLlmRTKSync --help
+          LiteLLMRTKSync --help
 
       - name: Run the unit and integration tests
         run: PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py' -v
@@ -63,6 +71,7 @@ jobs:
       contents: write
       packages: write
     env:
+      PYTHON_VERSION: ${{ needs.test.outputs.python }}
       VERSION: ${{ needs.test.outputs.version }}
       REVISION: ${{ needs.test.outputs.revision }}
     steps:
@@ -72,7 +81,7 @@ jobs:
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.14"
+          python-version: ${{ needs.test.outputs.python }}
 
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
@@ -102,6 +111,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
+          build-args: PYTHON_VERSION=${{ env.PYTHON_VERSION }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:release-candidate
@@ -121,9 +131,9 @@ jobs:
           for platform in linux/amd64 linux/arm64; do
             docker pull --platform "$platform" "$candidate"
             docker run --rm --network none --platform "$platform" "$candidate" --help
-            docker run --rm --network none --platform "$platform" --entrypoint /opt/venv/bin/python \
-              "$candidate" -c 'from importlib.metadata import version; import sys; assert version(sys.argv[1]) == sys.argv[2]' \
-              "$DISTRIBUTION" "$VERSION"
+            versions="$(docker run --rm --network none --platform "$platform" --entrypoint /opt/venv/bin/python \
+              "$candidate" -c 'from importlib.metadata import version; import sys; print(version(sys.argv[1]), ".".join(map(str, sys.version_info[:2])))' "$DISTRIBUTION")"
+            test "$versions" = "$VERSION $PYTHON_VERSION"
             actual="$(jq -er --arg platform "$platform" '.[$platform].config.Labels["org.opencontainers.image.revision"]' <<< "$images")"
             test "$actual" = "$REVISION"
           done

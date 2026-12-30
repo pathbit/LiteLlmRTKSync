@@ -62,7 +62,7 @@ docker exec litellmrtk-sync cat /app/data/.dashboard_recovery
 ## Imagens
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.2.1
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.2
 docker pull ghcr.io/pathbit/litellmrtksync:latest
 ```
 
@@ -80,7 +80,7 @@ ambiente, painel, login, logs e solução de problemas. Vindo da 1.1.0: baixe a 
 
 ## Desenvolvimento
 
-Python 3.10 ou posterior; o CI testa de 3.10 a 3.14 e a imagem usa 3.14.
+Requer Python 3.10 ou posterior. O CI testa automaticamente as duas versões menores estáveis mais recentes do Python ainda com suporte.
 
 ```bash
 python3 -m venv .venv

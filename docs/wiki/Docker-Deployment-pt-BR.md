@@ -13,9 +13,9 @@ As imagens Docker oficiais multiarquitetura (`linux/amd64` e `linux/arm64`) são
 Use uma tag numérica para fixar uma release, ou `:latest` para acompanhar a release estável mais nova. A tag da release atual está na [última release no GitHub](https://github.com/pathbit/LiteLlmRTKSync/releases/latest). Para fixar no Compose, use a mesma tag numérica no campo `image`.
 
 ```bash
-docker pull ghcr.io/pathbit/litellmrtksync:1.2.1
+docker pull ghcr.io/pathbit/litellmrtksync:1.2.2
 docker pull ghcr.io/pathbit/litellmrtksync:latest
-docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.1
+docker buildx imagetools inspect ghcr.io/pathbit/litellmrtksync:1.2.2
 ```
 
 O manifesto lista `linux/amd64` e `linux/arm64`. O `Digest` dele deve coincidir com o valor nas notas da release no GitHub.
@@ -24,12 +24,10 @@ Para reverter, baixe a tag numérica que estava implantada antes.
 
 ---
 
-## Atualizando para a 1.2.1
+## Atualizando para a 1.2.2
 
-A versão 1.2.1 atualiza as ações do GitHub que executam os testes e publicam as imagens Docker.
-
-Se você usa a 1.2.0, mantenha a configuração e os volumes de dados. Se usa uma tag numérica,
-troque-a por `1.2.1`. Depois, baixe a nova imagem e recrie o sincronizador.
+Ao atualizar da 1.2.0 ou da 1.2.1, mantenha a configuração e os volumes de dados. Se usa uma
+tag numérica, troque-a por `1.2.2`. Baixe a imagem e recrie o sincronizador.
 
 ---
 
