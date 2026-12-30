@@ -116,6 +116,7 @@ jobs:
           push: true
           tags: ${{ env.IMAGE }}:release-candidate
           labels: |
+            io.pathbit.python.version=${{ env.PYTHON_VERSION }}
             org.opencontainers.image.version=${{ env.VERSION }}
             org.opencontainers.image.revision=${{ env.REVISION }}
           cache-from: type=gha
@@ -123,12 +124,20 @@ jobs:
 
       - name: Verify the published candidate on both platforms
         env:
+          EXISTING: ${{ steps.existing.outputs.digest }}
           DIGEST: ${{ steps.existing.outputs.digest || steps.build.outputs.digest }}
         run: |
           [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           candidate="$IMAGE@$DIGEST"
           images="$(docker buildx imagetools inspect "$candidate" --format '{{json .Image}}')"
+          # A retry may reuse a release built before the Python branches rotated.
+          if [[ -n "$EXISTING" ]]; then
+            PYTHON_VERSION="$(jq -er '.["linux/amd64"].config.Labels["io.pathbit.python.version"]' <<< "$images")"
+          fi
+          [[ "$PYTHON_VERSION" =~ ^3[.][1-9][0-9]*$ ]]
           for platform in linux/amd64 linux/arm64; do
+            recorded="$(jq -er --arg platform "$platform" '.[$platform].config.Labels["io.pathbit.python.version"]' <<< "$images")"
+            test "$recorded" = "$PYTHON_VERSION"
             docker pull --platform "$platform" "$candidate"
             docker run --rm --network none --platform "$platform" "$candidate" --help
             versions="$(docker run --rm --network none --platform "$platform" --entrypoint /opt/venv/bin/python \
